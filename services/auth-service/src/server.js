@@ -398,6 +398,56 @@ async function requireAdmin(req, res, next) {
   }
 }
 
+app.get("/api/admin/turmas", requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(`
+      SELECT t.id, t.nome, t.ano_letivo, t.turno, t.ativa,
+             (SELECT COUNT(*) FROM usuarios u WHERE u.turma_id = t.id AND u.tipo = 'aluno') AS total_alunos
+      FROM turmas t
+      ORDER BY t.ano_letivo DESC, t.nome ASC
+    `);
+    return res.json({ sucesso: true, turmas: rows.map(t => ({ ...t, ativa: Boolean(t.ativa), total_alunos: Number(t.total_alunos) })) });
+  } catch (error) {
+    console.error("[admin/turmas] list:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas." });
+  }
+});
+
+app.post("/api/admin/turmas", requireAdmin, async (req, res) => {
+  const nome = String(req.body?.nome || "").trim();
+  const ano = Number(req.body?.ano_letivo);
+  const turno = String(req.body?.turno || "integral").trim();
+  if (nome.length < 2 || nome.length > 80) return res.status(400).json({ sucesso: false, erro: "Informe um nome de turma entre 2 e 80 caracteres." });
+  if (!Number.isInteger(ano) || ano < 2020 || ano > 2100) return res.status(400).json({ sucesso: false, erro: "Informe um ano letivo válido." });
+  if (!["manha", "tarde", "noite", "integral"].includes(turno)) return res.status(400).json({ sucesso: false, erro: "Selecione um turno válido." });
+  try {
+    const [result] = await pool.execute("INSERT INTO turmas (nome, ano_letivo, turno) VALUES (?, ?, ?)", [nome, ano, turno]);
+    return res.status(201).json({ sucesso: true, id: result.insertId, mensagem: "Turma criada com sucesso." });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ sucesso: false, erro: "Já existe uma turma com esse nome, ano e turno." });
+    console.error("[admin/turmas] create:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível criar a turma." });
+  }
+});
+
+app.patch("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const ativa = req.body?.ativa;
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de turma inválido." });
+  if (typeof ativa !== "boolean") return res.status(400).json({ sucesso: false, erro: "Informe um status válido." });
+  try {
+    const [result] = await pool.execute("UPDATE turmas SET ativa = ? WHERE id = ?", [ativa, id]);
+    if (!result.affectedRows) {
+      const [rows] = await pool.execute("SELECT id FROM turmas WHERE id = ? LIMIT 1", [id]);
+      if (!rows.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada." });
+    }
+    return res.json({ sucesso: true, mensagem: ativa ? "Turma ativada." : "Turma desativada." });
+  } catch (error) {
+    console.error("[admin/turmas] update:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar a turma." });
+  }
+});
+
 app.get("/api/admin/usuarios", requireAdmin, async (_req, res) => {
   try {
     const [rows] = await pool.execute(

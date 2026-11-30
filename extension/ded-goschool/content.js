@@ -43,7 +43,7 @@
     const rows = matrix.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] || ""])));
     const payload = {
       schema: "goschool-ded-v1",
-      origem: location.href,
+      origem: location.origin,
       extraido_em: new Date().toISOString(),
       titulo_pagina: document.title,
       cabecalhos: headers,

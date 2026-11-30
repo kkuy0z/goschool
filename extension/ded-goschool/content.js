@@ -11,20 +11,34 @@
     background: "#2563eb", color: "#fff", font: "600 14px system-ui",
     boxShadow: "0 4px 18px #0005", cursor: "pointer"
   });
+
   button.addEventListener("click", () => {
     const tables = [...document.querySelectorAll("table")].filter(t => t.querySelectorAll("tr").length > 1);
     if (!tables.length) {
       alert("Não encontrei uma tabela com linhas de dados nesta página do DED.");
       return;
     }
-    const chosen = tables.length === 1 ? tables[0] : tables[0];
+
+    let chosen = tables[0];
+    if (tables.length > 1) {
+      const options = tables.map((table, i) =>
+        (i + 1) + " — " + (table.querySelector("tr")?.innerText || "Tabela").replace(/\s+/g, " ").slice(0, 90) +
+        " (" + table.querySelectorAll("tr").length + " linhas)"
+      ).join("\n");
+      const answer = prompt("Há várias tabelas. Digite o número da tabela que deseja exportar:\n" + options, "1");
+      const index = Number(answer) - 1;
+      if (answer === null || !Number.isInteger(index) || index < 0 || index >= tables.length) return;
+      chosen = tables[index];
+    }
+
     const matrix = [...chosen.querySelectorAll("tr")].map(tr =>
-      [...tr.querySelectorAll("th,td")].map(cell => cell.innerText.replace(/\\s+/g, " ").trim())
+      [...tr.querySelectorAll("th,td")].map(cell => cell.innerText.replace(/\s+/g, " ").trim())
     ).filter(row => row.some(Boolean));
     if (matrix.length < 2) {
       alert("A tabela não contém linhas suficientes para exportação.");
       return;
     }
+
     const headers = matrix[0].map((h, i) => h || "Coluna " + (i + 1));
     const rows = matrix.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] || ""])));
     const payload = {
@@ -46,5 +60,6 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     alert("Arquivo JSON exportado. Revise-o antes de importar no GoSchool.");
   });
+
   document.documentElement.append(button);
 })();

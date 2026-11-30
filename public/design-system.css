@@ -955,3 +955,47 @@ img {
     color: #000000 !important;
   }
 }
+
+/* ===== Universal responsive + bidirectional foundation (LTR/RTL) ===== */
+:root { --gs-responsive-gutter: clamp(.75rem, 2.5vw, 2rem); --gs-responsive-sidebar: clamp(15rem, 20vw, 17rem); }
+html { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+body { min-width: 0; max-width: 100%; }
+img, video, canvas, svg { max-width: 100%; }
+input, select, textarea, button { max-width: 100%; font: inherit; }
+input, select, textarea { min-width: 0; }
+:where(main, section, article, aside, header, footer, nav, div, form, fieldset) { min-width: 0; }
+:where(table) { inline-size: 100%; border-collapse: collapse; }
+:where(.table-container, .table-wrapper, .table-responsive, [class*="table-scroll"]) { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+:where(.content-wrapper, .main-content, main, .page-content, .container, .container-fluid) { max-inline-size: 100%; }
+:where(.content-wrapper, .page-content) { padding-inline: var(--gs-responsive-gutter); }
+:where(.card, .panel, .modal-content, .form-card, .content-card) { min-inline-size: 0; }
+:where(.form-row, .form-grid, .grid, .cards-grid) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+[dir="rtl"] { direction: rtl; }
+[dir="ltr"] { direction: ltr; }
+:where([dir="rtl"]) body { direction: rtl; }
+:where([dir="rtl"]) .sidebar { inset-inline-start: auto !important; inset-inline-end: 0 !important; border-inline-end: 0 !important; border-inline-start: 1px solid rgb(56 182 255 / 16%) !important; }
+:where([dir="rtl"]) .main-content { margin-inline-start: 0 !important; margin-inline-end: var(--gs-panel-sidebar-width, var(--gs-sidebar-width, 252px)); }
+:where([dir="ltr"]) .main-content { margin-inline-end: 0; }
+:where([dir="rtl"]) .sidebar-overlay { inset-inline: 0; }
+:where([dir="rtl"]) .breadcrumb, :where([dir="rtl"]) .header-actions, :where([dir="rtl"]) .menu-item { direction: rtl; }
+:where([dir="rtl"]) svg[data-directional="true"] { transform: scaleX(-1); }
+@media (max-width: 900px) {
+  body { overflow-x: clip; }
+  :where(.main-content, main.main-content) { inline-size: 100%; max-inline-size: 100%; margin-inline: 0 !important; }
+  :where(.sidebar) { max-inline-size: min(85vw, 20rem); }
+  :where(.content-wrapper) { padding: clamp(.75rem, 3vw, 1.25rem); }
+  :where(.top-header, .config-topbar, .header-actions, .config-top-actions) { flex-wrap: wrap; gap: .75rem; }
+  :where(.config-tabs, .tabs, [role="tablist"]) { max-inline-size: 100%; overflow-x: auto; }
+}
+@media (max-width: 600px) {
+  :where(.top-header, .config-topbar) { padding-inline: .75rem; }
+  :where(.content-wrapper) { padding-inline: .75rem; }
+  :where(.form-actions, .actions, .button-group) { flex-wrap: wrap; }
+  :where(button, .btn, .button) { min-block-size: 2.5rem; }
+  :where(input, select, textarea) { inline-size: 100%; }
+  :where(.modal, .modal-content, dialog) { max-inline-size: calc(100vw - 1rem); }
+  :where(.modal-content, dialog) { max-block-size: 90dvh; overflow: auto; }
+}
+@media (min-width: 1600px) { :where(.content-wrapper) { max-inline-size: 1600px; margin-inline: auto; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }

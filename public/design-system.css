@@ -999,22 +999,3 @@ input, select, textarea { min-width: 0; }
 }
 @media (min-width: 1600px) { :where(.content-wrapper) { max-inline-size: 1600px; margin-inline: auto; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
-
-
-/* Universal centered content region (LTR/RTL) */
-:root { --gs-centered-content-max: 1440px; --gs-centered-content-gutter: clamp(1rem, 3vw, 2.5rem); }
-:where(.main-content, main) {
-  min-inline-size: 0;
-}
-:where(.main-content > .content-wrapper, .main-content > .page-content, .main-content > .container, .main-content > .container-fluid, main > .content-wrapper, main > .page-content, main > .container) {
-  inline-size: min(100%, var(--gs-centered-content-max));
-  max-inline-size: var(--gs-centered-content-max);
-  margin-inline: auto !important;
-  padding-inline: var(--gs-centered-content-gutter);
-}
-:where(.main-content > section, main > section) { min-inline-size: 0; }
-@media (max-width: 760px) {
-  :where(.main-content > .content-wrapper, .main-content > .page-content, .main-content > .container, .main-content > .container-fluid, main > .content-wrapper, main > .page-content, main > .container) {
-    padding-inline: clamp(.75rem, 3vw, 1rem);
-  }
-}

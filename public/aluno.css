@@ -593,3 +593,21 @@ a {
 @media (max-width: 480px) {
   .main-content, .content-wrapper { padding-inline: 12px; }
 }
+
+
+
+/* Revisão desktop — 30/11/2026 (isolada em branch) */
+@media (min-width: 1025px) {
+  .content-wrapper { max-width: 1600px; padding: clamp(28px,2.4vw,44px); }
+  .main-content { min-width: 0; }
+  .summary-grid, .shortcut-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .summary-card, .shortcut-card, .notice-card { min-width: 0; }
+}
+@media (min-width: 1600px) {
+  .content-wrapper { max-width: 1800px; padding: 44px 56px; }
+  .summary-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
+  .shortcut-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 22px; }
+}
+@media (min-width: 1900px) {
+  .content-wrapper { max-width: 2000px; padding-inline: 64px; }
+}

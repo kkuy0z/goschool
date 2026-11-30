@@ -250,6 +250,9 @@
             <option value="aluno">Aluno</option>
           </select>
 
+          <label for="edicaoUsuarioTurma">Turma</label>
+          <select id="edicaoUsuarioTurma"><option value="">Sem turma</option></select>
+
           <label class="modal-usuario__ativo">
             <input type="checkbox" id="edicaoUsuarioAtivo" />
             Conta ativa
@@ -358,6 +361,8 @@
           turmas = data.turmas;
           const select = document.getElementById("filtroTurma");
           turmas.forEach(t => select.add(new Option(t.nome + " · " + t.ano_letivo, String(t.id))));
+          const editSelect = document.getElementById("edicaoUsuarioTurma");
+          turmas.filter(t => t.ativa).forEach(t => editSelect.add(new Option(t.nome + " · " + t.ano_letivo, String(t.id))));
         } catch (error) { console.error("[Admin/Turmas]", error); }
       }
 
@@ -652,6 +657,8 @@
           document.getElementById("edicaoUsuarioTipo").value =
             usuario.tipo ?? usuario.role ?? "aluno";
 
+          document.getElementById("edicaoUsuarioTurma").value = usuario.turma_id ? String(usuario.turma_id) : "";
+
           document.getElementById("edicaoUsuarioAtivo").checked =
             usuario.ativo === true ||
             usuario.ativo === 1 ||
@@ -688,6 +695,7 @@
           nome: document.getElementById("edicaoUsuarioNome").value.trim(),
           email: document.getElementById("edicaoUsuarioEmail").value.trim(),
           tipo: document.getElementById("edicaoUsuarioTipo").value,
+          turma_id: document.getElementById("edicaoUsuarioTurma").value || null,
           ativo: document.getElementById("edicaoUsuarioAtivo").checked,
         };
 

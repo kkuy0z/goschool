@@ -1349,6 +1349,52 @@ app.put("/api/configuracoes", autenticarConfiguracoes, async (req, res) => {
   }
 });
 
+
+/* Gestão administrativa de turmas */
+app.get("/api/admin/turmas", requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(`SELECT t.id,t.nome,t.ano_letivo,t.turno,t.ativa,COUNT(u.id) AS total_alunos FROM turmas t LEFT JOIN usuarios u ON u.turma_id=t.id AND u.tipo='aluno' GROUP BY t.id ORDER BY t.ano_letivo DESC,t.nome ASC`);
+    res.json({sucesso:true,turmas:rows.map(t=>({...t,ativa:Boolean(t.ativa),total_alunos:Number(t.total_alunos)}))});
+  } catch(e){console.error("[turmas] listar:",e.message);res.status(500).json({sucesso:false,erro:"Não foi possível carregar as turmas."});}
+});
+app.post("/api/admin/turmas", requireAdmin, async (req,res) => {
+  const nome=String(req.body?.nome||"").trim(),ano=Number(req.body?.ano_letivo),turno=String(req.body?.turno||"integral");
+  if(nome.length<2||nome.length>80||!Number.isInteger(ano)||ano<2020||ano>2100||!["manha","tarde","noite","integral"].includes(turno))return res.status(400).json({sucesso:false,erro:"Informe nome, ano letivo e turno válidos."});
+  try{const [r]=await pool.execute("INSERT INTO turmas (nome,ano_letivo,turno) VALUES (?,?,?)",[nome,ano,turno]);res.status(201).json({sucesso:true,id:r.insertId,mensagem:"Turma criada."});}
+  catch(e){res.status(e.code==="ER_DUP_ENTRY"?409:500).json({sucesso:false,erro:e.code==="ER_DUP_ENTRY"?"Já existe uma turma com esse nome, ano e turno.":"Não foi possível criar a turma."});}
+});
+app.patch("/api/admin/turmas/:id", requireAdmin, async (req,res) => {
+  const id=Number(req.params.id),nome=String(req.body?.nome||"").trim(),ano=Number(req.body?.ano_letivo),turno=String(req.body?.turno||"integral"),ativa=req.body?.ativa;
+  if(!Number.isSafeInteger(id)||id<=0||nome.length<2||nome.length>80||!Number.isInteger(ano)||ano<2020||ano>2100||!["manha","tarde","noite","integral"].includes(turno)||typeof ativa!=="boolean")return res.status(400).json({sucesso:false,erro:"Dados da turma inválidos."});
+  try{const [r]=await pool.execute("UPDATE turmas SET nome=?,ano_letivo=?,turno=?,ativa=? WHERE id=?",[nome,ano,turno,ativa,id]);if(!r.affectedRows){const [rows]=await pool.execute("SELECT id FROM turmas WHERE id=?",[id]);if(!rows.length)return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});}res.json({sucesso:true,mensagem:"Turma atualizada."});}
+  catch(e){res.status(e.code==="ER_DUP_ENTRY"?409:500).json({sucesso:false,erro:e.code==="ER_DUP_ENTRY"?"Já existe uma turma com esses dados.":"Não foi possível atualizar a turma."});}
+});
+app.get("/api/admin/estoque", requireAdmin, async (_req,res) => {
+  try{
+    const [itens]=await pool.execute("SELECT id,nome,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome");
+    const [movimentos]=await pool.execute("SELECT m.id,m.item_id,i.nome AS item_nome,i.unidade,m.tipo,m.quantidade,m.motivo,m.criado_em FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id ORDER BY m.criado_em DESC LIMIT 100");
+    const [k]=await pool.execute("SELECT COUNT(*) AS itens,SUM(estoque_atual<=estoque_minimo AND ativo=1) AS baixo,SUM(estoque_atual) AS saldo FROM estoque_itens");
+    const [d]=await pool.execute("SELECT COALESCE(SUM(alimentos_preparados_kg),0) AS preparado,COALESCE(SUM(alimentos_descartados_kg),0) AS descartado FROM desperdicio_registros WHERE data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)");
+    const prep=Number(d[0].preparado),desc=Number(d[0].descartado);
+    res.json({sucesso:true,itens,movimentos,resumo:{itens:Number(k[0].itens||0),baixo:Number(k[0].baixo||0),saldo:Number(k[0].saldo||0),desperdicioPercentual:prep?Number((desc/prep*100).toFixed(2)):0,preparado:prep,descartado:desc}});
+  }catch(e){console.error("[estoque] dashboard:",e.message);res.status(500).json({sucesso:false,erro:"Não foi possível carregar o estoque. Execute a migração de banco."});}
+});
+app.post("/api/admin/estoque/itens", requireAdmin, async (req,res) => {
+  const nome=String(req.body?.nome||"").trim(),unidade=String(req.body?.unidade||"un"),min=Number(req.body?.estoque_minimo||0);
+  if(nome.length<2||nome.length>160||!["kg","g","L","mL","un","pacote"].includes(unidade)||!Number.isFinite(min)||min<0)return res.status(400).json({sucesso:false,erro:"Dados do item inválidos."});
+  try{const [r]=await pool.execute("INSERT INTO estoque_itens (nome,unidade,estoque_minimo) VALUES (?,?,?)",[nome,unidade,min]);res.status(201).json({sucesso:true,id:r.insertId});}
+  catch(e){res.status(e.code==="ER_DUP_ENTRY"?409:500).json({sucesso:false,erro:e.code==="ER_DUP_ENTRY"?"Já existe um item com esse nome.":"Não foi possível cadastrar o item."});}
+});
+app.post("/api/admin/estoque/movimentos", requireAdmin, async (req,res) => {
+  const item=Number(req.body?.item_id),tipo=String(req.body?.tipo||""),q=Number(req.body?.quantidade),motivo=String(req.body?.motivo||"").trim();
+  if(!Number.isSafeInteger(item)||item<=0||!["entrada","saida","perda"].includes(tipo)||!Number.isFinite(q)||q<=0||motivo.length>240)return res.status(400).json({sucesso:false,erro:"Dados do movimento inválidos."});
+  const conn=await pool.getConnection();
+  try{await conn.beginTransaction();const [rows]=await conn.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? AND ativo=1 FOR UPDATE",[item]);if(!rows.length){await conn.rollback();return res.status(404).json({sucesso:false,erro:"Item não encontrado ou inativo."});}
+    const atual=Number(rows[0].estoque_atual),delta=tipo==="entrada"?q:-q;if(atual+delta<0){await conn.rollback();return res.status(409).json({sucesso:false,erro:"Saldo insuficiente para essa saída."});}
+    await conn.execute("UPDATE estoque_itens SET estoque_atual=estoque_atual+? WHERE id=?",[delta,item]);await conn.execute("INSERT INTO estoque_movimentos (item_id,tipo,quantidade,motivo,criado_por) VALUES (?,?,?,?,?)",[item,tipo,q,motivo||null,req.auth.sub]);await conn.commit();res.status(201).json({sucesso:true,mensagem:"Movimento registrado."});
+  }catch(e){await conn.rollback();console.error("[estoque] movimento:",e.message);res.status(500).json({sucesso:false,erro:"Não foi possível registrar o movimento."});}finally{conn.release();}
+});
+
 app.listen(PORT, () => {
   console.log(`Auth Service listening on :${PORT}`);
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);

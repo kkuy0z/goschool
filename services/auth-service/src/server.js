@@ -367,7 +367,7 @@ app.get("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
 
   try {
     const [rows] = await pool.execute(
-      `SELECT id, nome, email, tipo, ativo
+      `SELECT id, nome, email, tipo, ativo, turma_id
        FROM usuarios
        WHERE id = ?
        LIMIT 1`,
@@ -1387,8 +1387,10 @@ app.get("/api/admin/estoque", requireAdmin, async (_req,res) => {
     const [movimentos]=await pool.execute("SELECT m.id,m.item_id,i.nome AS item_nome,i.unidade,m.tipo,m.quantidade,m.motivo,m.criado_em FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id ORDER BY m.criado_em DESC LIMIT 100");
     const [k]=await pool.execute("SELECT COUNT(*) AS itens,SUM(estoque_atual<=estoque_minimo AND ativo=1) AS baixo,SUM(estoque_atual) AS saldo FROM estoque_itens");
     const [d]=await pool.execute("SELECT COALESCE(SUM(alimentos_preparados_kg),0) AS preparado,COALESCE(SUM(alimentos_descartados_kg),0) AS descartado FROM desperdicio_registros WHERE data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)");
+    const [mv]=await pool.execute("SELECT tipo,SUM(quantidade) AS total FROM estoque_movimentos WHERE criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) GROUP BY tipo");
+    const totals={entrada:0,saida:0,perda:0};mv.forEach(x=>totals[x.tipo]=Number(x.total));totals.total=totals.entrada+totals.saida+totals.perda;
     const prep=Number(d[0].preparado),desc=Number(d[0].descartado);
-    res.json({sucesso:true,itens,movimentos,resumo:{itens:Number(k[0].itens||0),baixo:Number(k[0].baixo||0),saldo:Number(k[0].saldo||0),desperdicioPercentual:prep?Number((desc/prep*100).toFixed(2)):0,preparado:prep,descartado:desc}});
+    res.json({sucesso:true,itens,movimentos,resumo:{itens:Number(k[0].itens||0),baixo:Number(k[0].baixo||0),saldo:Number(k[0].saldo||0),desperdicioPercentual:prep?Number((desc/prep*100).toFixed(2)):0,usoPercentual:totals.entrada?Number((totals.saida/totals.entrada*100).toFixed(2)):0,preparado:prep,descartado:desc,movimentos:totals}});
   }catch(e){console.error("[estoque] dashboard:",e.message);res.status(500).json({sucesso:false,erro:"Não foi possível carregar o estoque. Execute a migração de banco."});}
 });
 app.post("/api/admin/estoque/itens", requireAdmin, async (req,res) => {

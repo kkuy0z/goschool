@@ -15,6 +15,12 @@
     <link rel="stylesheet" href="/admin-sidebar.css?v=2">
     <link rel="manifest" href="/manifest.webmanifest" />
     <script src="/pwa-register.js" defer></script>
+  <style>
+.btn-danger{background:#dc3545!important;color:#fff!important;border:1px solid #dc3545!important;border-radius:8px!important;padding:8px 12px!important;font-weight:700;cursor:pointer}
+.btn-danger:hover:not(:disabled){background:#b02a37!important;border-color:#b02a37!important}
+.btn-danger:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){.data-table td:last-child{white-space:nowrap}.data-table td:last-child button{margin:3px 0}}
+</style>
   </head>
 
   <body class="admin-sidebar-enabled">
@@ -494,10 +500,45 @@
           });
         }
 
-        celulaAcao.appendChild(botaoEditar);
+        const botaoExcluir = document.createElement("button");
+        botaoExcluir.type = "button";
+        botaoExcluir.className = "btn-danger btn-sm";
+        botaoExcluir.textContent = "Excluir";
+        botaoExcluir.setAttribute("aria-label", `Excluir usuário ${usuario.nome || ""}`);
+        if (id === null || id === undefined || String(id).trim() === "") {
+          botaoExcluir.disabled = true;
+          botaoExcluir.title = "Identificador do usuário indisponível";
+        } else {
+          botaoExcluir.addEventListener("click", () => excluirUsuario(String(id), usuario.nome || usuario.email || "este usuário"));
+        }
+
+        celulaAcao.append(botaoEditar, document.createTextNode(" "), botaoExcluir);
         linha.appendChild(celulaAcao);
 
         return linha;
+      }
+
+      async function excluirUsuario(id, identificacao) {
+        const confirmado = window.confirm(
+          `Excluir permanentemente a conta de ${identificacao}? Essa ação não pode ser desfeita.`,
+        );
+        if (!confirmado) return;
+
+        definirMensagem("Excluindo conta...");
+        try {
+          const resposta = await Auth.apiCall(
+            `${ENDPOINT_USUARIOS}/${encodeURIComponent(id)}`,
+            { method: "DELETE" },
+          );
+          const resultado = await resposta.json().catch(() => ({}));
+          if (!resposta.ok) {
+            throw new Error(resultado.erro || resultado.mensagem || "Não foi possível excluir a conta.");
+          }
+          definirMensagem(resultado.mensagem || "Conta excluída.");
+          await carregarUsuarios();
+        } catch (erro) {
+          definirMensagem(erro.message || "Erro ao excluir a conta.");
+        }
       }
 
       function criarCelula(valor) {

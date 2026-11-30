@@ -1,0 +1,19 @@
+{
+  "name": "GoSchool",
+  "short_name": "GoSchool",
+  "description": "Plataforma escolar GoSchool",
+  "lang": "pt-BR",
+  "start_url": "/inicio.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "icons": [
+    {
+      "src": "/icons/goschool.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

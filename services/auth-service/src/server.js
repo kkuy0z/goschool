@@ -230,7 +230,7 @@ app.get("/api/me", async (req, res) => {
     );
 
     const [rows] = await pool.execute(
-      `SELECT id, nome, email, tipo, ativo
+      `SELECT id, nome, email, tipo, ativo, turma_id
        FROM usuarios
        WHERE id = ?
        LIMIT 1`,
@@ -325,6 +325,8 @@ app.get("/api/admin/usuarios", requireAdmin, async (_req, res) => {
          email,
          tipo AS role,
          ativo,
+         turma_id,
+         (SELECT nome FROM turmas WHERE id=usuarios.turma_id) AS turma,
          NULL AS ultimo_acesso
        FROM usuarios
        ORDER BY nome ASC`,
@@ -338,6 +340,8 @@ app.get("/api/admin/usuarios", requireAdmin, async (_req, res) => {
         email: usuario.email,
         role: usuario.role,
         ativo: Boolean(usuario.ativo),
+        turma_id: usuario.turma_id,
+        turma: usuario.turma,
         ultimo_acesso: usuario.ultimo_acesso,
       })),
     });
@@ -387,6 +391,7 @@ app.get("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
         email: usuario.email,
         tipo: usuario.tipo,
         ativo: Boolean(usuario.ativo),
+        turma_id: usuario.turma_id,
       },
     });
   } catch (error) {
@@ -407,6 +412,7 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
     .toLowerCase();
   const tipo = String(req.body?.tipo || "").trim();
   const ativo = req.body?.ativo;
+  const turmaId = req.body?.turma_id === null || req.body?.turma_id === "" || req.body?.turma_id === undefined ? null : Number(req.body.turma_id);
 
   if (!Number.isSafeInteger(id) || id <= 0) {
     return res.status(400).json({
@@ -448,6 +454,7 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
     });
   }
 
+  if (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) return res.status(400).json({sucesso:false,erro:"Selecione uma turma válida."});
   if (typeof ativo !== "boolean") {
     return res.status(400).json({
       sucesso: false,
@@ -458,9 +465,9 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   try {
     const [result] = await pool.execute(
       `UPDATE usuarios
-       SET nome = ?, email = ?, tipo = ?, ativo = ?
+       SET nome = ?, email = ?, tipo = ?, ativo = ?, turma_id = ?
        WHERE id = ?`,
-      [nome, email, tipo, ativo, id],
+      [nome, email, tipo, ativo, tipo === "aluno" ? turmaId : null, id],
     );
 
     if (result.affectedRows === 0) {
@@ -504,6 +511,7 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
     .trim()
     .toLowerCase();
   const tipo = String(req.body?.tipo || "").trim();
+  const turmaId = req.body?.turma_id === null || req.body?.turma_id === "" || req.body?.turma_id === undefined ? null : Number(req.body.turma_id);
 
   const guardianName = String(req.body?.responsavelNome || "").trim();
   const guardianRelation = String(req.body?.responsavelVinculo || "").trim();
@@ -531,6 +539,8 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
     });
   }
 
+  if (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) return res.status(400).json({sucesso:false,erro:"Selecione uma turma válida."});
+  if (tipo === "aluno" && turmaId === null) return res.status(400).json({sucesso:false,erro:"Selecione uma turma para o aluno."});
   if (
     tipo === "aluno" &&
     (!consent || guardianName.length < 2 || guardianRelation.length < 2)
@@ -580,18 +590,20 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
           email,
           tipo,
           ativo,
+          turma_id,
           consentimento_responsavel,
           consentimento_em,
           responsavel_nome,
           responsavel_vinculo,
           consentimento_hash
         )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         nome,
         email,
         tipo,
         true,
+        tipo === "aluno" ? turmaId : null,
         tipo === "aluno" ? true : null,
         tipo === "aluno" ? new Date() : null,
         tipo === "aluno" ? guardianName : null,

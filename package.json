@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\"",
     "start": "npm run start --workspace=gateway",
-    "start:auth": "npm run start --workspace=auth-service"
+    "start:auth": "npm run start --workspace=auth-service",
+    "worker:cardapio": "npm run start --workspace=cardapio-worker"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

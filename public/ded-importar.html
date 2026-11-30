@@ -8,7 +8,9 @@
 body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7fb);font-family:system-ui,sans-serif}.wrap{max-width:1100px;margin:auto;padding:28px}.panel{background:var(--gs-surface,#182430);border:1px solid var(--gs-border,#334155);border-radius:14px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{display:grid;gap:6px}input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #64748b;background:var(--gs-surface,#182430);color:inherit}button{background:#2563eb;border:0;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.muted{opacity:.8}.status{min-height:1.5em}.table-wrap{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;padding:9px;border-bottom:1px solid #64748b;white-space:nowrap}a{color:inherit}
 </style>
     <link rel="stylesheet" href="/admin-sidebar.css">
-</head>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script src="/pwa-register.js" defer></script>
+  </head>
 <body class="admin-sidebar-page"><main class="wrap">
 <header><a href="/professor.html">← Painel do professor</a><h1>Importar dados do DED</h1><p class="muted">Selecione o JSON exportado pela extensão, revise os dados e confirme para armazenar no GoSchool e gerar o Excel.</p></header>
 <section class="panel"><h2>1. Dados da importação</h2>

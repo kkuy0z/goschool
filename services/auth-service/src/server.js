@@ -463,6 +463,10 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   }
 
   try {
+    if (tipo === "aluno" && turmaId !== null) {
+      const [turmasAtivas] = await pool.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1", [turmaId]);
+      if (!turmasAtivas.length) return res.status(400).json({sucesso:false,erro:"Selecione uma turma ativa."});
+    }
     const [result] = await pool.execute(
       `UPDATE usuarios
        SET nome = ?, email = ?, tipo = ?, ativo = ?, turma_id = ?
@@ -570,6 +574,10 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
     : null;
 
   try {
+    if (tipo === "aluno") {
+      const [turmasAtivas] = await pool.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1", [turmaId]);
+      if (!turmasAtivas.length) return res.status(400).json({sucesso:false,erro:"Selecione uma turma ativa."});
+    }
     // Nunca permita que o cadastro de aluno reutilize o e-mail da conta
     // administrativa autenticada. O cadastro é sempre uma nova linha.
     const [adminRows] = await pool.execute(

@@ -21,6 +21,11 @@ body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7f
 @media(max-width:480px){.wrap{padding:12px}.panel{padding:12px;border-radius:10px}.grid{grid-template-columns:minmax(0,1fr)}.panel h2{font-size:1.15rem}.panel p{overflow-wrap:anywhere}input,select,button{font-size:16px;max-width:100%}#importar{line-height:1.35}}
 @media(min-width:1200px){.wrap{max-width:1200px}}
 @media(min-width:1600px){.wrap{max-width:1400px}}
+
+/* Ajuste do seletor de arquivo para telas estreitas */
+#arquivo{display:block;width:100%;min-width:0;max-width:100%;padding:8px;overflow:hidden;border:1px solid var(--gs-border,#64748b);border-radius:10px}
+#arquivo::file-selector-button{max-width:100%;margin:0 10px 0 0;padding:9px 12px;border:0;border-radius:7px;background:#2563eb;color:#fff;font:inherit;cursor:pointer;white-space:normal}
+@media(max-width:480px){#arquivo{padding:6px;font-size:14px}#arquivo::file-selector-button{display:block;width:100%;margin:0 0 8px;padding:10px}#arquivo{white-space:normal}}
 </style>
 </head>
 <body><main class="wrap">

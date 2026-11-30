@@ -580,3 +580,16 @@ a {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+
+/* Ajustes de contenção para escala em telas menores */
+@media (max-width: 1024px) {
+  .main-content, .content-wrapper, .dashboard-grid, .card-grid, .cards-grid { min-width: 0; max-width: 100%; }
+}
+@media (max-width: 768px) {
+  .main-content, .content-wrapper { padding-inline: 16px; }
+  .dashboard-grid, .card-grid, .cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+}
+@media (max-width: 480px) {
+  .main-content, .content-wrapper { padding-inline: 12px; }
+}

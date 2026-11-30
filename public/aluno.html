@@ -76,6 +76,8 @@
         </div>
       </section>
 
+      <section class="summary-section" aria-labelledby="academicTitle"><div class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2 id="academicTitle">Meu desempenho</h2></div></div><div class="summary-card" style="display:block"><p id="academicMessage">Carregando seus registros acadêmicos…</p><div id="academicRecords"></div></div></section>
+
       <section class="notice-card" aria-label="Lembrete">
         <span class="notice-icon" aria-hidden="true">i</span>
         <p><strong>Um lembrete importante</strong><br>Confira as informações do cardápio e mantenha suas restrições alimentares atualizadas no perfil.</p>
@@ -96,7 +98,7 @@
 
       const usuario = await Auth.getCurrentUser();
       atualizarSaudacao(usuario?.nome);
-      await Promise.allSettled([carregarResumoCardapio(), carregarResumoAlergias()]);
+      await Promise.allSettled([carregarResumoCardapio(), carregarResumoAlergias(), carregarDadosAcademicos()]);
       inicializarSidebar();
     });
 
@@ -139,6 +141,36 @@
         status.textContent = '—';
         summary.textContent = 'Consulte seu perfil';
         console.warn('[Aluno] Falha ao carregar resumo de restrições:', error);
+      }
+    }
+
+
+    async function carregarDadosAcademicos() {
+      const message = document.getElementById('academicMessage');
+      const target = document.getElementById('academicRecords');
+      try {
+        const response = await Auth.apiCall('/api/academico/meus-dados');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.erro || 'Não foi possível consultar seus dados.');
+        const registros = Array.isArray(data.registros) ? data.registros : [];
+        message.textContent = registros.length ? 'Registros acadêmicos vinculados ao seu nome institucional.' : 'Ainda não há registros acadêmicos vinculados ao seu nome.';
+        target.replaceChildren();
+        registros.forEach(item => {
+          const card = document.createElement('article');
+          card.style.cssText = 'border-top:1px solid var(--gs-border);padding:14px 0';
+          const title = document.createElement('strong');
+          title.textContent = [item.disciplina, item.descricao].filter(Boolean).join(' — ');
+          const detail = document.createElement('p');
+          detail.style.cssText = 'margin:6px 0;color:var(--gs-text-secondary);font-size:13px';
+          const value = item.valor == null ? '' : ' • Valor: ' + item.valor + (item.valor_maximo == null ? '' : ' / ' + item.valor_maximo);
+          detail.textContent = [item.categoria, item.periodo, item.data_registro, value].filter(Boolean).join(' • ');
+          card.append(title, detail);
+          if (item.observacao) { const note=document.createElement('p'); note.textContent=item.observacao; note.style.cssText='margin:6px 0;font-size:13px'; card.append(note); }
+          target.append(card);
+        });
+      } catch (error) {
+        message.textContent = 'Não foi possível carregar seus registros agora.';
+        console.warn('[Aluno] Falha ao carregar dados acadêmicos:', error);
       }
     }
 

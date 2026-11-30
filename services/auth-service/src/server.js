@@ -448,7 +448,7 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
     });
   }
 
-  if (typeof ativo !== "boolean) {
+  if (typeof ativo !== "boolean") {
     return res.status(400).json({
       sucesso: false,
       erro: "Informe se a conta está ativa.",

@@ -11,7 +11,30 @@ input,select,textarea{background:var(--gs-surface,#182430);color:inherit;border-
 button{min-height:42px}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--gs-accent,#60a5fa);outline-offset:2px}
 @media(max-width:700px){.wrap{width:100%;padding:16px}.card{padding:16px;margin:14px 0}.grid{grid-template-columns:1fr}}
-</style></head><body class="admin-sidebar-page"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
+</style><style id="goschool-module-identity">
+:root{--module-bg:var(--gs-background,#f4f9fd);--module-surface:var(--gs-surface,#fff);--module-text:var(--gs-text-primary,#0b2341);--module-muted:var(--gs-text-secondary,#4a607a);--module-border:var(--gs-border,#cbe8f8);--module-blue:#0e8fc7;--module-blue-soft:#e6f5fd}
+html[data-theme="escuro"]{--module-bg:#0f172a;--module-surface:#1e293b;--module-text:#f8fafc;--module-muted:#94a3b8;--module-border:#334155;--module-blue:#38b6ff;--module-blue-soft:#1e3a5f}
+body{margin:0!important;background:var(--module-bg)!important;color:var(--module-text)!important;font-family:"Open Sans",system-ui,sans-serif!important;line-height:1.5}
+body.admin-sidebar-enabled>main.wrap{width:calc(100% - 256px);max-width:none;margin:0 0 0 256px;padding:0 28px 42px;box-sizing:border-box}
+.wrap>header,.wrap>.top{margin:0 -28px 26px;padding:24px 28px;background:linear-gradient(90deg,#0b6994,#0e7eb0);border-bottom:3px solid #38b6ff;color:#fff}
+.wrap>header h1,.wrap>.top h1{margin:0;font-family:"League Spartan",system-ui,sans-serif;font-size:clamp(23px,2.4vw,30px);font-weight:800;color:#fff}
+.wrap>header p,.wrap>.top p{margin:6px 0 0;color:#e6f5fd}
+.wrap>header a,.wrap>.top a{color:#fff}
+.panel,.card{background:var(--module-surface)!important;color:var(--module-text)!important;border:1px solid var(--module-border)!important;border-radius:12px!important;padding:22px!important;margin:0 0 22px!important;box-shadow:0 2px 8px rgb(11 35 65 / 6%)}
+.panel h2,.card h2{font-family:"League Spartan",system-ui,sans-serif;font-size:21px;color:var(--module-text);margin:0 0 18px}
+.panel p,.card p{color:var(--module-muted)}
+label{color:var(--module-text)}
+input,select,textarea{width:100%;min-width:0;background:var(--module-surface)!important;color:var(--module-text)!important;border:1px solid var(--module-border)!important;border-radius:8px;padding:11px 12px;font:inherit;box-sizing:border-box}
+button,.btn-primary{background:#0e8fc7!important;color:#fff!important;border:1px solid #0e8fc7!important;border-radius:8px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}
+button:hover:not(:disabled){background:#0a6d99!important}
+table{width:100%;border-collapse:collapse;color:var(--module-text)}
+th{background:var(--module-blue-soft);color:var(--module-text);font-weight:700}
+th,td{padding:12px 14px;border-bottom:1px solid var(--module-border);text-align:left}
+.table-wrap,.table-responsive{width:100%;max-width:100%;overflow-x:auto}
+a{color:var(--module-blue)}
+.status,[role=status]{color:var(--module-muted)}
+@media(max-width:760px){body.admin-sidebar-enabled>main.wrap{width:100%;margin:0;padding:0 16px 28px}.wrap>header,.wrap>.top{margin:0 -16px 18px;padding:70px 16px 20px}.panel,.card{padding:16px!important;margin-bottom:16px!important}.grid{grid-template-columns:1fr}.top{display:block}.top>a:last-child{display:inline-block;margin-top:8px}form{display:grid;grid-template-columns:1fr}label{min-width:0}table{min-width:560px}}
+</style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <form id="cfg" class="card"><h2>Regras da escola</h2><div class="grid"><label>Escala máxima de notas<input id="escala" type="number" min=".01" max="1000" step=".01" required></label><label>Frequência registrada por<select id="freq"><option value="aulas">Aula</option><option value="periodos">Período</option><option value="dias">Dia</option></select></label><label>Limite de faltas para alerta (opcional)<input id="limite" type="number" min="0" step="1"></label></div><label>Critérios de recuperação<textarea id="rec" rows="3"></textarea></label><label>Campos adicionais (um por linha)<textarea id="campos" rows="3" placeholder="Participação&#10;Trabalho"></textarea></label><p class="hint">Não será calculado percentual de frequência sem total de aulas/dias previstos. Nenhum critério de recuperação é presumido.</p><button>Salvar regras</button><p id="cfgMsg" role="status"></p></form>
 <form id="reg" class="card"><h2>Registrar dado acadêmico</h2><p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p><div class="grid"><label>Nome completo<input id="nome" required maxlength="200"></label><label>Disciplina<input id="disc" required maxlength="160"></label><label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label><label>Descrição<input id="desc" required maxlength="240"></label><label>Valor (opcional)<input id="valor" type="number" step=".01"></label><label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01"></label><label>Período<input id="periodo" maxlength="80"></label><label>Data<input id="data" type="date"></label></div><label>Observação<textarea id="obs" rows="3"></textarea></label><button>Registrar</button><p id="regMsg" role="status"></p></form></main>
 <script>

@@ -1048,6 +1048,81 @@ app.put("/api/academico/configuracao",requireAcademicAdmin,async(req,res)=>{cons
 app.post("/api/academico/registros",requireAcademicAdmin,async(req,res)=>{const b=req.body||{},nome=String(b.nome_aluno||"").trim(),disciplina=String(b.disciplina||"").trim(),categoria=String(b.categoria||"").trim(),descricao=String(b.descricao||"").trim(),valor=b.valor===""||b.valor==null?null:Number(b.valor),max=b.valor_maximo===""||b.valor_maximo==null?null:Number(b.valor_maximo);if(nome.length<3||nome.length>200||!disciplina||disciplina.length>160||!categoria||categoria.length>80||!descricao||descricao.length>240)return res.status(400).json({sucesso:false,erro:"Preencha nome completo, disciplina, tipo e descrição."});if((valor!==null&&!Number.isFinite(valor))||(max!==null&&(!Number.isFinite(max)||max<=0)))return res.status(400).json({sucesso:false,erro:"Valor inválido."});try{const [r]=await pool.execute("INSERT INTO academico_registros(nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?)",[nome,disciplina,categoria,descricao,valor,max,String(b.periodo||"").slice(0,80)||null,b.data_registro||null,String(b.observacao||"").slice(0,2000)||null,req.academicAdmin.id]);res.status(201).json({sucesso:true,id:r.insertId});}catch(e){console.error("[academico] registro",e.message);res.status(500).json({sucesso:false,erro:"Falha ao registrar informação."});}});
 app.get("/api/academico/meus-dados",async(req,res)=>{try{const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET||"",{issuer:"goschool-auth"});const [u]=await pool.execute("SELECT nome,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",[claims.sub]);if(!u[0]||!u[0].ativo||u[0].tipo!=="aluno")return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});const [rows]=await pool.execute("SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE LOWER(TRIM(nome_aluno))=LOWER(TRIM(?)) ORDER BY data_registro DESC,id DESC",[u[0].nome]);res.json({sucesso:true,registros:rows});}catch{return res.status(401).json({sucesso:false,erro:"Faça login para consultar seus dados."});}});
 
+
+/* Gerenciamento de turmas */
+app.get("/api/admin/turmas", requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(`
+      SELECT t.id, t.nome, t.ano_letivo, t.turno, t.ativa,
+             COUNT(u.id) AS total_alunos
+      FROM turmas t
+      LEFT JOIN usuarios u ON u.turma_id = t.id AND u.tipo = 'aluno'
+      GROUP BY t.id, t.nome, t.ano_letivo, t.turno, t.ativa
+      ORDER BY t.ano_letivo DESC, t.nome ASC
+    `);
+    return res.json({
+      sucesso: true,
+      turmas: rows.map(t => ({
+        ...t,
+        id: Number(t.id),
+        ano_letivo: Number(t.ano_letivo),
+        total_alunos: Number(t.total_alunos),
+        ativa: Boolean(t.ativa),
+      })),
+    });
+  } catch (error) {
+    console.error("[turmas] listagem:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas." });
+  }
+});
+
+app.post("/api/admin/turmas", requireAdmin, async (req, res) => {
+  const nome = String(req.body?.nome || "").trim();
+  const ano = Number(req.body?.ano_letivo);
+  const turno = String(req.body?.turno || "integral").trim().toLowerCase();
+  if (nome.length < 1 || nome.length > 80) {
+    return res.status(400).json({ sucesso: false, erro: "Informe um nome de turma entre 1 e 80 caracteres." });
+  }
+  if (!Number.isInteger(ano) || ano < 2020 || ano > 2100) {
+    return res.status(400).json({ sucesso: false, erro: "Informe um ano letivo válido." });
+  }
+  if (!["manha", "tarde", "noite", "integral"].includes(turno)) {
+    return res.status(400).json({ sucesso: false, erro: "Selecione um turno válido." });
+  }
+  try {
+    const [result] = await pool.execute(
+      "INSERT INTO turmas (nome, ano_letivo, turno) VALUES (?, ?, ?)",
+      [nome, ano, turno],
+    );
+    return res.status(201).json({ sucesso: true, id: Number(result.insertId), mensagem: "Turma criada com sucesso." });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ sucesso: false, erro: "Já existe uma turma com esse nome, ano e turno." });
+    }
+    console.error("[turmas] criação:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível criar a turma. Verifique se a migração de turmas foi aplicada." });
+  }
+});
+
+app.patch("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const ativa = req.body?.ativa;
+  if (!Number.isSafeInteger(id) || id <= 0 || typeof ativa !== "boolean") {
+    return res.status(400).json({ sucesso: false, erro: "Informe uma turma e um status válidos." });
+  }
+  try {
+    const [result] = await pool.execute("UPDATE turmas SET ativa = ? WHERE id = ?", [ativa, id]);
+    if (!result.affectedRows) {
+      const [rows] = await pool.execute("SELECT id FROM turmas WHERE id = ? LIMIT 1", [id]);
+      if (!rows.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada." });
+    }
+    return res.json({ sucesso: true, mensagem: ativa ? "Turma ativada." : "Turma desativada." });
+  } catch (error) {
+    console.error("[turmas] atualização:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar a turma." });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Auth Service listening on :${PORT}`);
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);

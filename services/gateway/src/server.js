@@ -46,7 +46,7 @@ const authProxy = createProxyMiddleware({
     const pathname = requestPath.split("?")[0];
 
     return authPaths.some(
-      (route) => pathname === route || pathname.startsWith(\`\${route}/\`),
+      (route) => pathname === route || pathname.startsWith(`${route}/`),
     );
   },
 
@@ -90,7 +90,7 @@ app.get([...pageAliases.keys()], (req, res) => {
 // O detalhe é exibido pela tela de gestão de usuários.
 app.get(/^\/Admin\/usuario\/(\d+)\/?$/, (req, res) => {
   const query = new URLSearchParams({ editar: req.params[0] });
-  return res.redirect(308, \`/usuarios.html?\${query.toString()}\`);
+  return res.redirect(308, `/usuarios.html?${query.toString()}`);
 });
 
 app.use(
@@ -104,6 +104,6 @@ app.get("/", (_req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(\`Gateway listening on :\${PORT}\`);
-  console.log(\`Auth Service target: \${authTarget}\`);
+  console.log(`Gateway listening on :${PORT}`);
+  console.log(`Auth Service target: ${authTarget}`);
 });

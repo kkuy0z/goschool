@@ -1418,6 +1418,103 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req,res) => {
   }catch(e){await conn.rollback();console.error("[estoque] movimento:",e.message);res.status(500).json({sucesso:false,erro:"Não foi possível registrar o movimento."});}finally{conn.release();}
 });
 
+
+/* Importação de dados autorizados do DED e exportação Excel. */
+async function requireDedAccess(req, res, next) {
+  try {
+    if (!JWT_SECRET) return res.status(503).json({ sucesso:false, erro:"Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer:"goschool-auth" });
+    const [rows] = await pool.execute("SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
+    const user = rows[0];
+    if (!user || !user.ativo) return res.status(401).json({ sucesso:false, erro:"Sessão inválida." });
+    if (!["professor","adm"].includes(user.tipo)) return res.status(403).json({ sucesso:false, erro:"Importação do DED disponível apenas para professores e administração." });
+    req.dedUser = user;
+    next();
+  } catch {
+    return res.status(401).json({ sucesso:false, erro:"Faça login no GoSchool para importar dados." });
+  }
+}
+
+app.post("/api/ded/importacoes", requireDedAccess, async (req,res) => {
+  const body = req.body || {};
+  const turma = String(body.turma || "").trim();
+  const disciplina = String(body.disciplina || "").trim();
+  const bimestre = String(body.bimestre || "").trim();
+  const ano = body.ano_letivo == null || body.ano_letivo === "" ? null : Number(body.ano_letivo);
+  const headers = Array.isArray(body.cabecalhos) ? body.cabecalhos.map(x => String(x || "").trim()) : [];
+  const records = Array.isArray(body.registros) ? body.registros : [];
+  if (turma.length < 1 || turma.length > 160) return res.status(400).json({sucesso:false,erro:"Informe uma turma válida."});
+  if (disciplina.length > 160 || bimestre.length > 40 || (ano !== null && (!Number.isInteger(ano) || ano < 2000 || ano > 2100))) return res.status(400).json({sucesso:false,erro:"Disciplina, período ou ano letivo inválido."});
+  if (!headers.length || headers.length > 100 || headers.some(h => !h || h.length > 160) || new Set(headers).size !== headers.length) return res.status(400).json({sucesso:false,erro:"Cabeçalhos inválidos ou duplicados."});
+  if (!records.length || records.length > 3000) return res.status(400).json({sucesso:false,erro:"A importação deve conter de 1 a 3.000 registros."});
+  for (const row of records) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return res.status(400).json({sucesso:false,erro:"Formato de registro inválido."});
+    for (const header of headers) {
+      const value = row[header] == null ? "" : row[header];
+      if (!["string","number","boolean"].includes(typeof value) || String(value).length > 2000) return res.status(400).json({sucesso:false,erro:"Valor inválido ou muito longo em uma das colunas."});
+    }
+  }
+  const dados = {
+    cabecalhos: headers,
+    registros: records,
+    origem: typeof body.origem === "string" ? body.origem.slice(0,1000) : "",
+    extraido_em: typeof body.extraido_em === "string" ? body.extraido_em.slice(0,80) : "",
+    titulo_pagina: typeof body.titulo_pagina === "string" ? body.titulo_pagina.slice(0,240) : ""
+  };
+  if (Buffer.byteLength(JSON.stringify(dados), "utf8") > 2 * 1024 * 1024) return res.status(413).json({sucesso:false,erro:"O arquivo excede o limite de 2 MB."});
+  try {
+    const [result] = await pool.execute(
+      "INSERT INTO ded_importacoes (turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?)",
+      [turma, disciplina || null, ano, bimestre || null, records.length, JSON.stringify(dados), req.dedUser.id]
+    );
+    return res.status(201).json({sucesso:true,importacaoId:result.insertId,total_registros:records.length});
+  } catch (e) {
+    console.error("[DED] salvar importação:", e.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível salvar a importação. Confirme se migration-ded-importacoes.sql foi executada."});
+  }
+});
+
+app.get("/api/ded/importacoes/:id/excel", requireDedAccess, async (req,res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({sucesso:false,erro:"Identificador inválido."});
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por,criado_em FROM ded_importacoes WHERE id=? LIMIT 1",
+      [id]
+    );
+    const item = rows[0];
+    if (!item) return res.status(404).json({sucesso:false,erro:"Importação não encontrada."});
+    if (req.dedUser.tipo !== "adm" && String(item.criado_por) !== String(req.dedUser.id)) return res.status(403).json({sucesso:false,erro:"Você só pode baixar importações que realizou."});
+    const data = typeof item.dados === "string" ? JSON.parse(item.dados) : item.dados;
+    const headers = Array.isArray(data.cabecalhos) ? data.cabecalhos : [];
+    const records = Array.isArray(data.registros) ? data.registros : [];
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.json_to_sheet(records, {header:headers, skipHeader:false});
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Dados DED");
+    const metadata = [
+      ["Campo","Valor"],
+      ["Importação",item.id],
+      ["Turma",item.turma],
+      ["Disciplina",item.disciplina || ""],
+      ["Ano letivo",item.ano_letivo || ""],
+      ["Bimestre / período",item.bimestre || ""],
+      ["Registros",item.total_registros],
+      ["Data da importação",item.criado_em],
+      ["Página de origem",data.origem || ""],
+      ["Título da página",data.titulo_pagina || ""],
+      ["Aviso","Dados exportados da tabela visível do DED; confira os valores e o significado de cada coluna."]
+    ];
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(metadata), "Metadados");
+    const buffer = XLSX.write(workbook, {type:"buffer",bookType:"xlsx"});
+    res.setHeader("Content-Type","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition",`attachment; filename="goschool-ded-import-${id}.xlsx"`);
+    return res.send(buffer);
+  } catch (e) {
+    console.error("[DED] gerar Excel:", e.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível gerar o Excel."});
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Auth Service listening on :${PORT}`);
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);

@@ -12,8 +12,9 @@
 
     <link rel="stylesheet" href="/global-theme.css?v=1">
     <link rel="stylesheet" href="/global-theme.css?v=1">
+    <link rel="stylesheet" href="/admin-sidebar.css">
 </head>
-<body>
+<body class="admin-sidebar-enabled">
     <!-- Loading Overlay -->
     <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite" hidden>
         <div class="loading-spinner" aria-hidden="true"></div>
@@ -21,7 +22,7 @@
     </div>
 
     <!-- Navegação lateral alinhada ao painel administrativo -->
-    <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+    <aside class="admin-shared-sidebar" id="sidebar" aria-label="Navegação principal">
       <div class="logo">
         <a href="/adm.html" aria-label="GoSchool - início do painel">
           <img src="/logo-simplificada.png" alt="GoSchool" />
@@ -90,7 +91,7 @@
     </aside>
 
     <!-- Mobile Sidebar Overlay -->
-    <div class="sidebar-overlay" id="sidebarOverlay" hidden></div>
+    <div class="admin-sidebar-overlay" id="sidebarOverlay" hidden></div>
 
     <!-- MAIN CONTENT -->
     <main class="main-content" id="mainContent">

@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS turmas (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE usuarios
-  ADD COLUMN IF NOT EXISTS turma_id BIGINT UNSIGNED NULL,
-  ADD KEY IF NOT EXISTS idx_usuarios_turma (turma_id),
+  ADD COLUMN turma_id BIGINT UNSIGNED NULL,
+  ADD KEY idx_usuarios_turma (turma_id),
   ADD CONSTRAINT fk_usuarios_turma FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS estoque_itens (

@@ -243,3 +243,33 @@ body { padding: 0 !important; }
     margin-left: 0;
   }
 }
+
+
+/* Centralização do conteúdo na área útil: sidebar funciona como limite estrutural */
+.main-content {
+  box-sizing: border-box !important;
+  width: calc(100% - var(--gs-panel-sidebar-width)) !important;
+  margin-inline-start: var(--gs-panel-sidebar-width) !important;
+  margin-inline-end: 0 !important;
+  padding-inline: clamp(16px, 2.5vw, 40px) !important;
+  min-width: 0 !important;
+}
+.main-content > .content-wrapper {
+  width: 100% !important;
+  max-width: 1440px !important;
+  margin-inline: auto !important;
+  box-sizing: border-box !important;
+}
+[dir="rtl"] .sidebar { inset-inline-start: auto !important; inset-inline-end: 0 !important; border-inline-end: 0 !important; border-inline-start: 1px solid rgb(56 182 255 / 16%) !important; }
+[dir="rtl"] .main-content {
+  margin-inline-start: 0 !important;
+  margin-inline-end: var(--gs-panel-sidebar-width) !important;
+}
+@media (max-width: 760px) {
+  .main-content {
+    width: 100% !important;
+    margin-inline: 0 !important;
+    padding-inline: clamp(12px, 3vw, 20px) !important;
+  }
+  .main-content > .content-wrapper { max-width: 100% !important; }
+}

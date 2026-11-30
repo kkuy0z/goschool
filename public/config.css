@@ -1505,3 +1505,30 @@ html[data-theme="escuro"] .config-section-danger {
 html[data-theme="escuro"] .config-back-btn{background:#172033!important;color:#F8FAFC!important;border-color:#334155!important}
 html[data-theme="escuro"] .config-back-btn:hover{background:#27364B!important;border-color:#475569!important}
 @media(max-width:700px){.config-back-btn{padding:9px 10px}.config-back-btn span{display:none}}
+
+
+/* ===== Ajustes responsivos adicionais (isolados; preservar desktop) ===== */
+@media (max-width: 1024px) {
+  .config-content, .content-wrapper, .config-section, .config-tab-panel { min-width: 0; }
+  .config-tabs { max-width: 100%; }
+  .config-section, .info-card { overflow-wrap: anywhere; }
+}
+@media (max-width: 768px) {
+  .config-topbar { align-items: flex-start; }
+  .config-page-heading { flex: 1 1 180px; }
+  .config-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .config-section-header { flex-wrap: wrap; }
+  .form-row, .config-grid { grid-template-columns: minmax(0, 1fr); }
+  .config-section, .info-card { padding: 16px; }
+  .form-actions { flex-wrap: wrap; }
+  .form-actions > button { flex: 1 1 auto; }
+}
+@media (max-width: 480px) {
+  .config-topbar { padding: 12px; }
+  .config-page-heading h1 { font-size: clamp(18px, 6vw, 23px); }
+  .config-tabs { grid-template-columns: minmax(0, 1fr); }
+  .config-tab-btn { width: 100%; }
+  .config-section, .info-card { padding: 14px; }
+  .form-actions { flex-direction: column; align-items: stretch; }
+  .form-actions > button, .config-back-btn { width: 100%; }
+}

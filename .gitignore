@@ -1,1 +1,18 @@
+# Segredos e configurações locais
 .env
+.env.*
+!.env.example
+
+# Dependências instaladas
+node_modules/
+**/node_modules/
+
+# Saídas de build e cobertura
+dist/
+build/
+coverage/
+
+# Arquivos locais
+.DS_Store
+Thumbs.db
+*.log

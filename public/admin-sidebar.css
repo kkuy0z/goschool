@@ -1,0 +1,21 @@
+:root{--admin-sidebar-width:256px}
+body.admin-sidebar-enabled{padding:0!important}
+body.admin-sidebar-enabled .admin-shared-sidebar{position:fixed;inset:0 auto 0 0;z-index:1200;display:flex;flex-direction:column;width:var(--admin-sidebar-width);height:100vh;max-height:100vh;padding:22px 16px 16px;overflow:auto;background:linear-gradient(180deg,#0b2341 0%,#091c34 100%);color:#fff;border-right:1px solid rgb(56 182 255 / 16%)}
+.admin-shared-sidebar .logo{display:flex;align-items:center;justify-content:center;min-height:62px;padding:0 12px 20px;border-bottom:1px solid rgb(255 255 255 / 10%)}
+.admin-shared-sidebar .logo a{display:inline-flex;align-items:center;justify-content:center;padding:6px 14px;border-radius:12px}
+.admin-shared-sidebar .logo img{display:block;width:auto;max-width:100%;height:38px;object-fit:contain}
+.admin-shared-sidebar .menu{display:flex;flex:1;flex-direction:column;gap:7px;padding:24px 0;margin:0}
+.admin-shared-sidebar .menu-item{display:flex;align-items:center;gap:13px;min-height:46px;padding:0 14px;border-radius:12px;color:rgb(255 255 255 / 76%);text-decoration:none;font-size:14px;font-weight:600;line-height:1.4;transition:background-color .18s,color .18s}
+.admin-shared-sidebar .menu-item:hover{background:rgb(255 255 255 / 9%);color:#fff}
+.admin-shared-sidebar .menu-item.active{background:rgb(56 182 255 / 16%);color:#38b6ff}
+.admin-shared-sidebar .menu-item>span:first-child{flex:0 0 20px;width:20px;text-align:center;font-size:20px}
+.admin-shared-sidebar .sidebar-bottom{margin-top:auto;padding:16px 0 0;border-top:1px solid rgb(255 255 255 / 10%);display:flex;flex-direction:column;gap:10px}
+.admin-shared-sidebar .usuario{display:flex;align-items:center;gap:10px;padding:10px 8px 14px;color:#fff;font-size:13px;font-weight:700}
+.admin-shared-sidebar .usuario-icon{display:grid;flex:0 0 34px;width:34px;height:34px;place-items:center;border-radius:50%;background:#38b6ff;color:#0b2341}
+.admin-shared-sidebar .sair{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:10px 14px;border:1px solid rgb(255 255 255 / 18%);border-radius:10px;background:transparent;color:rgb(255 255 255 / 76%);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.admin-shared-sidebar .sair:hover{border-color:#dc2626;background:rgb(220 38 38 / 10%);color:#fecaca}
+body.admin-sidebar-enabled>main,body.admin-sidebar-enabled main.main-content{width:calc(100% - var(--admin-sidebar-width));margin-left:var(--admin-sidebar-width)}
+.admin-sidebar-overlay{position:fixed;inset:0;z-index:1100;background:rgb(2 8 18 / 62%);backdrop-filter:blur(2px)}
+.admin-sidebar-overlay[hidden]{display:none!important}
+.admin-sidebar-toggle{display:none;position:fixed;top:12px;left:12px;z-index:1300;width:44px;height:44px;border:1px solid #284b6c;border-radius:10px;background:#0b2341;color:#fff;font-size:24px;cursor:pointer}
+@media(max-width:760px){body.admin-sidebar-enabled .admin-shared-sidebar{width:min(290px,86vw);max-width:86vw;transform:translateX(-100%);transition:transform 220ms ease;box-shadow:0 18px 40px rgb(11 35 65 / 14%)}body.admin-sidebar-enabled .admin-shared-sidebar.open{transform:translateX(0)}body.admin-sidebar-enabled>main,body.admin-sidebar-enabled main.main-content{width:100%;margin-left:0}.admin-sidebar-toggle{display:block}body.admin-sidebar-enabled.menu-open{overflow:hidden}}

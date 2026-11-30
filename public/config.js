@@ -310,9 +310,11 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível salvar as configurações.");
       showStatus("Preferências salvas no banco de dados.");
+      return true;
     } catch (error) {
       console.error("[Config] Falha ao salvar configurações.", error);
       showStatus(error.message || "Erro ao salvar no banco de dados.", "error");
+      return false;
     }
   }
 
@@ -334,9 +336,24 @@
       </section>
     `).join("");
 
-    document.getElementById("btnSalvarAlergias")?.addEventListener("click", () => {
+    const saveButton = document.getElementById("btnSalvarAlergias");
+    saveButton?.addEventListener("click", async () => {
+      const previousAllergens = [...selectedAllergens];
       selectedAllergens = Array.from(grid.querySelectorAll('input[type="checkbox"]:checked')).map((input) => input.value);
-      savePreferences();
+      if (saveButton.disabled) return;
+      saveButton.disabled = true;
+      const text = saveButton.querySelector(".btn-text");
+      const loading = saveButton.querySelector(".btn-loading");
+      if (text) text.hidden = true;
+      if (loading) loading.hidden = false;
+      try {
+        const saved = await savePreferences();
+        if (!saved) selectedAllergens = previousAllergens;
+      } finally {
+        saveButton.disabled = false;
+        if (text) text.hidden = false;
+        if (loading) loading.hidden = true;
+      }
     });
   }
 

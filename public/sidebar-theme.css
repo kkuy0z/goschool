@@ -243,3 +243,16 @@ body { padding: 0 !important; }
     margin-left: 0;
   }
 }
+
+
+/* Ajusta a transição sidebar/conteúdo ao breakpoint tablet */
+@media (min-width: 761px) and (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0) !important; }
+  .main-content { width: 100%; margin-left: 0; }
+}
+@media (max-width: 768px) {
+  .main-content { width: 100%; margin-left: 0; min-width: 0; }
+}
+.main-content, .sidebar, .sidebar .menu, .sidebar .sidebar-bottom { min-width: 0; }
+.sidebar .menu-item { overflow-wrap: anywhere; }

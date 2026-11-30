@@ -1,6 +1,5 @@
 const CACHE_NAME = "goschool-shell-v1";
 const APP_SHELL = [
-  "/",
   "/inicio.html",
   "/login.html",
   "/manifest.webmanifest",

@@ -160,6 +160,11 @@
             </div>
 
             <div>
+              <label for="filtroTurma">Turma</label>
+              <select id="filtroTurma" name="turma"><option value="">Todas as turmas</option></select>
+            </div>
+
+            <div>
               <label for="filtroStatus">Status</label>
               <select id="filtroStatus" name="status">
                 <option value="">Todos os status</option>
@@ -182,6 +187,7 @@
                   <th scope="col">Nome</th>
                   <th scope="col">E-mail</th>
                   <th scope="col">Perfil</th>
+                  <th scope="col">Turma</th>
                   <th scope="col">Status</th>
                   <th scope="col">Último acesso</th>
                   <th scope="col">Ação</th>
@@ -190,7 +196,7 @@
 
               <tbody id="usuarios-tbody">
                 <tr>
-                  <td colspan="6">Carregando usuários...</td>
+                  <td colspan="7">Carregando usuários...</td>
                 </tr>
               </tbody>
             </table>
@@ -271,6 +277,7 @@
       "use strict";
 
       const ENDPOINT_USUARIOS = "/api/admin/usuarios";
+      let turmas = [];
 
       const ROLE_LABELS = {
         aluno: "Aluno",
@@ -303,6 +310,7 @@
         configurarLogout();
         configurarFiltros();
         configurarSidebar();
+        await carregarTurmas();
         configurarModalEdicaoUsuario();
 
         document
@@ -333,12 +341,24 @@
         document
           .getElementById("filtroStatus")
           ?.addEventListener("change", renderizarUsuarios);
+        document.getElementById("filtroTurma")?.addEventListener("change", renderizarUsuarios);
 
         document
           .getElementById("filtrosForm")
           ?.addEventListener("reset", () => {
             setTimeout(renderizarUsuarios, 0);
           });
+      }
+
+      async function carregarTurmas() {
+        try {
+          const response = await Auth.apiCall("/api/admin/turmas");
+          const data = await response.json();
+          if (!response.ok || !Array.isArray(data.turmas)) return;
+          turmas = data.turmas;
+          const select = document.getElementById("filtroTurma");
+          turmas.forEach(t => select.add(new Option(t.nome + " · " + t.ano_letivo, String(t.id))));
+        } catch (error) { console.error("[Admin/Turmas]", error); }
       }
 
       async function carregarUsuarios() {
@@ -386,6 +406,7 @@
         const busca = normalizar(document.getElementById("busca")?.value || "");
         const role = document.getElementById("filtroRole")?.value || "";
         const status = document.getElementById("filtroStatus")?.value || "";
+        const turma = document.getElementById("filtroTurma")?.value || "";
 
         const filtrados = usuarios.filter((usuario) => {
           const nome = normalizar(usuario.nome);
@@ -397,8 +418,9 @@
             !busca || nome.includes(busca) || email.includes(busca);
           const correspondeRole = !role || usuarioRole === role;
           const correspondeStatus = !status || usuarioStatus === status;
+          const correspondeTurma = !turma || String(usuario.turma_id || "") === turma;
 
-          return correspondeBusca && correspondeRole && correspondeStatus;
+          return correspondeBusca && correspondeRole && correspondeStatus && correspondeTurma;
         });
 
         atualizarResumo(filtrados);
@@ -431,6 +453,7 @@
           criarCelula(usuario.nome || "—"),
           criarCelula(usuario.email || "—"),
           criarCelula(formatRole(usuario.role)),
+          criarCelula(usuario.turma || "—"),
           criarCelula(usuario.ativo ? "Ativo" : "Inativo"),
           criarCelula(formatarData(usuario.ultimo_acesso)),
         );
@@ -486,7 +509,7 @@
         const linha = document.createElement("tr");
         const celula = document.createElement("td");
 
-        celula.colSpan = 6;
+        celula.colSpan = 7;
         celula.textContent = mensagem;
 
         linha.appendChild(celula);

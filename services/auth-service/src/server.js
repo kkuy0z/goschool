@@ -642,6 +642,35 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   }
 });
 
+app.delete("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
+  }
+  if (String(id) === String(req.auth.sub)) {
+    return res.status(403).json({ sucesso: false, erro: "Você não pode excluir a própria conta administrativa." });
+  }
+  try {
+    const [target] = await pool.execute("SELECT id,tipo FROM usuarios WHERE id=? LIMIT 1", [id]);
+    if (!target.length) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
+    if (target[0].tipo === "adm") {
+      const [admins] = await pool.execute("SELECT COUNT(*) AS total FROM usuarios WHERE tipo='adm' AND ativo=1");
+      if (Number(admins[0]?.total || 0) <= 1) {
+        return res.status(409).json({ sucesso: false, erro: "Não é possível excluir o único administrador ativo." });
+      }
+    }
+    const [result] = await pool.execute("DELETE FROM usuarios WHERE id=?", [id]);
+    if (!result.affectedRows) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
+    return res.json({ sucesso: true, mensagem: "Conta excluída com sucesso." });
+  } catch (error) {
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.code === "ER_ROW_IS_REFERENCED") {
+      return res.status(409).json({ sucesso: false, erro: "Este usuário possui registros vinculados e não pode ser excluído. Desative a conta para bloquear o acesso." });
+    }
+    console.error("[auth] Failed to delete user:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível excluir a conta." });
+  }
+});
+
 app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
   const nome = String(req.body?.nome || "").trim();
   const email = String(req.body?.email || "")

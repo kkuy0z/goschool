@@ -147,7 +147,7 @@ html[data-theme="escuro"] .reservas-table tbody tr:hover td {
 }
 
 </style>
-    <link rel="stylesheet" href="/admin-sidebar.css">
+    <link rel="stylesheet" href="/admin-sidebar.css?v=2">
     <link rel="manifest" href="/manifest.webmanifest" />
     <script src="/pwa-register.js" defer></script>
   </head><body class="admin-sidebar-page">
@@ -217,5 +217,5 @@ $("form").onsubmit=async e=>{e.preventDefault();if(!dataPermitida($("reserveDate
 document.addEventListener("DOMContentLoaded",async()=>{if(!await Auth.init({requireAuth:true,allowedRoles:["professor","coordenador","adm"]}))return;try{let me=await api("/api/me"),d=await me.json();user=d.usuario||null;if(user){$("hello").textContent="Olá, "+user.nome+".";if(user.tipo==="adm")$("back").href="/adm.html";}await resources();await load();setInterval(()=>load().catch(()=>{}),5000);}catch(e){$("todayRows").innerHTML='<tr><td colspan="6" class="table-empty">'+esc(e.message)+'</td></tr>';$("weekRows").innerHTML='<tr><td colspan="7" class="table-empty">'+esc(e.message)+'</td></tr>';}});
 })();
 </script><script src="/preferences.js" defer></script>
-    <script src="/admin-sidebar.js" defer></script>
+    <script src="/admin-sidebar.js?v=2" defer></script>
 </body></html>

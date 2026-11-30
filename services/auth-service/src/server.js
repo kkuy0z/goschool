@@ -440,7 +440,15 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
     });
   }
 
-  if (typeof ativo !== "boolean") {
+  // Impede que uma edição da própria conta remova o acesso administrativo.
+  if (String(id) === String(req.auth.sub) && tipo !== "adm") {
+    return res.status(403).json({
+      sucesso: false,
+      erro: "Não é permitido remover o próprio perfil de administrador.",
+    });
+  }
+
+  if (typeof ativo !== "boolean) {
     return res.status(400).json({
       sucesso: false,
       erro: "Informe se a conta está ativa.",
@@ -552,6 +560,19 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
     : null;
 
   try {
+    // Nunca permita que o cadastro de aluno reutilize o e-mail da conta
+    // administrativa autenticada. O cadastro é sempre uma nova linha.
+    const [adminRows] = await pool.execute(
+      "SELECT email FROM usuarios WHERE id = ? AND tipo = 'adm' LIMIT 1",
+      [req.auth.sub],
+    );
+    if (adminRows[0]?.email && adminRows[0].email.toLowerCase() === email) {
+      return res.status(409).json({
+        sucesso: false,
+        erro: "O e-mail informado pertence à conta administrativa. Use o e-mail institucional do aluno.",
+      });
+    }
+
     await pool.execute(
       `INSERT INTO usuarios
         (

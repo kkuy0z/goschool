@@ -13,6 +13,9 @@
     ["/config.html","⚙","Configurações"]
   ];
   const path = location.pathname;
+  // A sidebar compartilhada só é permitida nas três páginas do painel.
+  const paginasComSidebar = ["/adm.html", "/usuarios.html", "/desperdicio.html"];
+  if (!paginasComSidebar.includes(path)) return;
   const isReservations = path === "/reservas.html";
   const mount = () => {
     if (document.querySelector(".admin-shared-sidebar")) return;

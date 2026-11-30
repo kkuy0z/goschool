@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "GoSchool — Captura DED",
+  "version": "0.1.0",
+  "description": "Captura, sob ação do professor, a tabela visível do DED para revisão e importação no GoSchool.",
+  "permissions": [
+    "downloads"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.diarioescolardigital.educacao.mg.gov.br/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

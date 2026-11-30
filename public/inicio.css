@@ -252,7 +252,8 @@ nav a:focus-visible {
 }
 
 .hero-logo {
-  width: 100%;
+  width: 72%;
+  max-width: 360px;
   max-height: none;
   object-fit: contain;
   mix-blend-mode: multiply;

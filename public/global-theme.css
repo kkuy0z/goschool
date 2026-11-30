@@ -30,96 +30,46 @@ html[data-theme="escuro"] :where(.card, .panel, .modal-content, .dropdown-menu, 
   background-color: var(--gs-surface);
   color: var(--gs-text-primary);
 }
-html[data-theme="escuro"] :where(h1,h2,h3,h4,h5,h6,p,label,small,li,dt,dd,th,td,.text-muted,.subtitle,.description) {
-  color: inherit;
-}
-html[data-theme="escuro"] :where(input,select,textarea) {
-  color: var(--gs-text-primary);
-  background-color: #172033;
-  border-color: var(--gs-border-strong);
-}
-html[data-theme="escuro"] :where(input,select,textarea)::placeholder {
-  color: var(--gs-text-muted);
-}
-html[data-theme="escuro"] :where(table) {
-  color: var(--gs-text-primary);
-  border-color: var(--gs-border);
-}
+html[data-theme="escuro"] :where(h1,h2,h3,h4,h5,h6,p,label,small,li,dt,dd,th,td,.text-muted,.subtitle,.description) { color: inherit; }
+html[data-theme="escuro"] :where(input,select,textarea) { color: var(--gs-text-primary); background-color: #172033; border-color: var(--gs-border-strong); }
+html[data-theme="escuro"] :where(input,select,textarea)::placeholder { color: var(--gs-text-muted); }
+html[data-theme="escuro"] :where(table) { color: var(--gs-text-primary); border-color: var(--gs-border); }
 html[data-theme="escuro"] :where(th) { background-color: #27364B; }
 html[data-theme="escuro"] :where(td,tr) { border-color: var(--gs-border); }
 html[data-theme="escuro"] :where(a:not(.btn):not(.button)) { color: #38BDF8; }
-html[data-theme="escuro"] :where(.btn-secondary,button.secondary,.tab-button,.nav-link) {
-  border-color: var(--gs-border-strong);
-}
+html[data-theme="escuro"] :where(.btn-secondary,button.secondary,.tab-button,.nav-link) { border-color: var(--gs-border-strong); }
 html[data-theme="escuro"] :where(.modal-backdrop,.overlay) { background: rgb(2 6 14 / .72); }
-html[data-theme="escuro"] :where(.sidebar,.sidebar-nav,.side-nav) {
-  background-color: #0F172A;
-  color: var(--gs-text-primary);
-}
-html[data-theme="escuro"] :where(.sidebar a,.sidebar button,.sidebar span,.sidebar-nav a,.side-nav a) {
-  color: inherit;
-}
-
-/* Corrige componentes claros herdados dos estilos individuais das páginas. */
+html[data-theme="escuro"] :where(.sidebar,.sidebar-nav,.side-nav) { background-color: #0F172A; color: var(--gs-text-primary); }
+html[data-theme="escuro"] :where(.sidebar a,.sidebar button,.sidebar span,.sidebar-nav a,.side-nav a) { color: inherit; }
 html[data-theme="escuro"] :where(.bg-white, .white-bg, .light-card, .card-white, .table-light, .bg-light, .form-control, .content-box, .section-card, .settings-card, .settings-section, .page-section, .reservation-card, .reservation-item, .waste-card, .user-card) {
-  background-color: var(--gs-surface) !important;
-  color: var(--gs-text-primary) !important;
-  border-color: var(--gs-border) !important;
+  background-color: var(--gs-surface) !important; color: var(--gs-text-primary) !important; border-color: var(--gs-border) !important;
 }
-html[data-theme="escuro"] :where(.bg-white, .white-bg, .light-card, .card-white, .table-light, .bg-light, .content-box, .section-card, .settings-card, .settings-section, .page-section, .reservation-card, .reservation-item, .waste-card, .user-card) :where(h1,h2,h3,h4,h5,h6,p,span,label,small,strong,b,em,li,th,td,div) {
-  color: var(--gs-text-primary) !important;
-}
-html[data-theme="escuro"] :where(.text-dark, .text-black, .text-body, .text-secondary, .text-muted) {
-  color: var(--gs-text-secondary) !important;
-}
-html[data-theme="escuro"] :where(.form-control, input, select, textarea) {
-  background-color: #172033 !important;
-  color: var(--gs-text-primary) !important;
-}
+html[data-theme="escuro"] :where(.bg-white, .white-bg, .light-card, .card-white, .table-light, .bg-light, .content-box, .section-card, .settings-card, .settings-section, .page-section, .reservation-card, .reservation-item, .waste-card, .user-card) :where(h1,h2,h3,h4,h5,h6,p,span,label,small,strong,b,em,li,th,td,div) { color: var(--gs-text-primary) !important; }
+html[data-theme="escuro"] :where(.text-dark, .text-black, .text-body, .text-secondary, .text-muted) { color: var(--gs-text-secondary) !important; }
+html[data-theme="escuro"] :where(.form-control, input, select, textarea) { background-color: #172033 !important; color: var(--gs-text-primary) !important; }
 
-/* Hover azul no tema escuro: substitui estados brancos herdados dos CSS das páginas. */
+/* Hovers de navegação, botões e itens clicáveis: azul no tema escuro. */
 html[data-theme="escuro"] :where(
-  button:not(:disabled),
-  .btn:not(:disabled),
-  .button:not(:disabled),
-  a.btn,
-  a.button,
-  .nav-link,
-  .tab-button,
-  .sidebar a,
-  .sidebar button,
-  .sidebar-nav a,
-  .side-nav a,
-  .dropdown-item,
-  .list-group-item-action,
-  .clickable,
-  [role="button"]
+  button:not(:disabled), .btn:not(:disabled), .button:not(:disabled), a.btn, a.button,
+  .nav-link, .tab-button, .sidebar a, .sidebar button, .sidebar-nav a, .side-nav a,
+  .dropdown-item, .list-group-item-action, .clickable, [role="button"],
+  .btn-primary, .top-header .btn-secondary, .menu-item, .cardapio-back-link,
+  .reserva-tab, .theme-option, .shortcut-card, .quick-actions .btn-primary
 ):hover {
+  background: #164E80 !important;
   background-color: #164E80 !important;
   border-color: #38BDF8 !important;
   color: #F8FAFC !important;
 }
 html[data-theme="escuro"] :where(
-  button:not(:disabled),
-  .btn:not(:disabled),
-  .button:not(:disabled),
-  a.btn,
-  a.button,
-  .nav-link,
-  .tab-button,
-  .sidebar a,
-  .sidebar button,
-  .sidebar-nav a,
-  .side-nav a,
-  .dropdown-item,
-  .list-group-item-action,
-  .clickable,
-  [role="button"]
-):hover :where(span, i, svg, strong, small) {
-  color: #F8FAFC !important;
-}
+  button:not(:disabled), .btn:not(:disabled), .button:not(:disabled), a.btn, a.button,
+  .nav-link, .tab-button, .sidebar a, .sidebar button, .sidebar-nav a, .side-nav a,
+  .dropdown-item, .list-group-item-action, .clickable, [role="button"],
+  .btn-primary, .top-header .btn-secondary, .menu-item, .cardapio-back-link,
+  .reserva-tab, .theme-option, .shortcut-card, .quick-actions .btn-primary
+):hover :where(span, i, svg, strong, small) { color: #F8FAFC !important; }
 
-/* Marcas e logotipos devem permanecer sem placa ou fundo artificial. */
+/* Marcas e logotipos permanecem sem fundo artificial. */
 html[data-theme="escuro"] :where(.logo, .logo-container, .brand-logo, .sidebar-logo, .header-logo, .site-logo, .config-brand, .hero-logo-container, .hero-logo) {
   background: transparent !important;
   box-shadow: none !important;

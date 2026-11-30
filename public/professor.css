@@ -740,3 +740,20 @@ main.main-content {
 @media (max-width: 480px) {
   .main-content, .content-wrapper { padding-inline: 12px; }
 }
+
+
+
+/* Revisão desktop — 30/11/2026 (isolada em branch) */
+@media (min-width: 1025px) {
+  .content-wrapper { width: 100%; max-width: 1600px; padding: clamp(28px,2.4vw,44px); }
+  .main-content, .dashboard-section, .kpi-section, .table-responsive { min-width: 0; }
+  .kpi-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); }
+  .quick-actions-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+}
+@media (min-width: 1600px) {
+  .content-wrapper { max-width: 1800px; padding: 44px 56px; }
+  .quick-actions-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (min-width: 1900px) {
+  .content-wrapper { max-width: 2000px; padding-inline: 64px; }
+}

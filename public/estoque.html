@@ -10,6 +10,7 @@
 <section class="panel"><h2>Saldo atual</h2><div style="overflow:auto"><table><thead><tr><th>Item</th><th>Saldo</th><th>Mínimo</th><th>Situação</th></tr></thead><tbody id="itemsRows"></tbody></table></div></section>
 <section class="panel"><h2>Movimentações recentes</h2><div style="overflow:auto"><table><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th>Quantidade</th><th>Motivo</th></tr></thead><tbody id="movesRows"></tbody></table></div></section>
 <section class="panel"><h2>Relatório de movimentações</h2><div id="report"></div><p>O percentual de desperdício é calculado a partir dos registros do módulo Desperdício; o consumo/entradas considera as movimentações de estoque dos últimos 30 dias.</p></section></main>
+<script src="/api.js"></script>
 <script>
 (async()=>{const auth=await Auth.init({requireAuth:true,allowedRoles:["adm"]});if(!auth)return;const $=id=>document.getElementById(id),status=$("status");let items=[];
 function cell(tr,v){const td=document.createElement("td");td.textContent=v??"—";tr.append(td)}

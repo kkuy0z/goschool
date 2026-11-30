@@ -26,6 +26,7 @@ body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7f
 <section class="panel"><h2>2. Conferir antes de importar</h2><p id="resumo" class="muted">Nenhum arquivo selecionado.</p><div class="table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
 <p><button id="importar" disabled>Confirmar importação e gerar Excel</button></p><p id="resultado" role="status"></p>
 </section></main>
+<script src="/api.js"></script>
 <script>
 (async()=>{
  const auth=await Auth.init({requireAuth:true,allowedRoles:["professor","adm"]});if(!auth)return;

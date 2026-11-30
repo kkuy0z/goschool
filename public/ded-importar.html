@@ -42,6 +42,20 @@ body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7f
 .panel input:not([type="file"]),.panel select{font-size:clamp(12px,2.8cqi,16px)}
 .file-picker label[for="arquivo"],.file-picker .file-name{font-size:clamp(12px,2.8cqi,16px);line-height:1.35}
 @media(max-width:480px){.panel input:not([type="file"]),.panel select{font-size:clamp(12px,3.4vw,16px)}.file-picker label[for="arquivo"],.file-picker .file-name{font-size:clamp(12px,3.4vw,16px)}}
+
+/* Revisão estrutural de responsividade: campos e seletor de arquivo */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+.wrap{width:100%;max-width:1400px;min-width:0}
+.panel,.grid,.grid>label,.file-picker{min-width:0;max-width:100%}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.panel label{min-width:0;max-width:100%;font-size:clamp(12px,3.2cqi,16px)}
+.panel input:not([type="file"]),.panel select{display:block;width:100%;min-width:0;max-width:100%;font-size:clamp(12px,3.2cqi,16px);line-height:1.35}
+.panel input::placeholder{font-size:inherit;opacity:.75}
+.file-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;overflow:hidden}
+.file-picker label[for="arquivo"]{width:100%;min-width:0;font-size:clamp(12px,3.2cqi,16px);line-height:1.35;padding:clamp(6px,2cqi,12px);overflow-wrap:anywhere}
+.file-picker .file-name{min-width:0;max-width:100%;font-size:clamp(12px,3.2cqi,16px);line-height:1.35;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.file-picker{grid-template-columns:minmax(0,1fr)}.file-picker label[for="arquivo"]{width:100%}.file-picker .file-name{text-align:center}.wrap{padding:clamp(8px,3vw,16px)}.panel{padding:clamp(10px,3vw,16px)}}
+@media(max-width:360px){.panel label,.panel input:not([type="file"]),.panel select,.file-picker label[for="arquivo"],.file-picker .file-name{font-size:12px}.panel input:not([type="file"]),.panel select{padding:8px}.file-picker{padding:8px}}
 </style>
 </head>
 <body><main class="wrap">

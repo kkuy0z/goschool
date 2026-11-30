@@ -955,3 +955,26 @@ img {
     color: #000000 !important;
   }
 }
+
+/* Revisão de escala e contenção de layout — 30/11/2026 */
+.gs-container { width: min(100%, var(--gs-container-max)); }
+.gs-grid-2, .gs-grid-3, .gs-grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.gs-card, .gs-kpi-card, .gs-modal, .gs-modal-body, .gs-field { min-width: 0; }
+.gs-modal { max-height: min(90vh, 90dvh); }
+.gs-table { min-width: 0; }
+.gs-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.gs-tab { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 768px) {
+  .gs-main { margin-left: 0; }
+  .gs-header { position: relative; left: auto; right: auto; width: 100%; }
+  .gs-grid-2, .gs-grid-3, .gs-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .gs-modal-backdrop { align-items: flex-start; overflow-y: auto; }
+  .gs-modal { margin: auto 0; }
+  .gs-modal-footer { flex-wrap: wrap; }
+  .gs-modal-footer > * { flex: 1 1 auto; }
+}
+@media (max-width: 480px) {
+  .gs-container { padding-inline: 12px; }
+  .gs-card, .gs-kpi-card { padding: 14px; }
+  .gs-modal-header, .gs-modal-body, .gs-modal-footer { padding: 14px; }
+}

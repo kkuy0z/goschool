@@ -29,6 +29,13 @@ body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7f
 .file-picker input:focus-visible+label{outline:2px solid #fff;outline-offset:3px}
 .file-name{flex:1 1 120px;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:480px){.file-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px}.file-picker label[for=arquivo]{width:100%}.file-name{width:100%;text-align:center}}
+
+/* Ajuste específico: tornar o seletor de arquivo adaptável ao espaço do painel */
+.file-picker{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);align-items:center;gap:12px;width:100%;max-width:100%;min-width:0;container-type:inline-size}
+.file-picker label[for="arquivo"]{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.file-picker .file-name{display:block;min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+@container (max-width:520px){.file-picker{grid-template-columns:minmax(0,1fr)}.file-picker label[for="arquivo"]{width:100%}.file-picker .file-name{text-align:left}}
+@media(max-width:480px){.file-picker{grid-template-columns:minmax(0,1fr)}.file-picker label[for="arquivo"]{width:100%}.file-picker .file-name{text-align:center}}
 </style>
 </head>
 <body><main class="wrap">

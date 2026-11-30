@@ -455,6 +455,7 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   }
 
   if (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) return res.status(400).json({sucesso:false,erro:"Selecione uma turma válida."});
+  if (tipo === "aluno" && turmaId === null) return res.status(400).json({sucesso:false,erro:"Selecione uma turma para o aluno."});
   if (typeof ativo !== "boolean") {
     return res.status(400).json({
       sucesso: false,

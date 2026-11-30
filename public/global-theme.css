@@ -77,6 +77,48 @@ html[data-theme="escuro"] :where(.form-control, input, select, textarea) {
   color: var(--gs-text-primary) !important;
 }
 
+/* Hover azul no tema escuro: substitui estados brancos herdados dos CSS das páginas. */
+html[data-theme="escuro"] :where(
+  button:not(:disabled),
+  .btn:not(:disabled),
+  .button:not(:disabled),
+  a.btn,
+  a.button,
+  .nav-link,
+  .tab-button,
+  .sidebar a,
+  .sidebar button,
+  .sidebar-nav a,
+  .side-nav a,
+  .dropdown-item,
+  .list-group-item-action,
+  .clickable,
+  [role="button"]
+):hover {
+  background-color: #164E80 !important;
+  border-color: #38BDF8 !important;
+  color: #F8FAFC !important;
+}
+html[data-theme="escuro"] :where(
+  button:not(:disabled),
+  .btn:not(:disabled),
+  .button:not(:disabled),
+  a.btn,
+  a.button,
+  .nav-link,
+  .tab-button,
+  .sidebar a,
+  .sidebar button,
+  .sidebar-nav a,
+  .side-nav a,
+  .dropdown-item,
+  .list-group-item-action,
+  .clickable,
+  [role="button"]
+):hover :where(span, i, svg, strong, small) {
+  color: #F8FAFC !important;
+}
+
 /* Marcas e logotipos devem permanecer sem placa ou fundo artificial. */
 html[data-theme="escuro"] :where(.logo, .logo-container, .brand-logo, .sidebar-logo, .header-logo, .site-logo, .config-brand, .hero-logo-container, .hero-logo) {
   background: transparent !important;

@@ -36,6 +36,12 @@ body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7f
 .file-picker .file-name{display:block;min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 @container (max-width:520px){.file-picker{grid-template-columns:minmax(0,1fr)}.file-picker label[for="arquivo"]{width:100%}.file-picker .file-name{text-align:left}}
 @media(max-width:480px){.file-picker{grid-template-columns:minmax(0,1fr)}.file-picker label[for="arquivo"]{width:100%}.file-picker .file-name{text-align:center}}
+
+/* Escala tipográfica proporcional aos componentes em telas menores */
+.panel{container-type:inline-size}
+.panel input:not([type="file"]),.panel select{font-size:clamp(12px,2.8cqi,16px)}
+.file-picker label[for="arquivo"],.file-picker .file-name{font-size:clamp(12px,2.8cqi,16px);line-height:1.35}
+@media(max-width:480px){.panel input:not([type="file"]),.panel select{font-size:clamp(12px,3.4vw,16px)}.file-picker label[for="arquivo"],.file-picker .file-name{font-size:clamp(12px,3.4vw,16px)}}
 </style>
 </head>
 <body><main class="wrap">

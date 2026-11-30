@@ -74,3 +74,22 @@ html[data-theme="escuro"] :where(.logo, .logo-container, .brand-logo, .sidebar-l
   background: transparent !important;
   box-shadow: none !important;
 }
+
+
+/* Corrige hover da tabela de usuários: o fundo é aplicado nas células, não só no tr. */
+html[data-theme="escuro"] .data-table tbody tr:hover,
+html[data-theme="escuro"] .data-table tbody tr:hover td {
+  background: #164E80 !important;
+  background-color: #164E80 !important;
+  color: #F8FAFC !important;
+}
+html[data-theme="escuro"] .data-table tbody tr:hover td *,
+html[data-theme="escuro"] .data-table tbody tr:hover a {
+  color: #F8FAFC !important;
+}
+html[data-theme="escuro"] .data-table tbody tr:hover .btn,
+html[data-theme="escuro"] .data-table tbody tr:hover button {
+  background-color: #164E80 !important;
+  border-color: #38BDF8 !important;
+  color: #F8FAFC !important;
+}

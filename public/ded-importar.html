@@ -22,10 +22,10 @@ body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7f
 @media(min-width:1200px){.wrap{max-width:1200px}}
 @media(min-width:1600px){.wrap{max-width:1400px}}
 
-/* Ajuste do seletor de arquivo para telas estreitas */
-#arquivo{display:block;width:100%;min-width:0;max-width:100%;padding:8px;overflow:hidden;border:1px solid var(--gs-border,#64748b);border-radius:10px}
-#arquivo::file-selector-button{max-width:100%;margin:0 10px 0 0;padding:9px 12px;border:0;border-radius:7px;background:#2563eb;color:#fff;font:inherit;cursor:pointer;white-space:normal}
-@media(max-width:480px){#arquivo{padding:6px;font-size:14px}#arquivo::file-selector-button{display:block;width:100%;margin:0 0 8px;padding:10px}#arquivo{white-space:normal}}
+/* Seletor de arquivo realmente adaptável */
+#arquivo{display:block;width:100%;min-width:0;max-width:100%;padding:8px;overflow:hidden;font-size:14px;line-height:1.4}
+#arquivo::file-selector-button{display:inline-block;max-width:45%;margin:0 8px 0 0;padding:8px 10px;border:1px solid #64748b;border-radius:7px;background:#2563eb;color:#fff;font:inherit;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:480px){#arquivo{font-size:12px;padding:6px}#arquivo::file-selector-button{max-width:42%;padding:8px 6px;margin-right:6px}}
 </style>
 </head>
 <body><main class="wrap">

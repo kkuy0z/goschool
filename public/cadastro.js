@@ -6,6 +6,8 @@
   const fullName = document.getElementById('nome');
   const emailInput = document.getElementById('email');
   const role = document.getElementById('tipo');
+  const turmaField = document.getElementById('turma-field');
+  const turmaSelect = document.getElementById('turma_id');
   const guardianFields = document.getElementById('guardian-fields');
   const guardianName = document.getElementById('responsavelNome');
   const guardianRelation = document.getElementById('responsavelVinculo');
@@ -35,6 +37,8 @@
   function updateGuardianFields() {
     const isStudent = role.value === 'aluno';
     guardianFields.hidden = !isStudent;
+    turmaField.hidden = !isStudent;
+    turmaSelect.required = isStudent;
     guardianName.required = isStudent;
     guardianRelation.required = isStudent;
     consent.required = isStudent;
@@ -43,6 +47,7 @@
       guardianName.value = '';
       guardianRelation.value = '';
       consent.checked = false;
+      turmaSelect.value = '';
     }
   }
 
@@ -72,6 +77,24 @@
 
   role.addEventListener('change', updateGuardianFields);
 
+  async function loadTurmas() {
+    try {
+      const response = await fetch('/api/admin/turmas', { credentials: 'same-origin' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(data.turmas)) throw new Error(data.erro || 'Não foi possível carregar as turmas.');
+      turmaSelect.replaceChildren(new Option('Selecione a turma', ''));
+      data.turmas.filter(t => t.ativa).forEach(t => turmaSelect.add(new Option(`${t.nome} · ${t.ano_letivo} · ${t.turno}`, String(t.id))));
+      if (turmaSelect.options.length === 1) {
+        turmaSelect.options[0].textContent = 'Nenhuma turma ativa cadastrada';
+        turmaSelect.disabled = true;
+      }
+    } catch (error) {
+      turmaSelect.replaceChildren(new Option('Erro ao carregar turmas', ''));
+      turmaSelect.disabled = true;
+      showStatus(error.message, true);
+    }
+  }
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
 
@@ -87,6 +110,7 @@
       nome: fullName.value.trim(),
       email: emailInput.value.trim(),
       tipo: role.value,
+      turma_id: isStudent ? Number(turmaSelect.value) : null,
       responsavelNome: isStudent ? guardianName.value.trim() : '',
       responsavelVinculo: isStudent ? guardianRelation.value.trim() : '',
       consentimento: isStudent ? consent.checked : false
@@ -118,4 +142,5 @@
   form.hidden = true;
   updateGuardianFields();
   checkCoordinator();
+  loadTurmas();
 })();

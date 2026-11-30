@@ -107,6 +107,8 @@ const Auth = (function () {
     const roles = Array.isArray(requiredRoles)
       ? requiredRoles
       : [requiredRoles];
+    // Administradores têm acesso transversal às páginas protegidas.
+    if (currentUser.tipo === "adm") return true;
     return roles.includes(currentUser.tipo);
   }
 
@@ -135,16 +137,42 @@ const Auth = (function () {
 
   // Show unauthorized message
   function showUnauthorized() {
+    const isAdmin = currentUser?.tipo === "adm";
+    const returnUrl = isAdmin ? "/adm.html" : LOGIN_URL;
+    const actionLabel = isAdmin ? "Ir para o painel administrativo" : "Voltar ao login";
     document.body.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;padding:20px;text-align:center;">
-                <div style="max-width:400px;">
-                    <h1 style="color:#c62828;">Acesso Negado</h1>
-                    <p>Você não tem permissão para acessar esta página.</p>
-                    <p>Seu perfil: <strong>${currentUser?.tipo || "Desconhecido"}</strong></p>
-                    <a href="${LOGIN_URL}" style="display:inline-block;margin-top:20px;padding:10px 20px;background:#1450a3;color:white;border-radius:4px;text-decoration:none;">Voltar ao Login</a>
-                </div>
-            </div>
-        `;
+      <main class="gs-denied-page">
+        <section class="gs-denied-card" role="alert" aria-labelledby="gs-denied-title">
+          <div class="gs-denied-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M32 5 54 14v16c0 14-9 23-22 29C19 53 10 44 10 30V14L32 5Z" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M22 32h20M32 22v20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="gs-denied-eyebrow">GOSCHOOL · ACESSO</span>
+          <h1 id="gs-denied-title">Acesso não autorizado</h1>
+          <p class="gs-denied-description">Esta página não está disponível para o perfil atual. Se você acredita que isso é um erro, retorne ao painel e tente novamente.</p>
+          <div class="gs-denied-profile"><span>Perfil conectado</span><strong>${currentUser?.tipo || "Desconhecido"}</strong></div>
+          <a class="gs-denied-action" href="${returnUrl}">${actionLabel}<span aria-hidden="true">→</span></a>
+          <a class="gs-denied-secondary" href="/">Voltar à página inicial</a>
+        </section>
+      </main>
+      <style>
+        .gs-denied-page{min-height:100vh;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:radial-gradient(ellipse at top,#dff2ff 0%,#edf6fc 48%,#f7fbff 100%);color:#183653;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+        .gs-denied-card{width:min(100%,480px);box-sizing:border-box;padding:clamp(26px,5vw,44px);border:1px solid #dbeaf5;border-radius:24px;background:#fff;box-shadow:0 24px 70px #16456a16;text-align:center}
+        .gs-denied-icon{display:grid;place-items:center;width:88px;height:88px;margin:0 auto 22px;border-radius:26px;background:linear-gradient(145deg,#e2f5ff,#f0f9ff);color:#078ac4}
+        .gs-denied-icon svg{width:48px;height:48px}
+        .gs-denied-eyebrow{color:#078ac4;font-size:.72rem;font-weight:800;letter-spacing:.16em}
+        .gs-denied-card h1{margin:12px 0;font-size:clamp(1.6rem,5vw,2rem);letter-spacing:-.035em}
+        .gs-denied-description{margin:0;color:#6b8298;line-height:1.7}
+        .gs-denied-profile{display:flex;justify-content:space-between;gap:12px;margin:24px 0;padding:14px 16px;border:1px solid #dbeaf5;border-radius:12px;background:#f5faff;text-align:left;font-size:.9rem}
+        .gs-denied-profile span{color:#6b8298}.gs-denied-profile strong{text-transform:uppercase;color:#183653}
+        .gs-denied-action{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:0 18px;border-radius:11px;background:#078ac4;color:#fff;text-decoration:none;font-weight:750;transition:background .15s,transform .15s}
+        .gs-denied-action:hover{background:#066f9f;transform:translateY(-1px)}
+        .gs-denied-secondary{display:inline-block;margin-top:18px;color:#6b8298;font-size:.9rem;text-decoration:none}
+        .gs-denied-secondary:hover{color:#078ac4;text-decoration:underline}
+        @media(prefers-color-scheme:dark){.gs-denied-page{background:radial-gradient(ellipse at top,#142d3f,#0b0f14 65%);color:#f1f5f9}.gs-denied-card{background:#151b23;border-color:#303b49}.gs-denied-icon{background:#1b3447;color:#67c9f6}.gs-denied-description,.gs-denied-profile span,.gs-denied-secondary{color:#aebccc}.gs-denied-profile{background:#0e141c;border-color:#303b49}.gs-denied-profile strong{color:#f1f5f9}}
+      </style>`;
     throw new Error("Unauthorized");
   }
 

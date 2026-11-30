@@ -124,17 +124,10 @@
               const errorMessage =
                 data.erro || "Não foi possível entrar com esta conta.";
 
-              // O backend retorna 403 para contas fora dos domínios permitidos.
-              if (result.status === 403) {
-                const institutionalMessage =
-                  "Apenas são permitidos e-mails institucionais @aluno.mg.gov.br e @educacao.mg.gov.br.";
-
-                alert(institutionalMessage);
-                setStatus(institutionalMessage, true);
-                return;
-              }
-
-              throw new Error(errorMessage);
+              // Exibe a mensagem específica do servidor. Um 403 também pode
+              // indicar conta não cadastrada/inativa ou perfil inválido.
+              setStatus(errorMessage, true);
+              return;
             }
 
             setStatus("Login realizado. Redirecionando…");

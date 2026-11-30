@@ -1478,3 +1478,15 @@ body .sidebar {
   .form-actions, .quick-actions { flex-direction: column; align-items: stretch; }
   .form-actions > button, .quick-actions > button, .quick-actions > a { width: 100%; }
 }
+
+
+
+/* Revisão desktop — 30/11/2026 (isolada em branch) */
+@media (min-width: 1025px) {
+  .main-content, .content-wrapper { min-width: 0; width: 100%; }
+  .content-wrapper { max-width: 1600px; margin-inline: auto; }
+  .dashboard-grid, .charts-grid, .form-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+  .chart-card, .chart-container, .table-responsive, .card { min-width: 0; max-width: 100%; }
+}
+@media (min-width: 1600px) { .content-wrapper { max-width: 1800px; } }
+@media (min-width: 1900px) { .content-wrapper { max-width: 2000px; }

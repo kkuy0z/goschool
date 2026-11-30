@@ -2499,3 +2499,34 @@ html[data-theme="escuro"] .welcome-panel p {
 html[data-theme="escuro"] .cardapio-welcome .welcome-mark {
   color: #8bd5ff !important;
 }
+
+
+/* ===== Ajustes responsivos adicionais (isolados; preservar desktop) ===== */
+@media (max-width: 1024px) {
+  .content-wrapper { min-width: 0; }
+  .meals-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meal-list-item { flex-wrap: wrap; }
+  .meal-list-actions { max-width: 100%; }
+}
+@media (max-width: 768px) {
+  .content-wrapper { padding-left: 16px; padding-right: 16px; }
+  .tab-header, .card, .weekly-day-card { padding: 18px; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
+  .card-header { align-items: flex-start; flex-wrap: wrap; }
+  .meal-list-item { align-items: flex-start; flex-direction: column; }
+  .meal-list-actions { width: 100%; }
+  .meal-list-actions > button, .meal-list-actions > a { flex: 1 1 auto; }
+  .form-actions > button, .form-actions > a { flex: 1 1 auto; }
+  .table-responsive, .import-guide-table-wrap { max-width: 100%; overflow-x: auto; }
+}
+@media (max-width: 480px) {
+  .content-wrapper { padding: 14px 12px 28px; }
+  .tab-header, .card, .weekly-day-card { padding: 14px; }
+  .meal-card > img, .meal-card .meal-image { height: 150px; }
+  .meal-card > :not(img):not(.meal-image) { margin-left: 14px; margin-right: 14px; }
+  .meal-card .meal-actions { flex-direction: column; }
+  .meal-card .meal-actions > button, .meal-card .meal-actions > a { width: 100%; }
+  .form-actions { flex-direction: column; align-items: stretch; }
+  .form-actions > button, .form-actions > a { width: 100%; }
+}

@@ -253,6 +253,8 @@ app.post("/auth/google/callback", async (req, res) => {
     }
 
     etapa = "criacao-sessao";
+    try { await pool.execute("UPDATE usuarios SET ultimo_acesso = NOW() WHERE id = ?", [user.id]); }
+    catch (accessError) { console.error("[auth] Falha ao registrar último acesso. Aplique a migração:", accessError.message); }
     issueSession(res, user);
 
     return res.json({
@@ -459,7 +461,7 @@ app.get("/api/admin/usuarios", requireAdmin, async (_req, res) => {
          ativo,
          turma_id,
          (SELECT nome FROM turmas WHERE id=usuarios.turma_id) AS turma,
-         NULL AS ultimo_acesso
+         ultimo_acesso
        FROM usuarios
        ORDER BY nome ASC`,
     );
@@ -1402,6 +1404,125 @@ app.delete("/api/reservas/:id", requireReservaAccess, async (req, res) => {
     console.error("[reservas/cancelar]:", error.message);
     return res.status(500).json({ sucesso: false, erro: "Não foi possível cancelar a reserva." });
   }
+});
+
+
+/* APIs de configurações, estoque e desperdício */
+async function requireSessionUser(req, res, next) {
+  try {
+    if (!JWT_SECRET) return res.status(503).json({ sucesso:false, erro:"Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer:"goschool-auth" });
+    const [rows] = await pool.execute("SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
+    if (!rows[0] || !rows[0].ativo) return res.status(401).json({ sucesso:false, erro:"Sessão inválida ou conta inativa." });
+    req.sessionUser = rows[0];
+    return next();
+  } catch { return res.status(401).json({ sucesso:false, erro:"Faça login para continuar." }); }
+}
+
+const DEFAULT_USER_PREFERENCES = { density:"comfortable", theme:"claro", cardapio_view:"semanal", show_allergens:true, highlight_restrictions:true, push_enabled:false, reminder_enabled:true, allergy_alert_enabled:true, weekly_summary_enabled:false };
+app.get("/api/configuracoes", requireSessionUser, async (req,res) => {
+  try {
+    const [rows] = await pool.execute("SELECT preferencias,alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1", [req.sessionUser.id]);
+    const row = rows[0] || {};
+    const p = typeof row.preferencias === "string" ? JSON.parse(row.preferencias) : (row.preferencias || {});
+    const a = typeof row.alergias === "string" ? JSON.parse(row.alergias) : (row.alergias || []);
+    return res.json({ sucesso:true, preferencias:{...DEFAULT_USER_PREFERENCES,...p}, alergias:Array.isArray(a)?a:[] });
+  } catch(e) { console.error("[configuracoes] GET:",e.message); return res.status(500).json({sucesso:false,erro:"Falha ao carregar configurações. Confira a migração de configurações do usuário."}); }
+});
+app.put("/api/configuracoes", requireSessionUser, async (req,res) => {
+  const p=req.body?.preferencias;
+  if(!p||typeof p!=="object"||Array.isArray(p)) return res.status(400).json({sucesso:false,erro:"Preferências inválidas."});
+  const prefs={
+    density:["comfortable","compact","spacious"].includes(p.density)?p.density:"comfortable",
+    theme:["claro","escuro","sistema"].includes(p.theme)?p.theme:"claro",
+    cardapio_view:["diario","semanal"].includes(p.cardapio_view)?p.cardapio_view:"semanal",
+    show_allergens:p.show_allergens!==false,highlight_restrictions:p.highlight_restrictions!==false,
+    push_enabled:p.push_enabled===true,reminder_enabled:p.reminder_enabled!==false,
+    allergy_alert_enabled:p.allergy_alert_enabled!==false,weekly_summary_enabled:p.weekly_summary_enabled===true
+  };
+  const allergies=Array.isArray(req.body?.alergias)?[...new Set(req.body.alergias.filter(x=>typeof x==="string").map(x=>x.trim().slice(0,100)).filter(Boolean))].slice(0,100):[];
+  try {
+    await pool.execute("INSERT INTO configuracoes_usuario(usuario_id,preferencias,alergias) VALUES(?,?,?) ON DUPLICATE KEY UPDATE preferencias=VALUES(preferencias),alergias=VALUES(alergias)",[req.sessionUser.id,JSON.stringify(prefs),JSON.stringify(allergies)]);
+    return res.json({sucesso:true,preferencias:prefs,alergias:allergies});
+  } catch(e) { console.error("[configuracoes] PUT:",e.message); return res.status(500).json({sucesso:false,erro:"Falha ao salvar configurações. Confira a migração de configurações do usuário."}); }
+});
+
+app.get("/api/admin/estoque", requireAdmin, async (_req,res) => {
+  try {
+    const [items]=await pool.execute("SELECT id,nome,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome");
+    const [moves]=await pool.execute("SELECT m.id,m.tipo,m.quantidade,m.motivo,m.criado_em,i.nome AS item_nome,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE m.criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) ORDER BY m.criado_em DESC LIMIT 100");
+    const [mt]=await pool.execute("SELECT tipo,COALESCE(SUM(quantidade),0) total FROM estoque_movimentos WHERE criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) GROUP BY tipo");
+    const totals={entrada:0,saida:0,perda:0}; mt.forEach(x=>totals[x.tipo]=Number(x.total)); totals.total=totals.entrada+totals.saida+totals.perda;
+    const [w]=await pool.execute("SELECT COALESCE(SUM(alimentos_preparados_kg),0) preparado,COALESCE(SUM(alimentos_descartados_kg),0) descartado FROM desperdicio_registros WHERE data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)");
+    const prep=Number(w[0]?.preparado||0),discard=Number(w[0]?.descartado||0),active=items.filter(x=>Boolean(x.ativo));
+    return res.json({sucesso:true,itens:items.map(x=>({...x,id:Number(x.id),ativo:Boolean(x.ativo),estoque_atual:Number(x.estoque_atual),estoque_minimo:Number(x.estoque_minimo)})),movimentos:moves.map(x=>({...x,quantidade:Number(x.quantidade)})),resumo:{itens:items.length,baixo:active.filter(x=>Number(x.estoque_atual)<=Number(x.estoque_minimo)).length,saldo:active.reduce((s,x)=>s+Number(x.estoque_atual),0),desperdicioPercentual:prep?Number((discard/prep*100).toFixed(1)):0,usoPercentual:totals.entrada?Number((totals.saida/totals.entrada*100).toFixed(1)):0,movimentos:totals}});
+  } catch(e) { console.error("[estoque] GET:",e.message); return res.status(500).json({sucesso:false,erro:"Falha ao consultar estoque. Confira a migração de estoque."}); }
+});
+app.post("/api/admin/estoque/itens", requireAdmin, async (req,res) => {
+  const nome=String(req.body?.nome||"").trim(),unidade=String(req.body?.unidade||"un"),min=Number(req.body?.estoque_minimo??0);
+  if(nome.length<2||nome.length>160||!["kg","g","L","mL","un","pacote"].includes(unidade)||!Number.isFinite(min)||min<0) return res.status(400).json({sucesso:false,erro:"Informe nome, unidade e estoque mínimo válidos."});
+  try { const [r]=await pool.execute("INSERT INTO estoque_itens(nome,unidade,estoque_minimo) VALUES(?,?,?)",[nome,unidade,min]); return res.status(201).json({sucesso:true,id:Number(r.insertId),mensagem:"Item cadastrado."}); }
+  catch(e) { return res.status(e.code==="ER_DUP_ENTRY"?409:500).json({sucesso:false,erro:e.code==="ER_DUP_ENTRY"?"Já existe um item com esse nome.":"Não foi possível cadastrar o item."}); }
+});
+app.post("/api/admin/estoque/movimentos", requireAdmin, async (req,res) => {
+  const itemId=Number(req.body?.item_id),qty=Number(req.body?.quantidade),type=String(req.body?.tipo||""),reason=String(req.body?.motivo||"").trim().slice(0,240);
+  if(!Number.isSafeInteger(itemId)||itemId<=0||!["entrada","saida","perda"].includes(type)||!Number.isFinite(qty)||qty<=0) return res.status(400).json({sucesso:false,erro:"Informe item, tipo e quantidade válidos."});
+  const conn=await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows]=await conn.execute("SELECT id,estoque_atual FROM estoque_itens WHERE id=? AND ativo=1 FOR UPDATE",[itemId]);
+    if(!rows.length){await conn.rollback();return res.status(404).json({sucesso:false,erro:"Item não encontrado ou inativo."});}
+    const newBalance=Number(rows[0].estoque_atual)+(type==="entrada"?qty:-qty);
+    if(newBalance<0){await conn.rollback();return res.status(409).json({sucesso:false,erro:"Saldo insuficiente para essa saída."});}
+    await conn.execute("UPDATE estoque_itens SET estoque_atual=? WHERE id=?",[newBalance,itemId]);
+    await conn.execute("INSERT INTO estoque_movimentos(item_id,tipo,quantidade,motivo,criado_por) VALUES(?,?,?,?,?)",[itemId,type,qty,reason||null,req.auth.sub]);
+    await conn.commit(); return res.status(201).json({sucesso:true,mensagem:"Movimentação registrada.",estoque_atual:newBalance});
+  } catch(e) {await conn.rollback();console.error("[estoque] movimento:",e.message);return res.status(500).json({sucesso:false,erro:"Falha ao registrar movimentação."});}
+  finally {conn.release();}
+});
+
+function inicioPeriodoDesperdicio(periodo) {
+  if(periodo==="hoje") return "CURDATE()";
+  if(periodo==="mes") return "DATE_SUB(CURDATE(),INTERVAL 1 MONTH)";
+  if(periodo==="ano") return "DATE_SUB(CURDATE(),INTERVAL 1 YEAR)";
+  return "DATE_SUB(CURDATE(),INTERVAL 7 DAY)";
+}
+app.get("/api/desperdicio/dashboard", requireAdmin, async (req,res) => {
+  const periodo=["hoje","semana","mes","ano"].includes(req.query.periodo)?req.query.periodo:"semana";
+  try {
+    const [rows]=await pool.execute("SELECT data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg FROM desperdicio_registros WHERE data_ref >= "+inicioPeriodoDesperdicio(periodo)+" ORDER BY data_ref ASC");
+    const prepared=rows.reduce((s,r)=>s+Number(r.alimentos_preparados_kg),0),discarded=rows.reduce((s,r)=>s+Number(r.alimentos_descartados_kg),0);
+    const byDay=new Map(),byMeal=new Map();
+    rows.forEach(r=>{const day=String(r.data_ref).slice(0,10),meal=String(r.refeicao);byDay.set(day,(byDay.get(day)||0)+Number(r.alimentos_descartados_kg));byMeal.set(meal,(byMeal.get(meal)||0)+Number(r.alimentos_descartados_kg));});
+    const days=[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])),meals=[...byMeal.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),rate=prepared?discarded/prepared*100:0;
+    const [limits]=await pool.execute("SELECT limite_taxa_percentual FROM desperdicio_configuracoes WHERE id=1");
+    const limit=Number(limits[0]?.limite_taxa_percentual??10);
+    return res.json({sucesso:true,demo:false,kpis:{totalDesperdicio:Number(discarded.toFixed(3)),refeicoesServidas:rows.length,taxaDesperdicio:Number(rate.toFixed(1)),economiaEstimada:0},graficos:{evolucao:{labels:days.map(x=>x[0].slice(5)),data:days.map(x=>Number(x[1].toFixed(3)))},distribuicao:{labels:meals.map(x=>x[0]),data:meals.map(x=>Number(x[1].toFixed(3)))}},alertas:rows.length&&rate>limit?[{nivel:"alerta",mensagem:"A taxa de desperdício ("+rate.toFixed(1)+"%) ultrapassou o limite de "+limit.toFixed(1)+"%."}]:[],tabelas:{ingredientes:meals.map(x=>({nome:x[0],kg:Number(x[1].toFixed(3)),percentual:discarded?Number((x[1]/discarded*100).toFixed(1)):0}))},resumo:{maiorDesperdicio:meals[0]?.[0]||"--",menorDesperdicio:meals.length?meals[meals.length-1][0]:"--"}});
+  } catch(e) {console.error("[desperdicio] dashboard:",e.message);return res.status(500).json({sucesso:false,erro:"Falha ao consultar desperdício. Confira a migração de desperdício."});}
+});
+const uploadDesperdicio=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:1}}).single("arquivo");
+app.post("/api/desperdicio/importar-excel", requireAdmin, (req,res,next)=>uploadDesperdicio(req,res,e=>e?res.status(400).json({sucesso:false,erro:"Arquivo inválido ou maior que 5 MB."}):next()), async (req,res)=>{
+  if(!req.file)return res.status(400).json({sucesso:false,erro:"Selecione uma planilha Excel."});
+  let records;
+  try {const wb=XLSX.read(req.file.buffer,{type:"buffer",cellDates:true}),sheet=wb.Sheets[wb.SheetNames[0]];records=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});}
+  catch{return res.status(400).json({sucesso:false,erro:"Não foi possível ler a planilha."});}
+  const norm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const value=(row,aliases)=>{const key=Object.keys(row).find(k=>aliases.includes(norm(k)));return key?row[key]:undefined;};
+  const valid=[],errors=[];
+  records.forEach((row,i)=>{
+    const raw=value(row,["data","dataref","dataregistro","dia"]),date=raw instanceof Date?raw.toISOString().slice(0,10):String(raw||"").trim().slice(0,10);
+    const meal=String(value(row,["refeicao","prato","alimento","nome"])||"").trim();
+    const prepared=Number(value(row,["alimentospreparadoskg","preparadokg","quantidadepreparadakg","preparado","produzido"]));
+    const discarded=Number(value(row,["alimentosdescartadoskg","descartadokg","quantidadedescartadakg","descartado","desperdicio"]));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!meal||!Number.isFinite(prepared)||prepared<=0||!Number.isFinite(discarded)||discarded<0||discarded>prepared)errors.push({linha:i+2,erro:"Data, refeição, preparado ou descartado inválido."});
+    else valid.push([date,meal.slice(0,120),prepared,discarded,req.auth.sub]);
+  });
+  if(errors.length)return res.status(400).json({sucesso:false,erro:"A planilha contém linhas inválidas.",erros:errors.slice(0,20)});
+  if(!valid.length)return res.status(400).json({sucesso:false,erro:"A planilha não contém registros."});
+  const conn=await pool.getConnection();
+  try {await conn.beginTransaction();for(const row of valid)await conn.execute("INSERT INTO desperdicio_registros(data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?)",row);await conn.commit();return res.json({sucesso:true,mensagem:valid.length+" registro(s) importado(s)."});}
+  catch(e){await conn.rollback();console.error("[desperdicio] import:",e.message);return res.status(500).json({sucesso:false,erro:"Falha ao gravar os registros importados."});}
+  finally{conn.release();}
 });
 
 app.listen(PORT, () => {

@@ -1039,3 +1039,9 @@ main.main-content {
         page-break-after: always;
     }
 }
+
+/* Evita que o cabeçalho das reservas corte títulos em telas estreitas. */
+.reserva-head,.reserva-head>div:first-child{min-width:0;max-width:100%;}
+.reserva-head h1,.reserva-head p{white-space:normal;overflow-wrap:anywhere;word-break:normal;}
+.reserva-head>div:last-child{min-width:0;max-width:100%;}
+@media(max-width:520px){.reserva-head{margin:8px!important;padding:14px!important;gap:10px!important}.reserva-head h1{font-size:1.15rem!important;line-height:1.3}.reserva-head>div:last-child{width:100%;justify-content:flex-start}.reserva-head .btn-secondary,.reserva-head .btn-primary{max-width:100%;white-space:normal}}

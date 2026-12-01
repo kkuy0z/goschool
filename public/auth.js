@@ -156,7 +156,7 @@ const Auth = (function () {
         method: "POST",
         credentials: "include",
         headers: addCsrfHeaders({ "Content-Type": "application/json" }),
-      }).catch(() => {});
+      }).catch(() => { });
     } finally {
       // Clear cookies
       document.cookie.split(";").forEach((c) => {

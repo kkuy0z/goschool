@@ -1350,8 +1350,8 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
   if (titulo.length < 3 || titulo.length > 180) return res.status(400).json({ sucesso: false, erro: "Informe um título entre 3 e 180 caracteres." });
   if (finalidade.length > 2000) return res.status(400).json({ sucesso: false, erro: "A finalidade deve ter até 2.000 caracteres." });
   if (!inicio || !fim) return res.status(400).json({ sucesso: false, erro: "Informe data e horário válidos." });
-  const inicioDate = new Date(inicio.replace(" ", "T"));
-  const fimDate = new Date(fim.replace(" ", "T"));
+  const inicioDate = new Date(inicio.replace(" ", "T") + "-03:00");
+  const fimDate = new Date(fim.replace(" ", "T") + "-03:00");
   if (Number.isNaN(inicioDate.getTime()) || Number.isNaN(fimDate.getTime()) || fimDate <= inicioDate) return res.status(400).json({ sucesso: false, erro: "O horário final deve ser posterior ao inicial." });
   if (inicioDate < new Date()) return res.status(400).json({ sucesso: false, erro: "Não é possível reservar um horário que já passou." });
   if ([0, 6].includes(inicioDate.getDay()) || inicioDate.toDateString() !== fimDate.toDateString()) return res.status(400).json({ sucesso: false, erro: "As reservas devem ocorrer em um dia útil e não podem atravessar a meia-noite." });

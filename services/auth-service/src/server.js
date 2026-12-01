@@ -1223,7 +1223,7 @@ app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
   try {
     const [alunosRows] = await pool.execute("SELECT COUNT(*) AS total FROM usuarios WHERE tipo='aluno' AND ativo=1");
     const [reservasHojeRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM reservas WHERE data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (?='adm' OR usuario_id=?)",
+      "SELECT COUNT(*) AS total FROM reservas WHERE data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('CANCELADA','REJEITADA','ERRO') AND (?='adm' OR usuario_id=?)",
       [req.dashboardUser.tipo, req.dashboardUser.id],
     );
     const [pendentesRows] = await pool.execute(

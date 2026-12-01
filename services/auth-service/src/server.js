@@ -1493,7 +1493,7 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req,res) => {
     const [rows]=await pool.execute("SELECT data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg FROM desperdicio_registros WHERE data_ref >= "+inicioPeriodoDesperdicio(periodo)+" ORDER BY data_ref ASC");
     const prepared=rows.reduce((s,r)=>s+Number(r.alimentos_preparados_kg),0),discarded=rows.reduce((s,r)=>s+Number(r.alimentos_descartados_kg),0);
     const byDay=new Map(),byMeal=new Map();
-    rows.forEach(r=>{const day=String(r.data_ref).slice(0,10),meal=String(r.refeicao);byDay.set(day,(byDay.get(day)||0)+Number(r.alimentos_descartados_kg));byMeal.set(meal,(byMeal.get(meal)||0)+Number(r.alimentos_descartados_kg));});
+    rows.forEach(r=>{const day=r.data_ref instanceof Date?r.data_ref.toISOString().slice(0,10):String(r.data_ref).slice(0,10),meal=String(r.refeicao);byDay.set(day,(byDay.get(day)||0)+Number(r.alimentos_descartados_kg));byMeal.set(meal,(byMeal.get(meal)||0)+Number(r.alimentos_descartados_kg));});
     const days=[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])),meals=[...byMeal.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),rate=prepared?discarded/prepared*100:0;
     const [limits]=await pool.execute("SELECT limite_taxa_percentual FROM desperdicio_configuracoes WHERE id=1");
     const limit=Number(limits[0]?.limite_taxa_percentual??10);

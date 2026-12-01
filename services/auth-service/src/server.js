@@ -1202,6 +1202,93 @@ app.patch("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
   }
 });
 
+
+/* Dados do painel do professor: consultas reais do banco, sem depender de rotas antigas de reservas de refeição. */
+async function requireDashboardUser(req, res, next) {
+  try {
+    if (!JWT_SECRET) return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer: "goschool-auth" });
+    const [rows] = await pool.execute("SELECT id, tipo, ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
+    const user = rows[0];
+    if (!user || !user.ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
+    if (!["professor", "adm"].includes(user.tipo)) return res.status(403).json({ sucesso: false, erro: "Acesso exclusivo de professor e administração." });
+    req.dashboardUser = user;
+    return next();
+  } catch {
+    return res.status(401).json({ sucesso: false, erro: "Faça login para acessar o painel." });
+  }
+}
+
+app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
+  try {
+    const [alunosRows] = await pool.execute("SELECT COUNT(*) AS total FROM usuarios WHERE tipo='aluno' AND ativo=1");
+    const [reservasHojeRows] = await pool.execute(
+      "SELECT COUNT(*) AS total FROM reservas WHERE data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (?='adm' OR usuario_id=?)",
+      [req.dashboardUser.tipo, req.dashboardUser.id],
+    );
+    const [pendentesRows] = await pool.execute(
+      "SELECT COUNT(*) AS total FROM reservas WHERE status='PENDENTE' AND (?='adm' OR usuario_id=?)",
+      [req.dashboardUser.tipo, req.dashboardUser.id],
+    );
+    const [refeicoesRows] = await pool.execute(
+      "SELECT COUNT(*) AS total FROM refeicoes WHERE dia_semana=?",
+      [diaAtualCardapio()],
+    );
+    const [reservas] = await pool.execute(
+      `SELECT r.id, r.titulo, r.finalidade,
+              DATE_FORMAT(r.data_inicio, '%Y-%m-%dT%H:%i:%s') AS data_inicio,
+              r.status, rr.nome AS recurso_nome
+       FROM reservas r
+       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id
+       WHERE (?='adm' OR r.usuario_id=?)
+       ORDER BY r.data_inicio DESC, r.id DESC
+       LIMIT 5`,
+      [req.dashboardUser.tipo, req.dashboardUser.id],
+    );
+    return res.json({
+      sucesso: true,
+      indicadores: {
+        alunos: Number(alunosRows[0]?.total || 0),
+        reservasHoje: Number(reservasHojeRows[0]?.total || 0),
+        reservasPendentes: Number(pendentesRows[0]?.total || 0),
+        refeicoesHoje: Number(refeicoesRows[0]?.total || 0),
+      },
+      reservas: reservas.map(r => ({
+        ...r,
+        id: Number(r.id),
+        status: String(r.status || "").toLowerCase(),
+      })),
+    });
+  } catch (error) {
+    console.error("[professor/dashboard]:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os dados do painel. Verifique se as migrações de reservas e cardápio foram aplicadas." });
+  }
+});
+
+/* Restrições alimentares cadastradas pelo próprio aluno. */
+app.get("/api/usuario/alergias", async (req, res) => {
+  try {
+    if (!JWT_SECRET) return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer: "goschool-auth" });
+    const [users] = await pool.execute("SELECT id, tipo, ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
+    const user = users[0];
+    if (!user || !user.ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
+    if (user.tipo !== "aluno") return res.status(403).json({ sucesso: false, erro: "Consulta disponível apenas para alunos." });
+    const [rows] = await pool.execute(
+      `SELECT r.nome, ur.observacao
+       FROM usuario_restricoes ur
+       INNER JOIN restricoes_alimentares r ON r.id=ur.restricao_id
+       WHERE ur.usuario_id=? AND r.ativo=1
+       ORDER BY r.nome`,
+      [user.id],
+    );
+    return res.json({ sucesso: true, alergias: rows.map(row => ({ nome: row.nome, observacao: row.observacao || null })) });
+  } catch (error) {
+    console.error("[usuario/alergias]:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar suas restrições alimentares." });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Auth Service listening on :${PORT}`);
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);

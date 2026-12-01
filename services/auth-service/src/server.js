@@ -420,7 +420,7 @@ app.post("/api/admin/turmas", requireAdmin, async (req, res) => {
   const ano = Number(req.body?.ano_letivo);
   const turno = String(req.body?.turno || "integral").trim();
   if (nome.length < 2 || nome.length > 80) return res.status(400).json({ sucesso: false, erro: "Informe um nome de turma entre 2 e 80 caracteres." });
-  if (!Number.isInteger(ano) || ano < 2020 || ano > 2100) return res.status(400).json({ sucesso: false, erro: "Informe um ano letivo válido." });
+  if (!Number.isInteger(ano) || ano < new Date().getFullYear() || ano > 2100) return res.status(400).json({ sucesso: false, erro: "Informe um ano letivo válido." });
   if (!["manha", "tarde", "noite", "integral"].includes(turno)) return res.status(400).json({ sucesso: false, erro: "Selecione um turno válido." });
   try {
     const [result] = await pool.execute("INSERT INTO turmas (nome, ano_letivo, turno) VALUES (?, ?, ?)", [nome, ano, turno]);

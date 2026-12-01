@@ -218,9 +218,9 @@
                         <thead>
                             <tr>
                                 <th scope="col">Data</th>
-                                <th scope="col">Refeição</th>
-                                <th scope="col">Turma</th>
-                                <th scope="col">Quantidade</th>
+                                <th scope="col">Reserva</th>
+                                <th scope="col">Recurso</th>
+                                <th scope="col">Finalidade</th>
                                 <th scope="col">Status</th>
                                 <th scope="col">Ações</th>
                             </tr>
@@ -261,76 +261,58 @@
             }
 
             // Carregar dados do dashboard
-            await carregarKPIs();
-            await carregarReservasRecentes();
+            await carregarDashboard();
+            window.setInterval(() => {
+                if (document.visibilityState === 'visible') carregarDashboard();
+            }, 60000);
 
             // Inicializar sidebar mobile
             inicializarSidebarMobile();
         });
 
-        async function carregarKPIs() {
+        async function carregarDashboard() {
             try {
-                const [reservasRes, cardapioRes, alunosRes] = await Promise.all([
-                    Auth.apiCall('/api/reservas/minhas?periodo=hoje'),
-                    Auth.apiCall('/api/cardapio/hoje'),
-                    Auth.apiCall('/api/usuario/turmas/alunos')
-                ]);
-
-                if (reservasRes.ok) {
-                    const reservasData = await reservasRes.json();
-                    if (reservasData.sucesso && reservasData.reservas) {
-                        document.getElementById('kpi-reservas-hoje').textContent = reservasData.reservas.length;
-                        const pendentes = reservasData.reservas.filter(r => r.status === 'pendente').length;
-                        document.getElementById('kpi-reservas-pendentes').textContent = pendentes;
-                    }
+                const res = await Auth.apiCall('/api/professor/dashboard');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.sucesso !== true) {
+                    throw new Error(data.erro || 'Não foi possível carregar o painel.');
                 }
 
-                if (cardapioRes.ok) {
-                    const cardapioData = await cardapioRes.json();
-                    if (cardapioData.sucesso && cardapioData.cardapio) {
-                        document.getElementById('kpi-refeicoes-hoje').textContent = cardapioData.cardapio.length;
-                    }
-                }
+                const kpis = data.indicadores || {};
+                document.getElementById('kpi-alunos').textContent = Number(kpis.alunos || 0);
+                document.getElementById('kpi-reservas-hoje').textContent = Number(kpis.reservasHoje || 0);
+                document.getElementById('kpi-reservas-pendentes').textContent = Number(kpis.reservasPendentes || 0);
+                document.getElementById('kpi-refeicoes-hoje').textContent = Number(kpis.refeicoesHoje || 0);
 
-                if (alunosRes.ok) {
-                    const alunosData = await alunosRes.json();
-                    if (alunosData.sucesso && alunosData.total !== undefined) {
-                        document.getElementById('kpi-alunos').textContent = alunosData.total;
-                    }
-                }
-            } catch (err) {
-                console.error('[Professor] Erro ao carregar KPIs:', err);
-            }
-        }
-
-        async function carregarReservasRecentes() {
-            try {
-                const res = await Auth.apiCall('/api/reservas/minhas?limit=5');
-                if (!res.ok) throw new Error('Serviço de reservas indisponível');
-
-                const data = await res.json();
                 const tbody = document.getElementById('reservas-tbody');
-
-                if (data.sucesso && data.reservas && data.reservas.length > 0) {
-                    tbody.innerHTML = data.reservas.map(reserva => `
-                        <tr>
-                            <td>${formatDate(reserva.data_reserva || reserva.data)}</td>
-                            <td>${escapeHtml(reserva.tipo_refeicao || reserva.refeicao)}</td>
-                            <td>${escapeHtml(reserva.turma_nome || reserva.turma)}</td>
-                            <td>${reserva.quantidade || 1}</td>
-                            <td><span class="status-badge status-${reserva.status}">${formatStatus(reserva.status)}</span></td>
-                            <td>
-                                <a href="/reservas.html?id=${reserva.id}" class="btn-secondary btn-sm">Ver</a>
-                            </td>
-                        </tr>
-                    `).join('');
-                } else {
-                    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Nenhuma reserva cadastrada para este período</td></tr>';
+                const reservas = Array.isArray(data.reservas) ? data.reservas : [];
+                if (!reservas.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Nenhuma reserva encontrada.</td></tr>';
+                    return;
                 }
+
+                tbody.innerHTML = reservas.map(reserva => {
+                    const id = encodeURIComponent(String(reserva.id));
+                    const status = String(reserva.status || '').toLowerCase();
+                    return `
+                        <tr>
+                            <td>${formatDate(reserva.data_inicio)}</td>
+                            <td>${escapeHtml(reserva.titulo)}</td>
+                            <td>${escapeHtml(reserva.recurso_nome)}</td>
+                            <td>${escapeHtml(reserva.finalidade || '—')}</td>
+                            <td><span class="status-badge status-${escapeHtml(status)}">${formatStatus(status)}</span></td>
+                            <td><a href="/reservas.html" class="btn-secondary btn-sm">Abrir reservas</a></td>
+                        </tr>
+                    `;
+                }).join('');
             } catch (err) {
-                console.error('[Professor] Erro ao carregar reservas:', err);
+                console.error('[Professor] Erro ao carregar dashboard:', err);
+                document.getElementById('kpi-alunos').textContent = '—';
+                document.getElementById('kpi-reservas-hoje').textContent = '—';
+                document.getElementById('kpi-reservas-pendentes').textContent = '—';
+                document.getElementById('kpi-refeicoes-hoje').textContent = '—';
                 document.getElementById('reservas-tbody').innerHTML =
-                    '<tr><td colspan="6" class="table-empty">Erro ao carregar reservas</td></tr>';
+                    '<tr><td colspan="6" class="table-empty">Não foi possível carregar os dados. Tente novamente em instantes.</td></tr>';
             }
         }
 

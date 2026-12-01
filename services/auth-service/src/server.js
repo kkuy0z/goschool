@@ -982,6 +982,61 @@ app.post("/api/cardapio/admin/ingredientes", exigirAdminCardapio, async (req, re
   } catch (e) { res.status(e.code === "ER_DUP_ENTRY" ? 409 : 500).json({ sucesso: false, erro: e.code === "ER_DUP_ENTRY" ? "Ingrediente já cadastrado." : "Não foi possível cadastrar o ingrediente." }); }
 });
 
+app.get("/api/cardapio/minhas-restricoes", async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT r.id, r.nome, ur.observacao
+       FROM usuario_restricoes ur
+       INNER JOIN restricoes_alimentares r ON r.id = ur.restricao_id
+       WHERE ur.usuario_id = ? AND r.ativo = 1
+       ORDER BY r.nome`,
+      [req.cardapioUser.id],
+    );
+    return res.json({ sucesso: true, restricoes: rows });
+  } catch (error) {
+    console.error("[cardapio] minhas restrições:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar suas alergias." });
+  }
+});
+
+app.put("/api/cardapio/minhas-restricoes", async (req, res) => {
+  const ids = Array.isArray(req.body?.restricaoIds) ? req.body.restricaoIds.map(Number) : null;
+  if (!ids || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    return res.status(400).json({ sucesso: false, erro: "Selecione alergias válidas." });
+  }
+  const uniqueIds = [...new Set(ids)];
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (uniqueIds.length) {
+      const placeholders = uniqueIds.map(() => "?").join(",");
+      const [validas] = await conn.execute(
+        `SELECT id FROM restricoes_alimentares WHERE ativo = 1 AND id IN (${placeholders})`,
+        uniqueIds,
+      );
+      if (validas.length !== uniqueIds.length) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso: false, erro: "Uma ou mais alergias selecionadas não estão disponíveis." });
+      }
+    }
+    await conn.execute("DELETE FROM usuario_restricoes WHERE usuario_id = ?", [req.cardapioUser.id]);
+    for (const id of uniqueIds) {
+      await conn.execute(
+        "INSERT INTO usuario_restricoes (usuario_id, restricao_id) VALUES (?, ?)",
+        [req.cardapioUser.id, id],
+      );
+    }
+    await conn.commit();
+    return res.json({ sucesso: true, restricoes: uniqueIds, mensagem: "Alergias salvas com sucesso." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[cardapio] salvar restrições:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível salvar suas alergias." });
+  } finally {
+    conn.release();
+  }
+});
+
 app.get("/api/cardapio/restricoes", async (_req, res) => {
   try {
     const [rows] = await pool.execute("SELECT id,nome,descricao FROM restricoes_alimentares WHERE ativo=1 ORDER BY nome");

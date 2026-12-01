@@ -25,6 +25,7 @@ app.get("/health", (_req, res) => {
 const authPaths = [
   "/api/auth",
   "/api/admin",
+  "/api/professor",
   "/api/configuracoes",
   "/api/cardapio",
   "/api/reservas",

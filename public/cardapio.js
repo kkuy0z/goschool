@@ -125,7 +125,7 @@ function renderDailyMenu(cardapio) {
 
         // Badge de alergênicos
         let allergenBadgeHtml = '';
-        if (meal.alergicos && meal.alergicos.length > 0) {
+        if ((meal.alergicos && meal.alergicos.length > 0) || (hasAlertaAlergia && isAluno)) {
             if (hasAlertaAlergia && isAluno) {
                 allergenBadgeHtml = `
                     <span class="tag tag-alert" role="status">
@@ -134,7 +134,7 @@ function renderDailyMenu(cardapio) {
                             <line x1="12" y1="9" x2="12" y2="13"></line>
                             <line x1="12" y1="17" x2="12.01" y2="17"></line>
                         </svg>
-                        ⚠ ALERGIA: ${escapeHtml(meal.alergicos.join(', '))}
+                        ⚠ ALERGIA: ${escapeHtml((meal.alergicos || []).join(', ') || 'restrição alimentar selecionada')}
                     </span>
                 `;
             } else {
@@ -313,7 +313,7 @@ function renderWeeklyMenu(cardapioSemanal) {
             const isAluno = currentUserRole === 'ALUNO';
 
             let allergenBadgeHtml = '';
-            if (meal.alergicos && meal.alergicos.length > 0) {
+            if ((meal.alergicos && meal.alergicos.length > 0) || (hasAlertaAlergia && isAluno)) {
                 if (hasAlertaAlergia && isAluno) {
                     allergenBadgeHtml = `
                         <span class="tag tag-alert">

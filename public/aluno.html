@@ -135,8 +135,13 @@
         if (!response.ok) throw new Error('Restrições indisponíveis');
         const data = await response.json();
         const allergies = data?.sucesso && Array.isArray(data.alergias) ? data.alergias : [];
-        status.textContent = allergies.length ? String(allergies.length) : 'Nenhuma';
-        summary.textContent = allergies.length ? 'restrição(ões) cadastrada(s)' : 'Nenhuma restrição informada';
+        const names = allergies
+          .map(item => typeof item === 'string' ? item : item?.nome)
+          .filter(Boolean);
+        status.textContent = names.length ? String(names.length) : 'Nenhuma';
+        summary.textContent = names.length
+          ? names.join(', ')
+          : 'Nenhuma restrição informada';
       } catch (error) {
         status.textContent = '—';
         summary.textContent = 'Consulte seu perfil';

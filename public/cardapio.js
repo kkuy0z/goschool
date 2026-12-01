@@ -216,20 +216,20 @@ function renderDailyMenu(cardapio) {
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
                             </svg>
-                            ${meal.calorias || meal.kcal || '-'} kcal
+                            ${formatNutriente(meal.calorias ?? meal.kcal)} kcal
                         </span>
                         <span class="nutrition-item">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                             </svg>
-                            ${meal.proteina || meal.protein || '-'}g P
+                            ${formatNutriente(meal.proteina ?? meal.protein)}g proteína
                         </span>
                         <span class="nutrition-item">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="2" y="2" width="20" height="20" rx="2"></rect>
                                 <path d="M8 6h8M8 10h8M8 14h8M8 18h8"></path>
                             </svg>
-                            ${meal.carboidrato || meal.carb || '-'}g C
+                            ${formatNutriente(meal.carboidrato ?? meal.carb)}g carboidrato
                         </span>
                     </div>
 
@@ -371,7 +371,7 @@ function renderWeeklyMenu(cardapioSemanal) {
                     ${meal.descricao ? `<p class="weekly-meal-desc">${escapeHtml(meal.descricao)}</p>` : ''}
                     <div class="weekly-meal-meta">
                         ${meal.horario ? `<span aria-label="Horário">${escapeHtml(meal.horario)}</span>` : ''}
-                        ${meal.calorias ? `<span aria-label="Calorias">${escapeHtml(meal.calorias)} kcal</span>` : ''}
+                        ${meal.calorias !== null && meal.calorias !== undefined && meal.calorias !== '' ? `<span aria-label="Calorias">${formatNutriente(meal.calorias)} kcal</span>` : ''}
                     </div>
                     <div class="weekly-meal-allergens" role="status">
                         ${allergenBadgeHtml}
@@ -388,6 +388,13 @@ function renderWeeklyMenu(cardapioSemanal) {
     });
 
     containers.forEach(container => { container.innerHTML = html; });
+}
+
+// Formatar valores nutricionais com vírgula decimal e sem descartar zero.
+function formatNutriente(value) {
+    if (value === null || value === undefined || value === '') return '—';
+    const number = Number(value);
+    return Number.isFinite(number) ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(number) : '—';
 }
 
 // Formatar categoria para exibição

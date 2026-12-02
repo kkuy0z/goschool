@@ -284,6 +284,69 @@
         }
       }
 
+    
+
+      /* Cores vinculadas ao tema ativo; mantém o layout em colunas. */
+      .wrap {
+        --academico-bg: var(--gs-background, #edf6fc);
+        --academico-surface: var(--gs-surface, #fff);
+        --academico-text: var(--gs-text-primary, #183653);
+        --academico-muted: var(--gs-text-secondary, #6b8298);
+        --academico-border: var(--gs-border, #dbeaf5);
+        --academico-field: var(--gs-surface, #fbfdff);
+        background: var(--academico-bg);
+        color: var(--academico-text);
+      }
+      .wrap > header {
+        background: var(--academico-surface);
+        border-color: var(--academico-border);
+        border-left-color: #078fc9;
+      }
+      .wrap > header h1, .card h2, .card h3,
+      label, .muted, [role="status"] { color: var(--academico-text); }
+      .wrap > header p, .card > .muted, [role="status"] { color: var(--academico-muted); }
+      .card {
+        background: var(--academico-surface);
+        border-color: var(--academico-border);
+      }
+      input, select, textarea {
+        background: var(--academico-field);
+        color: var(--academico-text);
+        border-color: var(--academico-border);
+      }
+      .check, #attendanceList > .check {
+        background: var(--academico-field);
+        color: var(--academico-text);
+        border-color: var(--academico-border);
+      }
+      #attendanceList > .check:has(input:checked) {
+        background: var(--gs-primary-subtle, #f0f9ff);
+        border-color: var(--gs-border-strong, #a8d9f1);
+      }
+      html[data-theme="escuro"] .wrap {
+        --academico-bg: var(--gs-background, #0f172a);
+        --academico-surface: var(--gs-surface, #1e293b);
+        --academico-text: var(--gs-text-primary, #f8fafc);
+        --academico-muted: var(--gs-text-secondary, #94a3b8);
+        --academico-border: var(--gs-border, #334155);
+        --academico-field: var(--gs-background-secondary, #172033);
+      }
+      html[data-theme="escuro"] .wrap > header {
+        background: linear-gradient(115deg, var(--gs-surface, #1e293b), var(--gs-background-secondary, #172033));
+      }
+      html[data-theme="escuro"] .wrap > header h1,
+      html[data-theme="escuro"] .card h2,
+      html[data-theme="escuro"] .card h3,
+      html[data-theme="escuro"] label,
+      html[data-theme="escuro"] .muted,
+      html[data-theme="escuro"] [role="status"] { color: var(--gs-text-primary); }
+      html[data-theme="escuro"] .wrap > header p,
+      html[data-theme="escuro"] .card > .muted { color: var(--gs-text-secondary); }
+      html[data-theme="escuro"] #attendanceList > .check:has(input:checked) {
+        background: var(--gs-primary-subtle, #1e3a5f);
+        border-color: var(--gs-border-strong, #475569);
+      }
+
     </style>
   </head>
   <body>

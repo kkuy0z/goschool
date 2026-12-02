@@ -1246,8 +1246,9 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   const ano = body.ano_letivo == null || body.ano_letivo === "" ? null : Number(body.ano_letivo);
   const headers = Array.isArray(body.cabecalhos) ? body.cabecalhos.map(x => String(x || "").trim()) : [];
   const records = Array.isArray(body.registros) ? body.registros : [];
-  if (turma.length < 1 || turma.length > 160) return res.status(400).json({ sucesso: false, erro: "Informe uma turma válida." });
-  if (disciplina.length > 160 || bimestre.length > 40 || (ano !== null && (!Number.isInteger(ano) || ano < 2000 || ano > 2100))) return res.status(400).json({ sucesso: false, erro: "Disciplina, período ou ano letivo inválido." });
+
+  if (!turma || turma.length > 160) return res.status(400).json({ sucesso: false, erro: "Informe uma turma válida." });
+  if (!disciplina || disciplina.length > 160 || bimestre.length > 40 || (ano !== null && (!Number.isInteger(ano) || ano < 2000 || ano > 2100))) return res.status(400).json({ sucesso: false, erro: "Informe disciplina, período e ano letivo válidos." });
   if (!headers.length || headers.length > 100 || headers.some(h => !h || h.length > 160) || new Set(headers).size !== headers.length) return res.status(400).json({ sucesso: false, erro: "Cabeçalhos inválidos ou duplicados." });
   if (!records.length || records.length > 3000) return res.status(400).json({ sucesso: false, erro: "A importação deve conter de 1 a 3.000 registros." });
   for (const row of records) {
@@ -1257,23 +1258,122 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       if (!["string", "number", "boolean"].includes(typeof value) || String(value).length > 2000) return res.status(400).json({ sucesso: false, erro: "Valor inválido ou muito longo em uma das colunas." });
     }
   }
+
+  const normalizar = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  const numero = value => {
+    const text = String(value ?? "").trim().replace(",", ".");
+    if (!text || text === "-") return null;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : null;
+  };
+  const studentColumn = headers[1] || "";
+  const studentRows = [];
+  const maximaRow = records.find(row => {
+    const cells = Object.values(row).map(v => String(v ?? "").trim());
+    return !cells.some(v => /\\d{6,}\\s*$/.test(v)) &&
+      headers.some(h => /projeto|prova|feira|avalia|nota/i.test(h) && numero(row[h]) !== null);
+  }) || null;
+
+  for (const row of records) {
+    const rawStudent = String(row[studentColumn] || "").trim();
+    const match = rawStudent.match(/^(.+?)\\s+(\\d{6,})$/);
+    if (!match) continue; // Ignora cabeçalhos auxiliares e a linha de pontuação máxima.
+    const matricula = match[2];
+    const email = String(row.email || row.Email || "").trim().toLowerCase();
+    studentRows.push({ row, nome: match[1].trim(), matricula, email });
+  }
+  if (!studentRows.length) return res.status(400).json({ sucesso: false, erro: "Não encontrei linhas de alunos com matrícula no fim da segunda coluna." });
+
   const dados = {
-    cabecalhos: headers,
-    registros: records,
+    cabecalhos: headers, registros: records,
     origem: typeof body.origem === "string" ? body.origem.slice(0, 1000) : "",
     extraido_em: typeof body.extraido_em === "string" ? body.extraido_em.slice(0, 80) : "",
     titulo_pagina: typeof body.titulo_pagina === "string" ? body.titulo_pagina.slice(0, 240) : ""
   };
   if (Buffer.byteLength(JSON.stringify(dados), "utf8") > 2 * 1024 * 1024) return res.status(413).json({ sucesso: false, erro: "O arquivo excede o limite de 2 MB." });
+
+  const conn = await pool.getConnection();
   try {
-    const [result] = await pool.execute(
-      "INSERT INTO ded_importacoes (turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?)",
-      [turma, disciplina || null, ano, bimestre || null, records.length, JSON.stringify(dados), req.dedUser.id]
+    await conn.beginTransaction();
+
+    const [turmas] = await conn.execute(
+      "SELECT id FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      [turma, ano, ano]
     );
-    return res.status(201).json({ sucesso: true, importacaoId: result.insertId, total_registros: records.length });
+    if (!turmas.length) {
+      await conn.rollback();
+      return res.status(400).json({ sucesso: false, erro: "A turma informada não foi encontrada. Use o nome cadastrado no GoSchool." });
+    }
+    const turmaId = turmas[0].id;
+
+    const [alunos] = await conn.execute(
+      "SELECT id,nome,email,turma_id FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
+      [turmaId]
+    );
+    const porMatricula = new Map();
+    for (const aluno of alunos) {
+      const local = String(aluno.email || "").toLowerCase().split("@")[0];
+      const matriculaEmail = local.split(".").pop();
+      if (/^\\d{6,}$/.test(matriculaEmail)) porMatricula.set(matriculaEmail, aluno);
+    }
+
+    const [importResult] = await conn.execute(
+      "INSERT INTO ded_importacoes (turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?)",
+      [turma, disciplina, ano, bimestre || null, records.length, JSON.stringify(dados), req.dedUser.id]
+    );
+    const importacaoId = importResult.insertId;
+    let notasImportadas = 0;
+    let faltasImportadas = 0;
+    const naoEncontrados = [];
+
+    for (const item of studentRows) {
+      const aluno = porMatricula.get(item.matricula);
+      if (!aluno) {
+        naoEncontrados.push({ nome: item.nome, matricula: item.matricula });
+        continue;
+      }
+
+      for (const header of headers) {
+        const chave = normalizar(header);
+        if (!chave || /total de notas|total de faltas|total notas|total faltas/.test(chave)) continue;
+        const nota = numero(item.row[header]);
+        if (nota === null) continue;
+        const notaMaxima = numero(maximaRow?.[header]);
+        if (notaMaxima === null || notaMaxima <= 0 || nota < 0 || nota > notaMaxima) continue;
+
+        await conn.execute(
+          "INSERT INTO academico_avaliacoes (aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao) VALUES (?,?,?,?,?,?,?,NULL)",
+          [aluno.id, req.dedUser.id, disciplina, header.slice(0, 160), nota, notaMaxima, (bimestre || (ano ? String(ano) : "DED")).slice(0, 20)]
+        );
+        notasImportadas++;
+      }
+
+      const faltasHeader = headers.find(h => /total\\s+de\\s+faltas/i.test(h));
+      const faltas = faltasHeader ? numero(item.row[faltasHeader]) : null;
+      if (faltas !== null && Number.isInteger(faltas) && faltas >= 0) {
+        await conn.execute(
+          "INSERT INTO academico_registros (nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,NULL,?,NULL,?,?)",
+          [aluno.nome, disciplina, "Faltas (DED)", "Total de faltas informado na exportação do DED", faltas, bimestre || (ano ? String(ano) : null), "Importação DED #" + importacaoId + "; matrícula " + item.matricula, req.dedUser.id]
+        );
+        faltasImportadas++;
+      }
+    }
+
+    await conn.commit();
+    return res.status(201).json({
+      sucesso: true,
+      importacaoId,
+      total_registros: records.length,
+      notas_importadas: notasImportadas,
+      totais_faltas_importados: faltasImportadas,
+      alunos_nao_encontrados: naoEncontrados
+    });
   } catch (e) {
-    console.error("[DED] salvar importação:", e.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível salvar a importação." });
+    await conn.rollback();
+    console.error("[DED] importar notas/faltas:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível importar notas e faltas. Nenhuma alteração foi confirmada." });
+  } finally {
+    conn.release();
   }
 });
 

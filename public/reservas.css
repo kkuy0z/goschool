@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap");
+
 /* ==========================================
    GOSchool — Reservas
    Estilo baseado exclusivamente no Design System (design-system.css)
@@ -1051,8 +1053,6 @@ main.main-content {
    GoSchool — Reservas | identidade acadêmica
    Aplicação dos tokens e componentes do painel
    ========================================== */
-@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap");
-
 :root {
   --gs-blue-bright:#38b6ff; --gs-blue-logo:#0e8fc7; --gs-blue-dark:#0a6d99;
   --gs-blue-header:#0b6994; --gs-blue-soft:#e6f5fd; --gs-blue-border:#cbe8f8;

@@ -1582,7 +1582,7 @@ app.post("/api/academico/lancamentos", requireAcademicStaff, async (req, res) =>
   const frequencia = Number(b.frequenciaPercentual);
   const avaliacao = b.avaliacao && typeof b.avaliacao === "object" ? b.avaliacao : null;
   if (!Number.isSafeInteger(alunoId) || alunoId <= 0 || !disciplina || disciplina.length > 80 || !periodo || periodo.length > 20 ||
-      !Number.isFinite(nota) || nota < 0 || !Number.isFinite(mediaMinima) || mediaMinima <= 0 || nota > mediaMinima ||
+      !Number.isFinite(nota) || nota < 0 || nota > 1000 || !Number.isFinite(mediaMinima) || mediaMinima <= 0 || mediaMinima > 1000 ||
       !Number.isFinite(frequencia) || frequencia < 0 || frequencia > 100) {
     return res.status(400).json({ sucesso: false, erro: "Informe aluno, disciplina, período, nota e frequência válidos. A nota deve estar entre zero e a média mínima configurada." });
   }

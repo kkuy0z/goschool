@@ -1754,15 +1754,20 @@ async function professorPodeAcessarAluno(conn, _professorId, alunoId) {
   return rows[0] || null;
 }
 
-app.get("/api/academico/turmas", requireAcademicStaff, async (_req, res) => {
+app.get("/api/academico/turmas", requireAcademicStaff, async (req, res) => {
   try {
-    const [rows] = await pool.execute(
-      "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome",
-    );
+    const [rows] = req.sessionUser.tipo === "professor"
+      ? await pool.execute(
+          "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id WHERE t.ativa=1 AND tp.professor_id=? ORDER BY t.ano_letivo DESC,t.nome",
+          [req.sessionUser.id],
+        )
+      : await pool.execute(
+          "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome",
+        );
     return res.json({ sucesso: true, turmas: rows });
   } catch (e) {
     console.error("[academico] turmas:", e.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas ativas." });
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas vinculadas ao professor." });
   }
 });
 
@@ -1772,6 +1777,10 @@ app.get("/api/academico/turmas/:id/alunos", requireAcademicStaff, async (req, re
   try {
     const [turmas] = await pool.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1", [turmaId]);
     if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada ou inativa." });
+    if (req.sessionUser.tipo === "professor") {
+      const [vinculo] = await pool.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1", [turmaId, req.sessionUser.id]);
+      if (!vinculo.length) return res.status(403).json({ sucesso: false, erro: "Esta turma não está vinculada ao seu perfil. Peça à administração para realizar o vínculo." });
+    }
     const [rows] = await pool.execute("SELECT id,nome FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1 ORDER BY nome", [turmaId]);
     return res.json({ sucesso: true, alunos: rows.map(x => ({ id: Number(x.id), nome: x.nome })) });
   } catch (e) {

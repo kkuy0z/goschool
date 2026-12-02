@@ -662,6 +662,7 @@ html[data-theme="escuro"] .content-wrapper :is(.blue,.violet,.amber,.summary-ico
 #academicGradesChart,
 #academicAttendanceChart {
   display: block;
+  align-items: center;
   width: 100% !important;
   max-width: 520px;
   max-height: 280px;

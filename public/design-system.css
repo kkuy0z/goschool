@@ -8,10 +8,10 @@
 :root,
 [data-theme="claro"] {
   /* Cores primárias — Azul institucional vibrante */
-  --gs-primary: #44B7F8;
+  --gs-primary: #44b6f8bb;
   --gs-primary-hover: #2196E1;
   --gs-primary-active: #1769AA;
-  --gs-primary-subtle: #E3F4FF;
+  --gs-primary-subtle: #6fa4c7;
 
   /* Cores semânticas */
   --gs-success: #16845B;

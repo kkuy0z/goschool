@@ -536,25 +536,72 @@
   }
 
   function initProfileFallback() {
-    // O backend atual não disponibiliza as rotas de edição de perfil.
     const form = document.getElementById("formPerfil");
-    if (form) {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        showStatus("A edição do perfil ainda precisa ser conectada a uma rota do servidor.", "error");
-      });
+    const name = document.getElementById("perfilNome");
+    const email = document.getElementById("perfilEmail");
+    const phone = document.getElementById("perfilTelefone");
+    const role = document.getElementById("perfilRole");
+    const turma = document.getElementById("perfilTurma");
+    const saveButton = document.getElementById("btnSalvarPerfil");
+
+    if (name) name.value = currentUser?.nome || "";
+    if (email) {
+      email.value = currentUser?.email || "";
+      email.readOnly = true;
+      email.title = "E-mail institucional usado no login; alteração somente pela administração.";
     }
-    if (currentUser) {
-      const name = document.getElementById("perfilNome");
-      const email = document.getElementById("perfilEmail");
-      const role = document.getElementById("perfilRole");
-      if (name) name.value = currentUser.nome || "";
-      if (email) email.value = currentUser.email || "";
-      if (role) {
-        const labels = { aluno: "Aluno", professor: "Professor", adm: "Administrador" };
-        role.value = labels[currentUser.tipo] || currentUser.tipo || "";
+    if (phone) {
+      phone.readOnly = true;
+      phone.title = "O telefone ainda não é armazenado pelo sistema.";
+    }
+    if (turma) {
+      turma.disabled = true;
+      turma.title = "O vínculo de turma é definido pela administração.";
+    }
+    if (role) {
+      const labels = { aluno: "Aluno", professor: "Professor", adm: "Administrador" };
+      role.value = labels[currentUser?.tipo] || currentUser?.tipo || "";
+    }
+
+    if (!form || !name) return;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (saveButton?.disabled) return;
+      const nome = name.value.trim().replace(/\\s+/g, " ");
+      if (nome.length < 2 || nome.length > 120) {
+        showStatus("Informe um nome entre 2 e 120 caracteres.", "error");
+        name.focus();
+        return;
       }
-    }
+
+      if (saveButton) saveButton.disabled = true;
+      const text = saveButton?.querySelector(".btn-text");
+      const loading = saveButton?.querySelector(".btn-loading");
+      if (text) text.hidden = true;
+      if (loading) loading.hidden = false;
+
+      try {
+        const response = await Auth.apiCall("/api/perfil", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ nome })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso !== true) {
+          throw new Error(data.erro || "Não foi possível salvar o perfil.");
+        }
+        if (currentUser) currentUser.nome = data.usuario?.nome || nome;
+        name.value = data.usuario?.nome || nome;
+        updateSidebarUser();
+        showStatus(data.mensagem || "Nome atualizado com sucesso.", "success");
+      } catch (error) {
+        showStatus(error.message || "Erro ao salvar o perfil.", "error");
+      } finally {
+        if (saveButton) saveButton.disabled = false;
+        if (text) text.hidden = false;
+        if (loading) loading.hidden = true;
+      }
+    });
   }
 
   window.Config = {

@@ -84,7 +84,7 @@ a{color:var(--rv-blue)}
 <header><a href="/professor.html">← Painel do professor</a><h1>Importar dados do DED</h1><p class="muted">Selecione o JSON exportado pela extensão, revise os dados e confirme para armazenar no GoSchool e gerar o Excel.</p></header>
 <section class="panel"><h2>1. Dados da importação</h2>
 <div class="grid">
-<label>Turma <input id="turma" maxlength="160" required placeholder="Ex.: 2º ano B"></label>
+<label>Turma <select id="turma" required><option value="">Carregando turmas…</option></select></label>
 <label>Disciplina <input id="disciplina" maxlength="160" placeholder="Ex.: Matemática"></label>
 <label>Ano letivo <input id="ano" type="number" min="2000" max="2100" placeholder="2026"></label>
 <label>Bimestre / período <input id="bimestre" maxlength="40" placeholder="1º bimestre"></label>
@@ -99,7 +99,21 @@ a{color:var(--rv-blue)}
 <script>
 (async()=>{
  const auth=await Auth.init({requireAuth:true,allowedRoles:["professor","adm"]});if(!auth)return;
+ await carregarTurmas();
  const $=id=>document.getElementById(id);let payload=null;
+ async function carregarTurmas(){
+  const select=$("turma");select.replaceChildren(new Option("Carregando turmas…",""));select.disabled=true;
+  try{
+   let data;let response=await Auth.apiCall("/api/academico/turmas");
+   if(response.ok)data=await response.json();
+   else{response=await Auth.apiCall("/api/admin/turmas");data=await response.json();if(!response.ok)throw Error(data.erro||"Não foi possível carregar as turmas.");}
+   const turmas=Array.isArray(data.turmas)?data.turmas:[];
+   select.replaceChildren(new Option("Selecione a turma",""));
+   turmas.forEach(t=>select.add(new Option(t.nome+" — "+t.ano_letivo,t.nome)));
+   if(!turmas.length){select.add(new Option("Nenhuma turma vinculada",""));say("Nenhuma turma disponível para sua conta.",true);}
+   select.disabled=false;
+  }catch(e){select.replaceChildren(new Option("Falha ao carregar turmas",""));say(e.message,true);}
+ }
  function say(msg,error=false){$("status").textContent=msg;$("status").style.color=error?"#fca5a5":""}
  function textCell(row,value,tag="td"){const cell=document.createElement(tag);cell.textContent=value==null?"":String(value);row.append(cell)}
  $("arquivo").addEventListener("change",async()=>{
@@ -117,7 +131,7 @@ a{color:var(--rv-blue)}
   }catch(e){say(e.message,true);$("resumo").textContent="Não foi possível carregar o arquivo."}
  });
  $("importar").addEventListener("click",async()=>{
-  if(!payload)return;const turma=$("turma").value.trim();if(!turma){say("Informe a turma.",true);$("turma").focus();return}
+  if(!payload)return;const turma=$("turma").value;if(!turma){say("Selecione a turma.",true);$("turma").focus();return}
   $("importar").disabled=true;say("Enviando para o GoSchool…");
   try{
    const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina:$("disciplina").value.trim(),ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina})});

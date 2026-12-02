@@ -49,13 +49,13 @@ const Auth = (function () {
 
   // Get CSRF token (from cookie or fetch)
   function getCsrfToken() {
-    if (csrfToken) return csrfToken;
+    // O cookie é a fonte da verdade: ele pode ser renovado pelo servidor.
     const cookieToken = getCookie(CSRF_COOKIE_NAME || "csrf_token");
     if (cookieToken) {
       csrfToken = cookieToken;
       return csrfToken;
     }
-    return null;
+    return csrfToken;
   }
 
   // Add CSRF token to headers
@@ -284,12 +284,18 @@ const Auth = (function () {
       delete mergedOptions.headers["Content-Type"];
     }
 
-    // Add CSRF for state-changing methods
+    // Para operações de escrita, sincroniza o token com o cookie atual.
     if (
       ["POST", "PUT", "DELETE", "PATCH"].includes(
         (options.method || "GET").toUpperCase(),
       )
     ) {
+      await fetch(`${API_BASE}/api/me`, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      }).catch(() => {});
+      csrfToken = getCookie(CSRF_COOKIE_NAME || "csrf_token");
       mergedOptions.headers = addCsrfHeaders(mergedOptions.headers);
     }
 

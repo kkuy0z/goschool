@@ -34,6 +34,12 @@ async function processImport(message){
   const conn=await pool.getConnection();
   try {
     await conn.beginTransaction();
+    const [existing] = await conn.execute("SELECT status FROM cardapio_importacoes WHERE id=? FOR UPDATE", [importacaoId]);
+    if (!existing.length) throw new Error("Importação não encontrada.");
+    if (existing[0].status === "concluida") {
+      await conn.commit();
+      return;
+    }
     await conn.execute("UPDATE cardapio_importacoes SET status='processando' WHERE id=?",[importacaoId]);
     for(let i=0;i<rows.length;i++){
       const row=rows[i];
@@ -56,8 +62,19 @@ async function processImport(message){
     await conn.commit();
   } catch(error) {
     await conn.rollback();
-    await pool.execute("UPDATE cardapio_importacoes SET status='falhou',linhas_importadas=0,erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",[JSON.stringify([{erro:error.message}]),importacaoId]);
-    console.error("[cardapio-worker] importação falhou:",importacaoId,error.message);
+    const [retryRows] = await pool.execute(
+      "INSERT INTO cardapio_import_tentativas(importacao_id,tentativas,ultimo_erro) VALUES(?,1,?) ON DUPLICATE KEY UPDATE tentativas=tentativas+1,ultimo_erro=VALUES(ultimo_erro)",
+      [importacaoId, String(error.message || "Falha no processamento").slice(0, 1000)],
+    );
+    const [attemptRows] = await pool.execute("SELECT tentativas FROM cardapio_import_tentativas WHERE importacao_id=? LIMIT 1", [importacaoId]);
+    const attempts = Number(attemptRows[0]?.tentativas || retryRows.insertId || 1);
+    if (attempts >= 5) {
+      await pool.execute("UPDATE cardapio_importacoes SET status='falhou',linhas_importadas=0,erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",[JSON.stringify([{erro:String(error.message || "Falha no processamento"),tentativas:attempts}]),importacaoId]);
+      console.error("[cardapio-worker] importação marcada como falha após tentativas:",importacaoId,error.message);
+      return;
+    }
+    await pool.execute("UPDATE cardapio_importacoes SET status='recebida',linhas_importadas=0,erros=? WHERE id=?",[JSON.stringify([{erro:String(error.message || "Falha no processamento"),tentativa:attempts}]),importacaoId]);
+    throw error;
   } finally { conn.release(); }
 }
 async function main(){
@@ -69,13 +86,20 @@ async function main(){
   console.log("[cardapio-worker] aguardando importações Excel...");
   channel.consume(QUEUE,async msg=>{
     if(!msg) return;
+    let payload;
     try {
-      const payload=JSON.parse(msg.content.toString("utf8"));
+      payload=JSON.parse(msg.content.toString("utf8"));
+    } catch(error) {
+      console.error("[cardapio-worker] mensagem JSON inválida; descartada:",error.message);
+      channel.nack(msg,false,false);
+      return;
+    }
+    try {
       await processImport(payload);
       channel.ack(msg);
     } catch(error) {
-      console.error("[cardapio-worker] mensagem inválida:",error.message);
-      channel.nack(msg,false,false);
+      console.error("[cardapio-worker] falha temporária; tarefa será reenfileirada:",error.message);
+      channel.nack(msg,false,true);
     }
   });
 }

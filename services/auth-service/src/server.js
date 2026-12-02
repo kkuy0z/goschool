@@ -818,30 +818,49 @@ function normalizarTermoAlergia(valor) {
 }
 
 async function registrarAlertasAlergia(usuarioId, refeicoes) {
-  const [rows] = await pool.execute(
-    "SELECT preferencias, alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
+  const [preferenceRows] = await pool.execute(
+    "SELECT preferencias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
     [usuarioId],
   );
-  let preferencias = rows[0]?.preferencias || {};
-  let alergias = rows[0]?.alergias || [];
+  let preferencias = preferenceRows[0]?.preferencias || {};
   try { if (typeof preferencias === "string") preferencias = JSON.parse(preferencias); } catch { preferencias = {}; }
-  try { if (typeof alergias === "string") alergias = JSON.parse(alergias); } catch { alergias = []; }
-  if (preferencias.allergy_alert_enabled === false || !Array.isArray(alergias) || !alergias.length) {
+  if (preferencias.allergy_alert_enabled === false) {
     return refeicoes.map(item => ({ ...item, alertaAlergia: false }));
   }
 
-  const alergiasNormalizadas = new Set(alergias.map(normalizarTermoAlergia).filter(Boolean));
+  const [restrictionRows] = await pool.execute(
+    "SELECT r.id,r.nome FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1",
+    [usuarioId],
+  );
+  const restrictions = new Set(restrictionRows.map(row => normalizarTermoAlergia(row.nome)).filter(Boolean));
+  if (!restrictions.size) return refeicoes.map(item => ({ ...item, alertaAlergia: false }));
+
+  const mealIds = refeicoes.map(item => Number(item.id)).filter(id => Number.isSafeInteger(id) && id > 0);
+  const linked = new Map();
+  if (mealIds.length) {
+    const [linkedRows] = await pool.execute(
+      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 WHERE ri.refeicao_id IN (" + mealIds.map(() => "?").join(",") + ")",
+      mealIds,
+    );
+    for (const row of linkedRows) {
+      const key = Number(row.refeicao_id);
+      if (!linked.has(key)) linked.set(key, []);
+      linked.get(key).push(row.nome);
+    }
+  }
+
   const resultado = refeicoes.map(item => {
-    let alergicos = item.alergicos;
-    try { if (typeof alergicos === "string") alergicos = JSON.parse(alergicos); } catch { alergicos = []; }
-    if (!Array.isArray(alergicos)) alergicos = [];
-    const alertaAlergia = alergicos.some(nome => alergiasNormalizadas.has(normalizarTermoAlergia(nome)));
+    let legacyAllergens = item.alergicos;
+    try { if (typeof legacyAllergens === "string") legacyAllergens = JSON.parse(legacyAllergens); } catch { legacyAllergens = []; }
+    if (!Array.isArray(legacyAllergens)) legacyAllergens = [];
+    const alergicos = [...new Set([...legacyAllergens, ...(linked.get(Number(item.id)) || [])])];
+    const alertaAlergia = alergicos.some(nome => restrictions.has(normalizarTermoAlergia(nome)));
     return { ...item, alertaAlergia, alergicos };
   });
 
   for (const refeicao of resultado.filter(item => item.alertaAlergia)) {
     const titulo = "Atenção: alergênico no cardápio";
-    const mensagem = "A refeição '" + String(refeicao.nome || "Refeição").slice(0, 180) + "' contém ou está associada a um alergênico selecionado nas suas configurações. Confira os ingredientes antes de consumir.";
+    const mensagem = "A refeição '" + String(refeicao.nome || "Refeição").slice(0, 180) + "' contém ingrediente incompatível com uma restrição alimentar registrada. Confira os ingredientes antes de consumir.";
     const chave = "cardapio:" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia");
     await pool.execute(
       "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
@@ -987,6 +1006,106 @@ app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
   catch (e) { console.error("[cardapio] excluir:", e.message); res.status(500).json({ sucesso: false, erro: "Não foi possível excluir a refeição." }); }
 });
 
+
+const uploadCardapioExcel = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }).single("arquivo");
+const CARDAPIO_IMPORT_QUEUE = "goschool.cardapio.import";
+const normalizarCabecalhoImportacao = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+app.post("/api/cardapio/admin/importar-excel", autenticarCardapio, exigirAdminCardapio, (req, res, next) => {
+  uploadCardapioExcel(req, res, error => {
+    if (error) return res.status(400).json({ sucesso: false, erro: error.code === "LIMIT_FILE_SIZE" ? "A planilha deve ter até 5 MB." : "Arquivo Excel inválido." });
+    return next();
+  });
+}, async (req, res) => {
+  if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha .xlsx." });
+  if (!/\\.xlsx$/i.test(req.file.originalname)) return res.status(400).json({ sucesso: false, erro: "Envie um arquivo .xlsx." });
+  let rows;
+  try {
+    const workbook = XLSX.read(req.file.buffer, { type: "buffer", cellDates: true });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) return res.status(400).json({ sucesso: false, erro: "A planilha não contém uma aba com dados." });
+    rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
+  } catch {
+    return res.status(400).json({ sucesso: false, erro: "Não foi possível ler o arquivo Excel. Verifique se ele não está corrompido." });
+  }
+  if (!rows.length || rows.length > 5000) return res.status(400).json({ sucesso: false, erro: "A planilha deve conter de 1 a 5.000 refeições." });
+  const aliases = {
+    nome: ["nome", "refeicao", "prato"],
+    categoria: ["categoria", "refeicaotipo", "tipo"],
+    dia_semana: ["diasemana", "dia"],
+    horario: ["horario"],
+    descricao: ["descricao"],
+    calorias: ["calorias", "kcal"],
+    proteina: ["proteina"],
+    carboidrato: ["carboidrato"],
+    imagem: ["imagem", "urlimagem"],
+    alergicos: ["alergicos", "alergenicos", "alergias"],
+    observacoes: ["observacoes", "observacao"]
+  };
+  const headers = Object.keys(rows[0] || {});
+  const mapped = Object.fromEntries(headers.map(h => [normalizarCabecalhoImportacao(h), h]));
+  const missing = ["nome", "categoria", "dia_semana"].filter(key => !aliases[key].some(alias => mapped[alias]));
+  if (missing.length) return res.status(400).json({ sucesso: false, erro: "Cabeçalhos obrigatórios ausentes: nome, categoria e dia_semana." });
+  const normalizeDay = value => normalizarCabecalhoImportacao(value).replace("terç", "terc");
+  const categories = new Set(["cafe_manha", "almoco", "lanche"]);
+  const days = new Set(["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"]);
+  const parsed = [];
+  const errors = [];
+  const get = (row, key) => { const h = aliases[key].map(normalizarCabecalhoImportacao).find(x => mapped[x]); return h ? row[mapped[h]] : ""; };
+  rows.forEach((row, index) => {
+    const item = {
+      nome: String(get(row, "nome") || "").trim(),
+      categoria: ({ cafe: "cafe_manha", cafedamanha: "cafe_manha", cafeamanha: "cafe_manha", almoco: "almoco", lanche: "lanche" })[normalizarCabecalhoImportacao(get(row, "categoria"))] || "",
+      dia_semana: normalizeDay(get(row, "dia_semana")),
+      horario: String(get(row, "horario") || "").trim(),
+      descricao: String(get(row, "descricao") || "").trim(),
+      calorias: get(row, "calorias"),
+      proteina: get(row, "proteina"),
+      carboidrato: get(row, "carboidrato"),
+      imagem: String(get(row, "imagem") || "").trim(),
+      alergicos: String(get(row, "alergicos") || "").trim(),
+      observacoes: String(get(row, "observacoes") || "").trim()
+    };
+    if (item.nome.length < 2 || item.nome.length > 180 || !categories.has(item.categoria) || !days.has(item.dia_semana)) {
+      errors.push({ linha: index + 2, erro: "Nome, categoria ou dia da semana inválido." });
+    } else parsed.push(item);
+  });
+  if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém dados inválidos.", erros: errors.slice(0, 30) });
+  let connection, channel, importacaoId;
+  try {
+    const [created] = await pool.execute(
+      "INSERT INTO cardapio_importacoes(arquivo_nome,status,total_linhas,criado_por) VALUES(?,'recebida',?,?)",
+      [req.file.originalname.slice(0, 255), parsed.length, req.cardapioUser.id],
+    );
+    importacaoId = Number(created.insertId);
+    if (!process.env.RABBITMQ_URL) throw new Error("RABBITMQ_URL não configurada.");
+    connection = await amqp.connect(process.env.RABBITMQ_URL);
+    channel = await connection.createConfirmChannel();
+    await channel.assertQueue(CARDAPIO_IMPORT_QUEUE, { durable: true });
+    const payload = Buffer.from(JSON.stringify({ importacaoId, usuarioId: req.cardapioUser.id, rows: parsed }), "utf8");
+    channel.sendToQueue(CARDAPIO_IMPORT_QUEUE, payload, { persistent: true, contentType: "application/json", messageId: "cardapio-import-" + importacaoId });
+    await channel.waitForConfirms();
+    return res.status(202).json({ sucesso: true, importacaoId, mensagem: "Importação recebida e enfileirada para processamento." });
+  } catch (error) {
+    if (importacaoId) {
+      await pool.execute("UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?", [JSON.stringify([{ erro: "Não foi possível encaminhar a tarefa à fila." }]), importacaoId]).catch(() => {});
+    }
+    console.error("[cardapio] enfileirar importação:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível iniciar a importação. Tente novamente mais tarde." });
+  } finally {
+    if (channel) await channel.close().catch(() => {});
+    if (connection) await connection.close().catch(() => {});
+  }
+});
+
+app.get("/api/cardapio/admin/importacoes", autenticarCardapio, exigirAdminCardapio, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute("SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes ORDER BY id DESC LIMIT 100");
+    return res.json({ sucesso: true, importacoes: rows.map(row => ({ ...row, id: Number(row.id), total_linhas: Number(row.total_linhas), linhas_importadas: Number(row.linhas_importadas) })) });
+  } catch (error) {
+    console.error("[cardapio] histórico de importações:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar o histórico. Confira a migração de cardápio." });
+  }
+});
 
 app.get("/api/cardapio/admin/ingredientes", exigirAdminCardapio, async (_req, res) => {
   try {
@@ -1497,6 +1616,269 @@ async function requireSessionUser(req, res, next) {
 }
 
 const DEFAULT_USER_PREFERENCES = { density:"comfortable", theme:"claro", cardapio_view:"semanal", show_allergens:true, highlight_restrictions:true, push_enabled:false, reminder_enabled:true, allergy_alert_enabled:true, weekly_summary_enabled:false };
+/* Módulo acadêmico v2.4 — escopo por ID e turma, nunca por nome. */
+function requireAcademicStaff(req, res, next) {
+  return requireSessionUser(req, res, () => {
+    if (!["professor", "adm"].includes(req.sessionUser.tipo)) {
+      return res.status(403).json({ sucesso: false, erro: "Acesso exclusivo de professor ou administração." });
+    }
+    return next();
+  });
+}
+function requireAcademicTeacher(req, res, next) {
+  return requireSessionUser(req, res, () => {
+    if (req.sessionUser.tipo !== "professor") {
+      return res.status(403).json({ sucesso: false, erro: "Esta operação é exclusiva do perfil Professor." });
+    }
+    return next();
+  });
+}
+
+async function professorPodeAcessarAluno(conn, professorId, alunoId) {
+  const [rows] = await conn.execute(
+    "SELECT u.id,u.turma_id FROM usuarios u JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+    [professorId, alunoId],
+  );
+  return rows[0] || null;
+}
+
+app.get("/api/academico/turmas", requireAcademicStaff, async (req, res) => {
+  try {
+    const sql = req.sessionUser.tipo === "adm"
+      ? "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome"
+      : "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id WHERE tp.professor_id=? AND t.ativa=1 ORDER BY t.ano_letivo DESC,t.nome";
+    const [rows] = await pool.execute(sql, req.sessionUser.tipo === "adm" ? [] : [req.sessionUser.id]);
+    return res.json({ sucesso: true, turmas: rows });
+  } catch (e) {
+    console.error("[academico] turmas:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas. Confira a migração acadêmica v2.4." });
+  }
+});
+
+app.get("/api/academico/turmas/:id/alunos", requireAcademicStaff, async (req, res) => {
+  const turmaId = Number(req.params.id);
+  if (!Number.isSafeInteger(turmaId) || turmaId <= 0) return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
+  try {
+    if (req.sessionUser.tipo === "professor") {
+      const [access] = await pool.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1", [turmaId, req.sessionUser.id]);
+      if (!access.length) return res.status(403).json({ sucesso: false, erro: "Você não está vinculado a essa turma." });
+    }
+    const [rows] = await pool.execute("SELECT id,nome FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1 ORDER BY nome", [turmaId]);
+    return res.json({ sucesso: true, alunos: rows.map(x => ({ id: Number(x.id), nome: x.nome })) });
+  } catch (e) {
+    console.error("[academico] alunos:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os alunos." });
+  }
+});
+
+app.get("/api/admin/academico/professores", requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute("SELECT id,nome,email FROM usuarios WHERE tipo='professor' AND ativo=1 ORDER BY nome");
+    return res.json({ sucesso: true, professores: rows.map(x => ({ id: Number(x.id), nome: x.nome, email: x.email })) });
+  } catch (e) {
+    console.error("[academico] professores:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os professores." });
+  }
+});
+app.get("/api/admin/academico/turmas/:id/professores", requireAdmin, async (req, res) => {
+  const turmaId = Number(req.params.id);
+  if (!Number.isSafeInteger(turmaId) || turmaId <= 0) return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
+  try {
+    const [rows] = await pool.execute("SELECT u.id,u.nome,u.email FROM academico_turma_professores tp JOIN usuarios u ON u.id=tp.professor_id WHERE tp.turma_id=? ORDER BY u.nome", [turmaId]);
+    return res.json({ sucesso: true, professores: rows.map(x => ({ id: Number(x.id), nome: x.nome, email: x.email })) });
+  } catch (e) {
+    console.error("[academico] professores da turma:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os vínculos. Confira a migração acadêmica v2.4." });
+  }
+});
+
+app.put("/api/admin/academico/turmas/:id/professores", requireAdmin, async (req, res) => {
+  const turmaId = Number(req.params.id);
+  const ids = Array.isArray(req.body?.professorIds) ? [...new Set(req.body.professorIds.map(Number))] : null;
+  if (!Number.isSafeInteger(turmaId) || turmaId <= 0 || !ids || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    return res.status(400).json({ sucesso: false, erro: "Turma ou lista de professores inválida." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [turmas] = await conn.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 FOR UPDATE", [turmaId]);
+    if (!turmas.length) { await conn.rollback(); return res.status(404).json({ sucesso: false, erro: "Turma não encontrada ou inativa." }); }
+    if (ids.length) {
+      const [teachers] = await conn.execute("SELECT id FROM usuarios WHERE tipo='professor' AND ativo=1 AND id IN (" + ids.map(() => "?").join(",") + ")", ids);
+      if (teachers.length !== ids.length) { await conn.rollback(); return res.status(400).json({ sucesso: false, erro: "A lista contém usuário que não é professor ativo." }); }
+    }
+    await conn.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
+    for (const professorId of ids) {
+      await conn.execute("INSERT INTO academico_turma_professores(turma_id,professor_id,vinculado_por) VALUES(?,?,?)", [turmaId, professorId, req.auth.sub]);
+    }
+    await conn.commit();
+    return res.json({ sucesso: true, mensagem: "Vínculos de professores atualizados." });
+  } catch (e) {
+    await conn.rollback();
+    console.error("[academico] vínculo professor/turma:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar os vínculos." });
+  } finally { conn.release(); }
+});
+
+app.post("/api/academico/lancamentos", requireAcademicTeacher, async (req, res) => {
+  const b = req.body || {};
+  const alunoId = Number(b.alunoId);
+  const disciplina = String(b.disciplina || "").trim();
+  const periodo = String(b.periodoLetivo || "").trim();
+  const nota = Number(b.nota);
+  const mediaMinima = b.mediaMinima == null || b.mediaMinima === "" ? 60 : Number(b.mediaMinima);
+  const frequencia = Number(b.frequenciaPercentual);
+  const avaliacao = b.avaliacao && typeof b.avaliacao === "object" ? b.avaliacao : null;
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0 || !disciplina || disciplina.length > 80 || !periodo || periodo.length > 20 ||
+      !Number.isFinite(nota) || nota < 0 || nota > 1000 || !Number.isFinite(mediaMinima) || mediaMinima <= 0 || mediaMinima > 1000 ||
+      !Number.isFinite(frequencia) || frequencia < 0 || frequencia > 100) {
+    return res.status(400).json({ sucesso: false, erro: "Informe aluno, disciplina, período, nota e frequência válidos. A nota deve estar entre zero e a média mínima configurada." });
+  }
+  if (avaliacao && (!String(avaliacao.descricao || "").trim() || String(avaliacao.descricao).length > 160 ||
+      !Number.isFinite(Number(avaliacao.nota)) || !Number.isFinite(Number(avaliacao.notaMaxima)) ||
+      Number(avaliacao.nota) < 0 || Number(avaliacao.notaMaxima) <= 0 || Number(avaliacao.nota) > Number(avaliacao.notaMaxima))) {
+    return res.status(400).json({ sucesso: false, erro: "Dados da avaliação inválidos." });
+  }
+  const risco = nota < mediaMinima || frequencia < 75;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [student] = req.sessionUser.tipo === "adm"
+      ? await conn.execute("SELECT id,turma_id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1", [alunoId])
+      : [await professorPodeAcessarAluno(conn, req.sessionUser.id, alunoId).then(x => x ? [x] : [])];
+    if (!student.length) { await conn.rollback(); return res.status(403).json({ sucesso: false, erro: "Aluno não encontrado ou fora das suas turmas." }); }
+    await conn.execute(
+      "INSERT INTO desempenho_academico(aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),nota=VALUES(nota),media_minima=VALUES(media_minima),frequencia_percentual=VALUES(frequencia_percentual),risco_recuperacao=VALUES(risco_recuperacao)",
+      [alunoId, req.sessionUser.id, disciplina, nota, mediaMinima, frequencia, risco, periodo],
+    );
+    if (avaliacao) {
+      await conn.execute(
+        "INSERT INTO academico_avaliacoes(aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?)",
+        [alunoId, req.sessionUser.id, disciplina, String(avaliacao.descricao).trim(), Number(avaliacao.nota), Number(avaliacao.notaMaxima), periodo, avaliacao.data || null],
+      );
+    }
+    if (Array.isArray(b.frequencias)) {
+      for (const f of b.frequencias) {
+        if (!f || !/^\d{4}-\d{2}-\d{2}$/.test(String(f.data || "")) || typeof f.presente !== "boolean") {
+          throw new Error("Registro de frequência inválido. Use data no formato AAAA-MM-DD e presença verdadeiro/falso.");
+        }
+        await conn.execute(
+          "INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,data_aula,presente) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),presente=VALUES(presente)",
+          [alunoId, req.sessionUser.id, disciplina, periodo, f.data, f.presente],
+        );
+      }
+    }
+    const eventKey = "risco:" + alunoId + ":" + disciplina.toLocaleLowerCase("pt-BR") + ":" + periodo;
+    if (risco) {
+      await conn.execute(
+        "INSERT INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'risco_recuperacao',?,?,?,?) ON DUPLICATE KEY UPDATE mensagem=VALUES(mensagem),criado_em=CURRENT_TIMESTAMP",
+        [alunoId, disciplina, "Atenção: risco de recuperação", "Sua nota ou frequência em " + disciplina + " está abaixo do limite de atenção. Consulte seu professor.", eventKey],
+      );
+    }
+    await conn.commit();
+    return res.json({ sucesso: true, riscoRecuperacao: risco, mensagem: risco ? "Lançamento salvo; o aluno foi sinalizado para acompanhamento." : "Lançamento acadêmico salvo." });
+  } catch (e) {
+    await conn.rollback();
+    console.error("[academico] lançamento:", e.message);
+    return res.status(400).json({ sucesso: false, erro: e.message.startsWith("Registro de frequência") ? e.message : "Não foi possível salvar o lançamento acadêmico." });
+  } finally { conn.release(); }
+});
+
+app.get("/api/academico/painel-aluno", async (req, res) => {
+  try {
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET || "", { issuer: "goschool-auth" });
+    const [users] = await pool.execute("SELECT id,tipo,ativo,turma_id FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
+    const aluno = users[0];
+    if (!aluno || !aluno.ativo || aluno.tipo !== "aluno") return res.status(403).json({ sucesso: false, erro: "Área exclusiva do aluno." });
+    const [desempenho] = await pool.execute(
+      "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
+      [aluno.id],
+    );
+    const [avaliacoes] = await pool.execute(
+      "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
+      [aluno.id],
+    );
+    const [frequencias] = await pool.execute(
+      "SELECT disciplina,periodo_letivo,COUNT(*) aulas, SUM(presente=1) presencas, ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE aluno_id=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo DESC,disciplina",
+      [aluno.id],
+    );
+    const [avisos] = await pool.execute(
+      "SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,u.nome AS professor FROM academico_notificacoes n LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100",
+      [aluno.id],
+    );
+    const [legados] = await pool.execute(
+      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE LOWER(TRIM(nome_aluno))=LOWER(TRIM((SELECT nome FROM usuarios WHERE id=?))) ORDER BY data_registro DESC,id DESC",
+      [aluno.id],
+    );
+    return res.json({ sucesso: true, desempenho, avaliacoes, frequencias, notificacoes: avisos, registrosLegados: legados });
+  } catch (e) {
+    console.error("[academico] painel aluno:", e.message);
+    return res.status(401).json({ sucesso: false, erro: "Não foi possível carregar o painel acadêmico. Confira a migração v2.4 e sua sessão." });
+  }
+});
+
+app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
+  const b = req.body || {};
+  const turmaId = b.turmaId == null || b.turmaId === "" ? null : Number(b.turmaId);
+  const alunoId = b.alunoId == null || b.alunoId === "" ? null : Number(b.alunoId);
+  const disciplina = String(b.disciplina || "").trim();
+  const titulo = String(b.titulo || "").trim();
+  const mensagem = String(b.mensagem || "").trim();
+  if ((!turmaId && !alunoId) || (turmaId && alunoId) || (turmaId && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) ||
+      (alunoId && (!Number.isSafeInteger(alunoId) || alunoId <= 0)) || !disciplina || disciplina.length > 80 ||
+      titulo.length < 3 || titulo.length > 180 || mensagem.length < 3 || mensagem.length > 4000) {
+    return res.status(400).json({ sucesso: false, erro: "Informe um destinatário (turma ou aluno), disciplina, título e mensagem válidos." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (req.sessionUser.tipo === "professor" && turmaId) {
+      const [link] = await conn.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1", [turmaId, req.sessionUser.id]);
+      if (!link.length) { await conn.rollback(); return res.status(403).json({ sucesso: false, erro: "Você não está vinculado a essa turma." }); }
+    }
+    let students;
+    if (turmaId) {
+      const [rows] = await conn.execute("SELECT id FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1", [turmaId]);
+      students = rows;
+    } else {
+      const [rows] = await conn.execute("SELECT id,turma_id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1", [alunoId]);
+      students = rows;
+      if (req.sessionUser.tipo === "professor" && rows[0]) {
+        const allowed = await professorPodeAcessarAluno(conn, req.sessionUser.id, alunoId);
+        if (!allowed) { await conn.rollback(); return res.status(403).json({ sucesso: false, erro: "O aluno não pertence às suas turmas." }); }
+      }
+    }
+    if (!students.length) { await conn.rollback(); return res.status(404).json({ sucesso: false, erro: "Nenhum aluno ativo encontrado para o destinatário." }); }
+    const [created] = await conn.execute(
+      "INSERT INTO academico_avisos(professor_id,turma_id,aluno_id,disciplina,titulo,mensagem,importante) VALUES(?,?,?,?,?,?,1)",
+      [req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
+    );
+    for (const student of students) {
+      await conn.execute(
+        "INSERT INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'aviso_docente',?,?,?,?)",
+        [student.id, disciplina, titulo, mensagem, "aviso:" + created.insertId],
+      );
+    }
+    await conn.commit();
+    return res.status(201).json({ sucesso: true, avisoId: Number(created.insertId), destinatarios: students.length, mensagem: "Aviso publicado." });
+  } catch (e) {
+    await conn.rollback();
+    console.error("[academico] aviso:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível publicar o aviso." });
+  } finally { conn.release(); }
+});
+
+app.patch("/api/academico/notificacoes/:id/lida", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ sucesso: false, erro: "Notificação inválida." });
+  try {
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET || "", { issuer: "goschool-auth" });
+    const [r] = await pool.execute("UPDATE academico_notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND aluno_id=? AND EXISTS(SELECT 1 FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1)", [id, claims.sub, claims.sub]);
+    if (!r.affectedRows) return res.status(404).json({ sucesso: false, erro: "Notificação não encontrada." });
+    return res.json({ sucesso: true });
+  } catch { return res.status(401).json({ sucesso: false, erro: "Faça login para continuar." }); }
+});
+
 /* Notificações persistentes: cada usuário só consulta e altera as próprias. */
 app.get("/api/notificacoes", requireSessionUser, async (req, res) => {
   try {

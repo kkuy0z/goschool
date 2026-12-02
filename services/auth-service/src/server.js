@@ -1311,15 +1311,23 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       [turmaId]
     );
     const porMatricula = new Map();
+    const porNome = new Map();
+    const nomesDuplicados = new Set();
     for (const aluno of alunos) {
       const local = String(aluno.email || "").toLowerCase().split("@")[0];
       const matriculaEmail = local.split(".").pop();
       if (/^\d{6,}$/.test(matriculaEmail)) porMatricula.set(matriculaEmail, aluno);
+
+      const nomeNormalizado = normalizar(aluno.nome);
+      if (nomeNormalizado) {
+        if (porNome.has(nomeNormalizado)) nomesDuplicados.add(nomeNormalizado);
+        else porNome.set(nomeNormalizado, aluno);
+      }
     }
 
     const [importResult] = await conn.execute(
       "INSERT INTO ded_importacoes (turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?)",
-      [turma, disciplina, ano, bimestre || null, records.length, JSON.stringify(dados), req.dedUser.id]
+      [turma, disciplina, ano, bimestre || null, studentRows.length, JSON.stringify(dados), req.dedUser.id]
     );
     const importacaoId = importResult.insertId;
     let notasImportadas = 0;
@@ -1327,7 +1335,11 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     const naoEncontrados = [];
 
     for (const item of studentRows) {
-      const aluno = porMatricula.get(item.matricula);
+      // A matrícula é o identificador principal. Se ela não estiver no e-mail
+      // cadastrado, tenta o nome completo apenas quando ele é único na turma.
+      const nomeNormalizado = normalizar(item.nome);
+      const aluno = porMatricula.get(item.matricula) ||
+        (!nomesDuplicados.has(nomeNormalizado) ? porNome.get(nomeNormalizado) : null);
       if (!aluno) {
         naoEncontrados.push({ nome: item.nome, matricula: item.matricula });
         continue;
@@ -1363,7 +1375,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     return res.status(201).json({
       sucesso: true,
       importacaoId,
-      total_registros: records.length,
+      total_registros: studentRows.length,
       notas_importadas: notasImportadas,
       totais_faltas_importados: faltasImportadas,
       alunos_nao_encontrados: naoEncontrados

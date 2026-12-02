@@ -199,6 +199,40 @@
                 </div>
             </section>
 
+            <!-- Extensão GoSchool para importação do DED -->
+            <section class="dashboard-section" aria-labelledby="ded-extension-title">
+                <header class="section-header">
+                    <div class="section-title-group">
+                        <h2 id="ded-extension-title">Importe notas do DED com a extensão GoSchool</h2>
+                    </div>
+                </header>
+                <article class="quick-action-card" style="align-items:flex-start;flex-wrap:wrap">
+                    <div class="quick-action-icon blue" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 16V3"></path><path d="m7 8 5-5 5 5"></path><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path>
+                        </svg>
+                    </div>
+                    <div class="quick-action-content" style="flex:1;min-width:240px">
+                        <h3 class="quick-action-title">Captura DED</h3>
+                        <p class="quick-action-desc">A extensão captura a tabela que está visível no DED somente quando você aciona a exportação. Depois, importe o JSON na página “Importar do DED” e confira os dados antes de confirmar.</p>
+                        <p style="margin:12px 0">
+                            <a class="btn-secondary btn-sm" href="https://github.com/kkuy0z/goschool/tree/main/extension/ded-goschool" target="_blank" rel="noopener noreferrer">Obter extensão e arquivos</a>
+                            <a class="btn-secondary btn-sm" href="/ded-importar.html">Abrir importação do DED</a>
+                        </p>
+                        <details>
+                            <summary style="cursor:pointer;font-weight:600">Como instalar e ativar no Edge ou Firefox</summary>
+                            <ol style="line-height:1.7;padding-left:22px">
+                                <li>Abra os arquivos da extensão no GitHub pelo botão acima e baixe o repositório como ZIP (Code → Download ZIP). Extraia o ZIP no computador.</li>
+                                <li><strong>Microsoft Edge:</strong> abra <code>edge://extensions</code>, ative “Modo de desenvolvedor”, clique em “Carregar sem compactação” e selecione a pasta <code>extension/ded-goschool</code> extraída.</li>
+                                <li><strong>Mozilla Firefox:</strong> abra <code>about:debugging#/runtime/this-firefox</code>, clique em “Carregar extensão temporária…” e selecione o arquivo <code>manifest.json</code> dentro da pasta <code>extension/ded-goschool</code>. No Firefox, essa ativação temporária pode precisar ser repetida após fechar o navegador.</li>
+                                <li>Acesse o DED normalmente, abra o relatório desejado e use “Exportar tabela para GoSchool”. Na página de importação, selecione o JSON gerado e revise turma, período e prévia antes de confirmar.</li>
+                            </ol>
+                            <p class="quick-action-desc">A extensão ainda é um protótipo local, não está publicada nas lojas oficiais. Use somente com autorização da escola e de acordo com suas permissões. Ela captura a tabela visível; confira os dados antes de importar.</p>
+                        </details>
+                    </div>
+                </article>
+            </section>
+
             <!-- Reservas Recentes -->
             <section class="dashboard-section" aria-labelledby="reservas-recentes-title">
                 <header class="section-header">

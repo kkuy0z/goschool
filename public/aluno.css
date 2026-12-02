@@ -253,6 +253,7 @@ a {
   text-transform: capitalize;
 }
 .welcome-mark {
+  color: #838383;
   position: absolute;
   right: 4%;
   color: var(--gs-primary);

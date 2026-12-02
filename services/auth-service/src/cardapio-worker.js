@@ -34,6 +34,12 @@ async function processImport(message){
   const conn=await pool.getConnection();
   try {
     await conn.beginTransaction();
+    const [existing] = await conn.execute("SELECT status FROM cardapio_importacoes WHERE id=? FOR UPDATE", [importacaoId]);
+    if (!existing.length) throw new Error("Importação não encontrada.");
+    if (existing[0].status === "concluida") {
+      await conn.commit();
+      return;
+    }
     await conn.execute("UPDATE cardapio_importacoes SET status='processando' WHERE id=?",[importacaoId]);
     for(let i=0;i<rows.length;i++){
       const row=rows[i];

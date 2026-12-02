@@ -112,6 +112,13 @@
         </div>
         <p id="loadMsg" role="status" class="muted"></p>
       </section>
+      <form id="attendanceForm" class="card">
+        <h2>Chamada da turma</h2><p class="muted">Marque a presença de cada aluno e salve a chamada inteira de uma vez.</p>
+        <div class="grid"><label>Disciplina<input id="callDisc" maxlength="80" required /></label><label>Período letivo<input id="callPeriod" maxlength="20" placeholder="Ex.: 1º bimestre" required /></label><label>Data da aula<input id="callDate" type="date" required /></label></div>
+        <div class="check" style="margin:14px 0"><input id="markAll" type="checkbox" checked /><label for="markAll" style="display:block">Marcar todos como presentes</label></div>
+        <div id="attendanceList" class="grid" aria-live="polite"><p class="muted">Selecione uma turma para carregar os alunos.</p></div>
+        <button type="submit">Salvar chamada completa</button><p id="attendanceMsg" role="status"></p>
+      </form>
       <form id="gradeForm" class="card">
         <h2>Nota e frequência do período</h2>
         <div class="grid">
@@ -235,6 +242,16 @@
           );
           $("aluno").replaceChildren(new Option("Selecione o aluno", ""));
           d.alunos.forEach((a) => $("aluno").add(new Option(a.nome, a.id)));
+          const list = $("attendanceList");
+          list.replaceChildren();
+          d.alunos.forEach((a) => {
+            const label = document.createElement("label");
+            label.className = "check";
+            const input = document.createElement("input");
+            input.type = "checkbox"; input.name = "presenca";
+            input.value = String(a.id); input.checked = $("markAll").checked;
+            label.append(input, document.createTextNode(a.nome)); list.append(label);
+          });
           $("aluno").disabled = false;
         } catch (e) {
           $("loadMsg").textContent = e.message;
@@ -258,6 +275,27 @@
         } catch (e) {
           $("loadMsg").textContent = e.message;
         }
+      });
+      $("markAll").addEventListener("change", () => {
+        document.querySelectorAll('input[name="presenca"]').forEach((el) => { el.checked = $("markAll").checked; });
+      });
+      $("attendanceForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const turmaId = $("turma").value;
+        const boxes = [...document.querySelectorAll('input[name="presenca"]')];
+        if (!turmaId || !boxes.length) { $("attendanceMsg").textContent = "Selecione uma turma com alunos."; return; }
+        $("attendanceMsg").textContent = "Salvando chamada…";
+        try {
+          const result = await jsonCall("/api/academico/chamada", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              turmaId, disciplina: $("callDisc").value.trim(),
+              periodoLetivo: $("callPeriod").value.trim(), data: $("callDate").value,
+              presencas: boxes.map((box) => ({ alunoId: Number(box.value), presente: box.checked })),
+            }),
+          });
+          $("attendanceMsg").textContent = result.mensagem || "Chamada salva.";
+        } catch (error) { $("attendanceMsg").textContent = error.message; }
       });
       $("gradeForm").addEventListener("submit", async (e) => {
         e.preventDefault();

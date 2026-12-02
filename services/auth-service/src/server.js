@@ -3728,28 +3728,92 @@ app.put("/api/configuracoes", requireSessionUser, async (req, res) => {
   }
 });
 
-app.get("/api/admin/estoque", requireAdmin, async (_req, res) => {
+app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
+  const periodo = ["dia", "semana", "mes"].includes(req.query.periodo)
+    ? req.query.periodo
+    : "mes";
+  const categoria = String(req.query.categoria || "").trim().slice(0, 80);
+  const intervalos = { dia: "1 DAY", semana: "7 DAY", mes: "1 MONTH" };
+  const agrupamento = {
+    dia: "DATE_FORMAT(m.data_movimento,'%d/%m')",
+    semana: "DATE_FORMAT(DATE_SUB(m.data_movimento,INTERVAL WEEKDAY(m.data_movimento) DAY),'%d/%m')",
+    mes: "DATE_FORMAT(m.data_movimento,'%m/%Y')",
+  };
   try {
     const [items] = await pool.execute(
-      "SELECT id,nome,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome",
+      `SELECT i.id,i.nome,i.categoria,i.unidade,i.estoque_atual,i.estoque_minimo,i.ativo,
+        i.estoque_atual-COALESCE((SELECT SUM(CASE WHEN h.tipo='entrada' THEN h.quantidade ELSE -h.quantidade END) FROM estoque_movimentos h WHERE h.item_id=i.id),0) AS saldo_inicial
+       FROM estoque_itens i
+       WHERE (?='' OR i.categoria=?)
+       ORDER BY i.nome`,
+      [categoria, categoria],
     );
+    const activeItems = items.filter((x) => Boolean(x.ativo));
     const [moves] = await pool.execute(
-      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.criado_em,i.nome AS item_nome,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE m.criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) ORDER BY m.criado_em DESC LIMIT 100",
+      `SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimento,m.criado_em,
+        i.nome AS item_nome,i.unidade,i.categoria,u.nome AS responsavel
+       FROM estoque_movimentos m
+       JOIN estoque_itens i ON i.id=m.item_id
+       LEFT JOIN usuarios u ON u.id=m.criado_por
+       WHERE m.data_movimento>=DATE_SUB(CURDATE(),INTERVAL ${intervalos[periodo]})
+         AND (?='' OR i.categoria=?)
+       ORDER BY m.data_movimento DESC,m.id DESC LIMIT 200`,
+      [categoria, categoria],
     );
-    const [mt] = await pool.execute(
-      "SELECT tipo,COALESCE(SUM(quantidade),0) total FROM estoque_movimentos WHERE criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) GROUP BY tipo",
+    const [totalsRows] = await pool.execute(
+      `SELECT m.tipo,COALESCE(SUM(m.quantidade),0) total
+       FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id
+       WHERE m.data_movimento>=DATE_SUB(CURDATE(),INTERVAL ${intervalos[periodo]})
+         AND (?='' OR i.categoria=?)
+       GROUP BY m.tipo`,
+      [categoria, categoria],
     );
     const totals = { entrada: 0, saida: 0, perda: 0 };
-    mt.forEach((x) => (totals[x.tipo] = Number(x.total)));
-    totals.total = totals.entrada + totals.saida + totals.perda;
-    const [w] = await pool.execute(
-      "SELECT COALESCE(SUM(alimentos_preparados_kg),0) preparado,COALESCE(SUM(alimentos_descartados_kg),0) descartado FROM desperdicio_registros WHERE data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)",
+    totalsRows.forEach((x) => (totals[x.tipo] = Number(x.total)));
+    const availableAtStart = activeItems.reduce(
+      (sum, item) => sum + Number(item.saldo_inicial || 0),
+      0,
     );
-    const prep = Number(w[0]?.preparado || 0),
-      discard = Number(w[0]?.descartado || 0),
-      active = items.filter((x) => Boolean(x.ativo));
+    const available = availableAtStart + totals.entrada;
+    const saldo = activeItems.reduce(
+      (sum, item) => sum + Number(item.estoque_atual),
+      0,
+    );
+    const [grouped] = await pool.execute(
+      `SELECT ${agrupamento[periodo]} AS periodo,
+        SUM(CASE WHEN m.tipo='entrada' THEN m.quantidade ELSE 0 END) entrada,
+        SUM(CASE WHEN m.tipo='saida' THEN m.quantidade ELSE 0 END) saida,
+        SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perda
+       FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id
+       WHERE m.data_movimento>=DATE_SUB(CURDATE(),INTERVAL ${intervalos[periodo]})
+         AND (?='' OR i.categoria=?)
+       GROUP BY periodo ORDER BY MIN(m.data_movimento)`,
+      [categoria, categoria],
+    );
+    let saldoPeriodo = availableAtStart;
+    const evolucao = grouped.map((row) => {
+      const entrada = Number(row.entrada || 0);
+      const saida = Number(row.saida || 0);
+      const perda = Number(row.perda || 0);
+      const disponivel = saldoPeriodo + entrada;
+      const taxaSaida = disponivel > 0 ? (saida / disponivel) * 100 : 0;
+      const taxaDesperdicio = disponivel > 0 ? (perda / disponivel) * 100 : 0;
+      saldoPeriodo = Math.max(0, disponivel - saida - perda);
+      return {
+        periodo: row.periodo,
+        entrada,
+        saida,
+        perda,
+        taxaSaida: Number(taxaSaida.toFixed(2)),
+        taxaDesperdicio: Number(taxaDesperdicio.toFixed(2)),
+      };
+    });
+    const categorias = [...new Set(items.map((x) => x.categoria).filter(Boolean))].sort();
     return res.json({
       sucesso: true,
+      periodo,
+      categoria,
+      categorias,
       itens: items.map((x) => ({
         ...x,
         id: Number(x.id),
@@ -3763,46 +3827,62 @@ app.get("/api/admin/estoque", requireAdmin, async (_req, res) => {
       })),
       resumo: {
         itens: items.length,
-        baixo: active.filter(
+        baixo: activeItems.filter(
           (x) => Number(x.estoque_atual) <= Number(x.estoque_minimo),
         ).length,
-        saldo: active.reduce((s, x) => s + Number(x.estoque_atual), 0),
-        desperdicioPercentual: prep
-          ? Number(((discard / prep) * 100).toFixed(1))
+        saldo: Number(saldo.toFixed(3)),
+        disponivel: Number(available.toFixed(3)),
+        taxaSaida: available
+          ? Number(((totals.saida / available) * 100).toFixed(1))
           : 0,
-        usoPercentual: totals.entrada
-          ? Number(((totals.saida / totals.entrada) * 100).toFixed(1))
+        taxaDesperdicio: available
+          ? Number(((totals.perda / available) * 100).toFixed(1))
           : 0,
-        movimentos: totals,
+        movimentos: {
+          ...totals,
+          total: totals.entrada + totals.saida + totals.perda,
+        },
+      },
+      graficos: {
+        labels: evolucao.map((x) => x.periodo),
+        entradas: evolucao.map((x) => x.entrada),
+        saidas: evolucao.map((x) => x.saida),
+        perdas: evolucao.map((x) => x.perda),
+        taxaSaida: evolucao.map((x) => x.taxaSaida),
+        taxaDesperdicio: evolucao.map((x) => x.taxaDesperdicio),
       },
     });
   } catch (e) {
     console.error("[estoque] GET:", e.message);
     return res.status(500).json({
       sucesso: false,
-      erro: "Falha ao consultar estoque. Confira a migração de estoque.",
+      erro: "Falha ao consultar estoque. Confira a migração de movimentação de insumos.",
     });
   }
 });
 app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
-  const nome = String(req.body?.nome || "").trim(),
-    unidade = String(req.body?.unidade || "un"),
-    min = Number(req.body?.estoque_minimo ?? 0);
+  const nome = String(req.body?.nome || "").trim();
+  const categoria = String(req.body?.categoria || "Outros").trim();
+  const unidade = String(req.body?.unidade || "un");
+  const min = Number(req.body?.estoque_minimo ?? 0);
   if (
     nome.length < 2 ||
     nome.length > 160 ||
+    categoria.length < 2 ||
+    categoria.length > 80 ||
     !["kg", "g", "L", "mL", "un", "pacote"].includes(unidade) ||
     !Number.isFinite(min) ||
     min < 0
-  )
+  ) {
     return res.status(400).json({
       sucesso: false,
-      erro: "Informe nome, unidade e estoque mínimo válidos.",
+      erro: "Informe nome, categoria, unidade e estoque mínimo válidos.",
     });
+  }
   try {
     const [r] = await pool.execute(
-      "INSERT INTO estoque_itens(nome,unidade,estoque_minimo) VALUES(?,?,?)",
-      [nome, unidade, min],
+      "INSERT INTO estoque_itens(nome,categoria,unidade,estoque_minimo) VALUES(?,?,?,?)",
+      [nome, categoria, unidade, min],
     );
     return res.status(201).json({
       sucesso: true,
@@ -3820,23 +3900,25 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
   }
 });
 app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
-  const itemId = Number(req.body?.item_id),
-    qty = Number(req.body?.quantidade),
-    type = String(req.body?.tipo || ""),
-    reason = String(req.body?.motivo || "")
-      .trim()
-      .slice(0, 240);
+  const itemId = Number(req.body?.item_id);
+  const qty = Number(req.body?.quantidade);
+  const type = String(req.body?.tipo || "");
+  const dataMovimento = String(req.body?.data_movimento || "").trim();
+  const reason = String(req.body?.motivo || "").trim().slice(0, 240);
   if (
     !Number.isSafeInteger(itemId) ||
     itemId <= 0 ||
     !["entrada", "saida", "perda"].includes(type) ||
     !Number.isFinite(qty) ||
-    qty <= 0
-  )
+    qty <= 0 ||
+    !/^\\d{4}-\\d{2}-\\d{2}$/.test(dataMovimento) ||
+    !reason
+  ) {
     return res.status(400).json({
       sucesso: false,
-      erro: "Informe item, tipo e quantidade válidos.",
+      erro: "Informe item, tipo, quantidade, data e justificativa válidos.",
     });
+  }
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -3846,25 +3928,27 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
     );
     if (!rows.length) {
       await conn.rollback();
-      return res
-        .status(404)
-        .json({ sucesso: false, erro: "Item não encontrado ou inativo." });
+      return res.status(404).json({
+        sucesso: false,
+        erro: "Item não encontrado ou inativo.",
+      });
     }
     const newBalance =
       Number(rows[0].estoque_atual) + (type === "entrada" ? qty : -qty);
     if (newBalance < 0) {
       await conn.rollback();
-      return res
-        .status(409)
-        .json({ sucesso: false, erro: "Saldo insuficiente para essa saída." });
+      return res.status(409).json({
+        sucesso: false,
+        erro: "Saldo insuficiente para essa saída.",
+      });
     }
     await conn.execute("UPDATE estoque_itens SET estoque_atual=? WHERE id=?", [
       newBalance,
       itemId,
     ]);
     await conn.execute(
-      "INSERT INTO estoque_movimentos(item_id,tipo,quantidade,motivo,criado_por) VALUES(?,?,?,?,?)",
-      [itemId, type, qty, reason || null, req.auth.sub],
+      "INSERT INTO estoque_movimentos(item_id,tipo,quantidade,data_movimento,motivo,criado_por) VALUES(?,?,?,?,?,?)",
+      [itemId, type, qty, dataMovimento, reason, req.auth.sub],
     );
     await conn.commit();
     return res.status(201).json({
@@ -3875,9 +3959,10 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
   } catch (e) {
     await conn.rollback();
     console.error("[estoque] movimento:", e.message);
-    return res
-      .status(500)
-      .json({ sucesso: false, erro: "Falha ao registrar movimentação." });
+    return res.status(500).json({
+      sucesso: false,
+      erro: "Falha ao registrar movimentação.",
+    });
   } finally {
     conn.release();
   }

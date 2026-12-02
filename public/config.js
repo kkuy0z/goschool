@@ -111,7 +111,10 @@
     if (preferences.theme && window.GoSchoolTheme) window.GoSchoolTheme.set(preferences.theme);
 
     const academicTab = document.getElementById("tab-academico");
-    if (academicTab) academicTab.hidden = currentUser?.tipo !== "adm";
+    const role = String(currentUser?.tipo || "").trim().toLowerCase();
+    if (academicTab) { academicTab.hidden = role !== "adm"; academicTab.style.display = role === "adm" ? "" : "none"; academicTab.setAttribute("aria-hidden", String(role !== "adm")); }
+    const academicPanel = document.getElementById("panel-academico");
+    if (academicPanel && role !== "adm") { academicPanel.hidden = true; academicPanel.style.display = "none"; academicPanel.setAttribute("aria-hidden", "true"); }
 
     initTabs();
     initAcademicSettings();
@@ -168,6 +171,7 @@
   }
 
   function switchTab(tab, updateUrl = true) {
+    if (tab === "academico" && String(currentUser?.tipo || "").trim().toLowerCase() !== "adm") return;
     const button = document.querySelector('.config-tab-btn[data-tab="' + tab + '"]');
     const panel = document.getElementById("panel-" + tab);
 
@@ -505,7 +509,7 @@
 
 
   function initAcademicSettings() {
-    if (currentUser?.tipo !== "adm") return;
+    if (String(currentUser?.tipo || "").trim().toLowerCase() !== "adm") return;
     const cfgForm = document.getElementById("academicoCfgForm");
     const regForm = document.getElementById("academicoRegForm");
     if (!cfgForm || !regForm) return;

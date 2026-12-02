@@ -2617,8 +2617,8 @@ app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
       "SELECT COUNT(*) AS total FROM reservas WHERE data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('CANCELADA','REJEITADA','ERRO') AND (?='adm' OR usuario_id=?)",
       [req.dashboardUser.tipo, req.dashboardUser.id],
     );
-    const [pendentesRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM reservas WHERE status='PENDENTE' AND (?='adm' OR usuario_id=?)",
+    const [confirmadasRows] = await pool.execute(
+      "SELECT COUNT(*) AS total FROM reservas WHERE status='CONFIRMADA' AND (?='adm' OR usuario_id=?)",
       [req.dashboardUser.tipo, req.dashboardUser.id],
     );
     const [refeicoesRows] = await pool.execute(
@@ -2641,7 +2641,7 @@ app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
       indicadores: {
         alunos: Number(alunosRows[0]?.total || 0),
         reservasHoje: Number(reservasHojeRows[0]?.total || 0),
-        reservasPendentes: Number(pendentesRows[0]?.total || 0),
+        reservasConfirmadas: Number(confirmadasRows[0]?.total || 0),
         refeicoesHoje: Number(refeicoesRows[0]?.total || 0),
       },
       reservas: reservas.map((r) => ({
@@ -2858,7 +2858,7 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
         .json({ sucesso: false, erro: "Ambiente não encontrado ou inativo." });
     }
     const [conflicts] = await conn.execute(
-      "SELECT id FROM reservas WHERE recurso_id=? AND status IN ('PENDENTE','CONFIRMADA') AND data_inicio < ? AND data_fim > ? LIMIT 1",
+      "SELECT id FROM reservas WHERE recurso_id=? AND status='CONFIRMADA' AND data_inicio < ? AND data_fim > ? LIMIT 1",
       [recursoId, fim, inicio],
     );
     if (conflicts.length) {
@@ -2869,14 +2869,14 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
       });
     }
     const [result] = await conn.execute(
-      "INSERT INTO reservas (recurso_id,usuario_id,titulo,finalidade,data_inicio,data_fim,status) VALUES (?,?,?,?,?,?, 'PENDENTE')",
+      "INSERT INTO reservas (recurso_id,usuario_id,titulo,finalidade,data_inicio,data_fim,status) VALUES (?,?,?,?,?,?, 'CONFIRMADA')",
       [recursoId, req.reservaUser.id, titulo, finalidade || null, inicio, fim],
     );
     await conn.commit();
     return res.status(201).json({
       sucesso: true,
       id: Number(result.insertId),
-      mensagem: "Solicitação de reserva registrada.",
+      mensagem: "Reserva confirmada e registrada com sucesso.",
     });
   } catch (error) {
     await conn.rollback();
@@ -2913,7 +2913,7 @@ app.delete("/api/reservas/:id", requireReservaAccess, async (req, res) => {
         sucesso: false,
         erro: "Você só pode cancelar reservas que solicitou.",
       });
-    if (!["PENDENTE", "CONFIRMADA"].includes(reserva.status))
+    if (reserva.status !== "CONFIRMADA")
       return res.status(409).json({
         sucesso: false,
         erro: "Esta reserva não pode mais ser cancelada.",

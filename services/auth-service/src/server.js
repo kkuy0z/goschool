@@ -1010,7 +1010,7 @@ app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
 const uploadCardapioExcel = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }).single("arquivo");
 const CARDAPIO_IMPORT_QUEUE = "goschool.cardapio.import";
 const normalizarCabecalhoImportacao = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-app.post("/api/cardapio/admin/importar-excel", exigirAdminCardapio, (req, res, next) => {
+app.post("/api/cardapio/admin/importar-excel", autenticarCardapio, exigirAdminCardapio, (req, res, next) => {
   uploadCardapioExcel(req, res, error => {
     if (error) return res.status(400).json({ sucesso: false, erro: error.code === "LIMIT_FILE_SIZE" ? "A planilha deve ter até 5 MB." : "Arquivo Excel inválido." });
     return next();
@@ -1097,7 +1097,7 @@ app.post("/api/cardapio/admin/importar-excel", exigirAdminCardapio, (req, res, n
   }
 });
 
-app.get("/api/cardapio/admin/importacoes", exigirAdminCardapio, async (_req, res) => {
+app.get("/api/cardapio/admin/importacoes", autenticarCardapio, exigirAdminCardapio, async (_req, res) => {
   try {
     const [rows] = await pool.execute("SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes ORDER BY id DESC LIMIT 100");
     return res.json({ sucesso: true, importacoes: rows.map(row => ({ ...row, id: Number(row.id), total_linhas: Number(row.total_linhas), linhas_importadas: Number(row.linhas_importadas) })) });

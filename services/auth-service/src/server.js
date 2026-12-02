@@ -1829,6 +1829,25 @@ app.put("/api/admin/academico/turmas/:id/professores", requireAdmin, async (req,
   } finally { conn.release(); }
 });
 
+app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
+  const b=req.body||{}, turmaId=Number(b.turmaId), disciplina=String(b.disciplina||"").trim(), periodo=String(b.periodoLetivo||"").trim(), data=String(b.data||"");
+  const registros=Array.isArray(b.registros)?b.registros:null;
+  if(!Number.isSafeInteger(turmaId)||turmaId<=0||!disciplina||disciplina.length>80||!periodo||periodo.length>20||!/^\\d{4}-\\d{2}-\\d{2}$/.test(data)||!registros||!registros.length||registros.some(r=>!Number.isSafeInteger(Number(r.alunoId))||Number(r.alunoId)<=0||typeof r.presente!=="boolean")||new Set(registros.map(r=>Number(r.alunoId))).size!==registros.length) return res.status(400).json({sucesso:false,erro:"Dados da chamada inválidos."});
+  const conn=await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [turmas]=await conn.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+    if(!turmas.length){await conn.rollback();return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});}
+    const [alunos]=await conn.execute("SELECT id FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1",[turmaId]);
+    const permitidos=new Set(alunos.map(a=>Number(a.id)));
+    if(registros.some(r=>!permitidos.has(Number(r.alunoId)))){await conn.rollback();return res.status(403).json({sucesso:false,erro:"A chamada contém aluno que não pertence à turma selecionada."});}
+    for(const r of registros) await conn.execute("INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,data_aula,presente) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),presente=VALUES(presente)",[Number(r.alunoId),req.sessionUser.id,disciplina,periodo,data,r.presente]);
+    await conn.commit();
+    return res.json({sucesso:true,mensagem:"Chamada salva para "+registros.length+" aluno(s)."});
+  } catch(e){await conn.rollback();console.error("[academico] chamada:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível salvar a chamada."});}
+  finally{conn.release();}
+});
+
 app.post("/api/academico/lancamentos", requireAcademicTeacher, async (req, res) => {
   const b = req.body || {};
   const alunoId = Number(b.alunoId);

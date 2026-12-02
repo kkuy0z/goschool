@@ -1,3 +1,5 @@
+require("dotenv").config({ path: require("path").resolve(__dirname, "../../../.env") });
+const mysql = require("mysql2/promise");
 const amqp = require("amqplib");
 
 const QUEUE = "goschool.desperdicio.import";
@@ -164,3 +166,19 @@ async function startDesperdicioConsumer(pool) {
 }
 
 module.exports = { startDesperdicioConsumer };
+
+if (require.main === module) {
+  const pool = mysql.createPool({
+    host: process.env.MYSQL_HOST || "127.0.0.1",
+    port: Number(process.env.MYSQL_PORT || 3306),
+    user: process.env.MYSQL_USER,
+    password: process.env.MYSQL_PASSWORD,
+    database: process.env.MYSQL_DATABASE || "goschool",
+    waitForConnections: true,
+    connectionLimit: 5,
+  });
+  startDesperdicioConsumer(pool).catch((error) => {
+    console.error("[desperdicio-consumer] falha fatal:", error.message);
+    process.exit(1);
+  });
+}

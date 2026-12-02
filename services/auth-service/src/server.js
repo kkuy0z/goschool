@@ -3915,7 +3915,7 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
     !["entrada", "saida", "perda"].includes(type) ||
     !Number.isFinite(qty) ||
     qty <= 0 ||
-    !/^(?:[0-9]{4})-(?:[0-9]{2})-(?:[0-9]{2})$/.test(dataMovimento)|
+    !/^(?:[0-9]{4})-(?:[0-9]{2})-(?:[0-9]{2})$/.test(dataMovimento) ||
     !reason
   ) {
     return res.status(400).json({

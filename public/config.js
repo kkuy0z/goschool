@@ -110,7 +110,11 @@
 
     if (preferences.theme && window.GoSchoolTheme) window.GoSchoolTheme.set(preferences.theme);
 
+    const academicTab = document.getElementById("tab-academico");
+    if (academicTab) academicTab.hidden = currentUser?.tipo !== "adm";
+
     initTabs();
+    initAcademicSettings();
     initTopbar();
     initPreferences();
     initAllergens();
@@ -134,7 +138,7 @@
     const tabs = document.getElementById("configTabs");
     if (!tabs) return;
 
-    const buttons = Array.from(tabs.querySelectorAll('[role="tab"][data-tab]'));
+    const buttons = Array.from(tabs.querySelectorAll('[role="tab"][data-tab]')).filter((button) => !button.hidden);
 
     buttons.forEach((button) => {
       button.type = "button";
@@ -499,6 +503,76 @@
     if (avatar && name) avatar.textContent = name.charAt(0).toUpperCase();
   }
 
+
+  function initAcademicSettings() {
+    if (currentUser?.tipo !== "adm") return;
+    const cfgForm = document.getElementById("academicoCfgForm");
+    const regForm = document.getElementById("academicoRegForm");
+    if (!cfgForm || !regForm) return;
+    const el = (id) => document.getElementById(id);
+    const show = (id, message) => { const node = el(id); if (node) node.textContent = message; };
+
+    async function carregarRegras() {
+      try {
+        const response = await Auth.apiCall("/api/academico/configuracao", { headers: { Accept: "application/json" } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso === false) throw new Error(data.erro || "Não foi possível carregar as regras acadêmicas.");
+        const cfg = data.configuracao || {};
+        el("academicoEscala").value = cfg.escalaNotas ?? 10;
+        el("academicoFreq").value = cfg.frequencia || "aulas";
+        el("academicoLimite").value = cfg.limiteFaltas ?? "";
+        el("academicoRec").value = cfg.criteriosRecuperacao || "";
+        el("academicoCampos").value = Array.isArray(cfg.campos) ? cfg.campos.join("\n") : "";
+      } catch (error) { show("academicoCfgMsg", error.message || "Erro ao carregar as regras."); }
+    }
+
+    cfgForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = el("academicoSalvarRegras");
+      if (button) button.disabled = true;
+      const configuracao = {
+        escalaNotas: el("academicoEscala").value,
+        frequencia: el("academicoFreq").value,
+        limiteFaltas: el("academicoLimite").value,
+        criteriosRecuperacao: el("academicoRec").value,
+        campos: el("academicoCampos").value.split("\n").map((value) => value.trim()).filter(Boolean)
+      };
+      try {
+        const response = await Auth.apiCall("/api/academico/configuracao", { method: "PUT", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ configuracao }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso === false) throw new Error(data.erro || "Não foi possível salvar as regras.");
+        show("academicoCfgMsg", "Regras salvas com sucesso.");
+      } catch (error) { show("academicoCfgMsg", error.message || "Erro ao salvar as regras."); }
+      finally { if (button) button.disabled = false; }
+    });
+
+    regForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = el("academicoRegistrar");
+      if (button) button.disabled = true;
+      const body = {
+        nome_aluno: el("academicoNome").value.trim(),
+        disciplina: el("academicoDisc").value.trim(),
+        categoria: el("academicoTipo").value.trim(),
+        descricao: el("academicoDesc").value.trim(),
+        valor: el("academicoValor").value,
+        valor_maximo: el("academicoMax").value,
+        periodo: el("academicoPeriodo").value.trim(),
+        data_registro: el("academicoData").value,
+        observacao: el("academicoObs").value.trim()
+      };
+      try {
+        const response = await Auth.apiCall("/api/academico/registros", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso === false) throw new Error(data.erro || "Não foi possível registrar o dado acadêmico.");
+        show("academicoRegMsg", "Registro salvo com sucesso.");
+        regForm.reset();
+      } catch (error) { show("academicoRegMsg", error.message || "Erro ao registrar o dado acadêmico."); }
+      finally { if (button) button.disabled = false; }
+    });
+
+    carregarRegras();
+  }
 
   function initAdminSettings() {
     const panel = document.getElementById("panel-administracao");

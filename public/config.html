@@ -64,6 +64,10 @@
                     </svg>
                     Notificações
                 </button>
+                    <button type="button" role="tab" id="tab-academico" class="config-tab-btn" aria-selected="false" aria-controls="panel-academico" data-tab="academico" hidden>
+                        <span aria-hidden="true">▥</span>
+                        Configuração acadêmica
+                    </button>
 </div>
 
             <!-- Painel Perfil -->
@@ -342,6 +346,44 @@
             </div>
 
 
+
+            <div role="tabpanel" id="panel-academico" aria-labelledby="tab-academico" class="config-tab-panel" hidden>
+                <section class="config-section" aria-labelledby="academico-regras-title">
+                    <header class="config-section-header"><h2 id="academico-regras-title">Regras da escola</h2></header>
+                    <p class="config-section-desc">Defina os critérios acadêmicos usados pela escola. Apenas administradores podem alterar estas regras.</p>
+                    <form id="academicoCfgForm" class="config-form">
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label" for="academicoEscala">Escala máxima de notas</label><input class="form-input" id="academicoEscala" type="number" min="0.01" max="1000" step="0.01" required></div>
+                            <div class="form-group"><label class="form-label" for="academicoFreq">Frequência registrada por</label><select class="form-select" id="academicoFreq"><option value="aulas">Aula</option><option value="periodos">Período</option><option value="dias">Dia</option></select></div>
+                            <div class="form-group"><label class="form-label" for="academicoLimite">Limite de faltas para alerta (opcional)</label><input class="form-input" id="academicoLimite" type="number" min="0" step="1"></div>
+                        </div>
+                        <div class="form-group"><label class="form-label" for="academicoRec">Critérios de recuperação</label><textarea class="form-textarea" id="academicoRec" rows="3"></textarea></div>
+                        <div class="form-group"><label class="form-label" for="academicoCampos">Campos adicionais (um por linha)</label><textarea class="form-textarea" id="academicoCampos" rows="3" placeholder="Participação&#10;Trabalho"></textarea></div>
+                        <p class="config-section-desc">Não será calculado percentual de frequência sem total de aulas/dias previstos. Nenhum critério de recuperação é presumido.</p>
+                        <div class="form-actions"><button type="submit" class="btn-primary" id="academicoSalvarRegras">Salvar regras</button></div>
+                        <p id="academicoCfgMsg" class="config-section-desc" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
+                <section class="config-section" aria-labelledby="academico-registro-title">
+                    <header class="config-section-header"><h2 id="academico-registro-title">Registrar dado acadêmico</h2></header>
+                    <p class="config-section-desc">Use o nome completo exatamente como consta na conta institucional do aluno.</p>
+                    <form id="academicoRegForm" class="config-form">
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label" for="academicoNome">Nome completo</label><input class="form-input" id="academicoNome" required maxlength="200"></div>
+                            <div class="form-group"><label class="form-label" for="academicoDisc">Disciplina</label><input class="form-input" id="academicoDisc" required maxlength="160"></div>
+                            <div class="form-group"><label class="form-label" for="academicoTipo">Tipo</label><input class="form-input" id="academicoTipo" required maxlength="80" placeholder="Nota, falta, aviso..."></div>
+                            <div class="form-group"><label class="form-label" for="academicoDesc">Descrição</label><input class="form-input" id="academicoDesc" required maxlength="240"></div>
+                            <div class="form-group"><label class="form-label" for="academicoValor">Valor (opcional)</label><input class="form-input" id="academicoValor" type="number" step="0.01"></div>
+                            <div class="form-group"><label class="form-label" for="academicoMax">Valor máximo (opcional)</label><input class="form-input" id="academicoMax" type="number" min="0.01" step="0.01"></div>
+                            <div class="form-group"><label class="form-label" for="academicoPeriodo">Período</label><input class="form-input" id="academicoPeriodo" maxlength="80"></div>
+                            <div class="form-group"><label class="form-label" for="academicoData">Data</label><input class="form-input" id="academicoData" type="date"></div>
+                        </div>
+                        <div class="form-group"><label class="form-label" for="academicoObs">Observação</label><textarea class="form-textarea" id="academicoObs" rows="3"></textarea></div>
+                        <div class="form-actions"><button type="submit" class="btn-primary" id="academicoRegistrar">Registrar</button></div>
+                        <p id="academicoRegMsg" class="config-section-desc" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
+            </div>
 
     </main>
 

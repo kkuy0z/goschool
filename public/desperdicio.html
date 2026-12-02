@@ -750,17 +750,30 @@
             ctx.lineTo(padding + chartWidth, canvas.height - padding);
             ctx.closePath();
 
-            // Gradient para preenchimento
-            const gradient = ctx.createLinearGradient(0, padding, 0, canvas.height - padding);
-            gradient.addColorStop(0, primaryColor.replace(')', ', 0.15)').replace('rgb', 'rgba').replace('#', ''));
-            gradient.addColorStop(1, primaryColor.replace(')', ', 0)').replace('rgb', 'rgba').replace('#', ''));
-
-            // Fallback para cores hex
-            try {
-                ctx.fillStyle = 'rgba(124, 58, 237, 0.1)';
-            } catch (e) {
-                ctx.fillStyle = primaryLight;
+            // Gradient para preenchimento: normaliza cores hex com ou sem #.
+            function corComAlpha(cor, alpha) {
+                let valor = String(cor || '').trim();
+                if (/^[0-9a-f]{6}$/i.test(valor)) valor = '#' + valor;
+                if (/^#[0-9a-f]{3}$/i.test(valor)) {
+                    valor = '#' + valor.slice(1).split('').map(char => char + char).join('');
+                }
+                const hex = valor.match(/^#([0-9a-f]{6})$/i);
+                if (hex) {
+                    const numero = parseInt(hex[1], 16);
+                    const r = (numero >> 16) & 255;
+                    const g = (numero >> 8) & 255;
+                    const b = numero & 255;
+                    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                }
+                const rgb = valor.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+                if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+                return `rgba(68, 183, 248, ${alpha})`;
             }
+
+            const gradient = ctx.createLinearGradient(0, padding, 0, canvas.height - padding);
+            gradient.addColorStop(0, corComAlpha(primaryColor, 0.15));
+            gradient.addColorStop(1, corComAlpha(primaryColor, 0));
+            ctx.fillStyle = gradient;
             ctx.fill();
 
             // Desenhar linha

@@ -7,7 +7,7 @@ const Auth = (function () {
   // Configuration
   const API_BASE = "";
   const LOGIN_URL = "/login";
-  const CSRF_COOKIE_NAME = "csrf_token";
+  const CSRF_COOKIE_NAME = "goschool_csrf";
   // Caminhos reais das páginas (arquivos servidos pela pasta public).
   const PROTECTED_PATHS = {
     "/aluno.html": "aluno",

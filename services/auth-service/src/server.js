@@ -4198,26 +4198,46 @@ app.post(
       return res.status(400).json({ sucesso: false, erro: "Envie um arquivo .xlsx." });
     }
 
+    let importacaoId;
+    try {
+      const [created] = await pool.execute(
+        "INSERT INTO desperdicio_importacoes (arquivo_nome,status,total_linhas,criado_por) VALUES (?,'recebida',0,?)",
+        [req.file.originalname.slice(0, 255), req.auth.sub],
+      );
+      importacaoId = Number(created.insertId);
+    } catch (error) {
+      console.error("[desperdicio] registrar importação:", error.message);
+      return res.status(500).json({
+        sucesso: false,
+        erro: "Não foi possível registrar a importação. Confira a migração de histórico de desperdício.",
+      });
+    }
+
     let registros;
     try {
       registros = validarPlanilhaDesperdicio(req.file.buffer);
     } catch (error) {
+      const detalhes = error.detalhes || [];
+      await pool.execute(
+        "UPDATE desperdicio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",
+        [JSON.stringify([{ erro: error.message || "Falha na validação.", detalhes }]), importacaoId],
+      ).catch(() => {});
       return res.status(400).json({
         sucesso: false,
+        importacaoId,
         erro: error.message || "Não foi possível validar a planilha.",
-        erros: error.detalhes || [],
+        erros: detalhes,
       });
     }
 
-    let importacaoId;
+    await pool.execute(
+      "UPDATE desperdicio_importacoes SET total_linhas=? WHERE id=?",
+      [registros.length, importacaoId],
+    );
+
     let connection;
     let channel;
     try {
-      const [created] = await pool.execute(
-        "INSERT INTO desperdicio_importacoes (arquivo_nome,status,total_linhas,criado_por) VALUES (?,'recebida',?,?)",
-        [req.file.originalname.slice(0, 255), registros.length, req.auth.sub],
-      );
-      importacaoId = Number(created.insertId);
       if (!process.env.RABBITMQ_URL) throw new Error("RABBITMQ_URL não configurada.");
 
       connection = await amqp.connect(process.env.RABBITMQ_URL);

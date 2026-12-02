@@ -151,6 +151,7 @@ async function runOutboxWorker(pool) {
           event.chave_evento,
           error.message,
         );
+        await disconnect();
       }
     } catch (error) {
       console.error("[outbox] worker aguardando dependência:", error.message);

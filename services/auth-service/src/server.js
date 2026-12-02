@@ -1634,24 +1634,23 @@ function requireAcademicTeacher(req, res, next) {
   });
 }
 
-async function professorPodeAcessarAluno(conn, professorId, alunoId) {
+async function professorPodeAcessarAluno(conn, _professorId, alunoId) {
   const [rows] = await conn.execute(
-    "SELECT u.id,u.turma_id FROM usuarios u JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
-    [professorId, alunoId],
+    "SELECT u.id,u.turma_id FROM usuarios u JOIN turmas t ON t.id=u.turma_id AND t.ativa=1 WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+    [alunoId],
   );
   return rows[0] || null;
 }
 
-app.get("/api/academico/turmas", requireAcademicStaff, async (req, res) => {
+app.get("/api/academico/turmas", requireAcademicStaff, async (_req, res) => {
   try {
-    const sql = req.sessionUser.tipo === "adm"
-      ? "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome"
-      : "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id WHERE tp.professor_id=? AND t.ativa=1 ORDER BY t.ano_letivo DESC,t.nome";
-    const [rows] = await pool.execute(sql, req.sessionUser.tipo === "adm" ? [] : [req.sessionUser.id]);
+    const [rows] = await pool.execute(
+      "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome",
+    );
     return res.json({ sucesso: true, turmas: rows });
   } catch (e) {
     console.error("[academico] turmas:", e.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas. Confira a migração acadêmica v2.4." });
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as turmas ativas." });
   }
 });
 
@@ -1659,10 +1658,8 @@ app.get("/api/academico/turmas/:id/alunos", requireAcademicStaff, async (req, re
   const turmaId = Number(req.params.id);
   if (!Number.isSafeInteger(turmaId) || turmaId <= 0) return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
   try {
-    if (req.sessionUser.tipo === "professor") {
-      const [access] = await pool.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1", [turmaId, req.sessionUser.id]);
-      if (!access.length) return res.status(403).json({ sucesso: false, erro: "Você não está vinculado a essa turma." });
-    }
+    const [turmas] = await pool.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1", [turmaId]);
+    if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada ou inativa." });
     const [rows] = await pool.execute("SELECT id,nome FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1 ORDER BY nome", [turmaId]);
     return res.json({ sucesso: true, alunos: rows.map(x => ({ id: Number(x.id), nome: x.nome })) });
   } catch (e) {
@@ -1832,9 +1829,9 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    if (req.sessionUser.tipo === "professor" && turmaId) {
-      const [link] = await conn.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1", [turmaId, req.sessionUser.id]);
-      if (!link.length) { await conn.rollback(); return res.status(403).json({ sucesso: false, erro: "Você não está vinculado a essa turma." }); }
+    if (turmaId) {
+      const [activeClass] = await conn.execute("SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1", [turmaId]);
+      if (!activeClass.length) { await conn.rollback(); return res.status(404).json({ sucesso: false, erro: "Turma não encontrada ou inativa." }); }
     }
     let students;
     if (turmaId) {

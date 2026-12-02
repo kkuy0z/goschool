@@ -295,7 +295,7 @@ a {
 }
 .summary-card {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 15px;
   min-width: 0;
   padding: 22px;

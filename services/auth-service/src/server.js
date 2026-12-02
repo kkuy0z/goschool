@@ -2962,10 +2962,16 @@ function requireAcademicTeacher(req, res, next) {
   });
 }
 
-async function professorPodeAcessarAluno(conn, _professorId, alunoId) {
+async function professorPodeAcessarAluno(conn, professorId, alunoId) {
   const [rows] = await conn.execute(
-    "SELECT u.id,u.turma_id FROM usuarios u JOIN turmas t ON t.id=u.turma_id AND t.ativa=1 WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
-    [alunoId],
+    `SELECT u.id,u.turma_id
+     FROM usuarios u
+     JOIN turmas t ON t.id=u.turma_id AND t.ativa=1
+     JOIN academico_turma_professores tp
+       ON tp.turma_id=u.turma_id AND tp.professor_id=?
+     WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1
+     LIMIT 1`,
+    [professorId, alunoId],
   );
   return rows[0] || null;
 }
@@ -3422,6 +3428,19 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
         return res
           .status(404)
           .json({ sucesso: false, erro: "Turma não encontrada ou inativa." });
+      }
+      if (req.sessionUser.tipo === "professor") {
+        const [vinculo] = await conn.execute(
+          "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
+          [turmaId, req.sessionUser.id],
+        );
+        if (!vinculo.length) {
+          await conn.rollback();
+          return res.status(403).json({
+            sucesso: false,
+            erro: "Esta turma não está vinculada ao seu perfil.",
+          });
+        }
       }
     }
     let students;

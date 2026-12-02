@@ -18,6 +18,7 @@ const amqp = require("amqplib");
 const { enqueueOutboxEvent } = require("./outbox");
 const { startOutboxWorker } = require("./outbox-worker");
 const { startChamadaConsumer } = require("./chamada-consumer");
+const { startDesperdicioConsumer } = require("./desperdicio-consumer");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -4079,134 +4080,216 @@ const uploadDesperdicio = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 }).single("arquivo");
+
+const DESPERDICIO_IMPORT_QUEUE = "goschool.desperdicio.import";
+const normalizarCabecalhoDesperdicio = (valor) =>
+  String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+function numeroDesperdicio(valor) {
+  if (typeof valor === "number") return valor;
+  const texto = String(valor ?? "").trim().replace(",", ".");
+  return texto === "" ? NaN : Number(texto);
+}
+
+function dataDesperdicio(valor) {
+  let data = "";
+  if (valor instanceof Date && !Number.isNaN(valor.getTime())) {
+    data = valor.toISOString().slice(0, 10);
+  } else {
+    data = String(valor ?? "").trim().slice(0, 10);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return "";
+  const [ano, mes, dia] = data.split("-").map(Number);
+  const teste = new Date(Date.UTC(ano, mes - 1, dia));
+  return teste.getUTCFullYear() === ano &&
+    teste.getUTCMonth() === mes - 1 &&
+    teste.getUTCDate() === dia
+    ? data
+    : "";
+}
+
+function validarPlanilhaDesperdicio(buffer) {
+  const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
+  const sheetName = workbook.SheetNames?.[0];
+  const sheet = sheetName ? workbook.Sheets[sheetName] : null;
+  if (!sheet) throw new Error("A planilha não contém uma aba com dados.");
+
+  const matrix = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    defval: "",
+    raw: false,
+  });
+  if (matrix.length < 2) throw new Error("A planilha precisa conter cabeçalho e pelo menos um registro.");
+
+  const headers = matrix[0].map(normalizarCabecalhoDesperdicio);
+  const aliases = {
+    data: ["data", "dataref", "dataregistro", "dia"],
+    refeicao: ["refeicao", "prato", "alimento", "nome"],
+    preparado: ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"],
+    descartado: ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"],
+  };
+  const indices = {};
+  for (const [campo, opcoes] of Object.entries(aliases)) {
+    indices[campo] = headers.findIndex((header) => opcoes.includes(header));
+    if (indices[campo] < 0) throw new Error("Cabeçalho obrigatório ausente: " + campo + ".");
+  }
+
+  const registros = [];
+  const erros = [];
+  const linhas = matrix.slice(1);
+  if (linhas.length > 5000) throw new Error("A planilha deve conter no máximo 5.000 registros.");
+
+  linhas.forEach((linha, indice) => {
+    if (linha.every((celula) => String(celula ?? "").trim() === "")) return;
+    const data = dataDesperdicio(linha[indices.data]);
+    const refeicao = String(linha[indices.refeicao] ?? "").trim();
+    const preparado = numeroDesperdicio(linha[indices.preparado]);
+    const descartado = numeroDesperdicio(linha[indices.descartado]);
+    const problemas = [];
+    if (!data) problemas.push("data inválida (use AAAA-MM-DD)");
+    if (!refeicao || refeicao.length > 120) problemas.push("refeição obrigatória (até 120 caracteres)");
+    if (!Number.isFinite(preparado) || preparado <= 0) problemas.push("kg preparados deve ser maior que zero");
+    if (!Number.isFinite(descartado) || descartado < 0) problemas.push("kg descartados deve ser zero ou maior");
+    if (Number.isFinite(preparado) && Number.isFinite(descartado) && descartado > preparado) {
+      problemas.push("descarte não pode superar o total preparado");
+    }
+    if (problemas.length) {
+      erros.push({ linha: indice + 2, erro: problemas.join("; ") });
+      return;
+    }
+    registros.push({
+      data_ref: data,
+      refeicao,
+      alimentos_preparados_kg: preparado,
+      alimentos_descartados_kg: descartado,
+    });
+  });
+
+  if (erros.length) {
+    const erro = new Error("A planilha contém linhas inválidas.");
+    erro.detalhes = erros.slice(0, 50);
+    throw erro;
+  }
+  if (!registros.length) throw new Error("A planilha não contém registros válidos.");
+  return registros;
+}
+
 app.post(
   "/api/desperdicio/importar-excel",
   requireAdmin,
   (req, res, next) =>
-    uploadDesperdicio(req, res, (e) =>
-      e
+    uploadDesperdicio(req, res, (error) =>
+      error
         ? res.status(400).json({
             sucesso: false,
-            erro: "Arquivo inválido ou maior que 5 MB.",
+            erro: error.code === "LIMIT_FILE_SIZE" ? "A planilha deve ter até 5 MB." : "Arquivo inválido.",
           })
         : next(),
     ),
   async (req, res) => {
-    if (!req.file)
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "Selecione uma planilha Excel." });
-    let records;
-    try {
-      const wb = XLSX.read(req.file.buffer, {
-          type: "buffer",
-          cellDates: true,
-        }),
-        sheet = wb.Sheets[wb.SheetNames[0]];
-      records = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
-    } catch {
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "Não foi possível ler a planilha." });
+    if (!req.file) {
+      return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
     }
-    const norm = (x) =>
-      String(x || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
-    const value = (row, aliases) => {
-      const key = Object.keys(row).find((k) => aliases.includes(norm(k)));
-      return key ? row[key] : undefined;
-    };
-    const valid = [],
-      errors = [];
-    records.forEach((row, i) => {
-      const raw = value(row, ["data", "dataref", "dataregistro", "dia"]),
-        date =
-          raw instanceof Date
-            ? raw.toISOString().slice(0, 10)
-            : String(raw || "")
-                .trim()
-                .slice(0, 10);
-      const meal = String(
-        value(row, ["refeicao", "prato", "alimento", "nome"]) || "",
-      ).trim();
-      const prepared = Number(
-        value(row, [
-          "alimentospreparadoskg",
-          "preparadokg",
-          "quantidadepreparadakg",
-          "preparado",
-          "produzido",
-        ]),
-      );
-      const discarded = Number(
-        value(row, [
-          "alimentosdescartadoskg",
-          "descartadokg",
-          "quantidadedescartadakg",
-          "descartado",
-          "desperdicio",
-        ]),
-      );
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        !meal ||
-        !Number.isFinite(prepared) ||
-        prepared <= 0 ||
-        !Number.isFinite(discarded) ||
-        discarded < 0 ||
-        discarded > prepared
-      )
-        errors.push({
-          linha: i + 2,
-          erro: "Data, refeição, preparado ou descartado inválido.",
-        });
-      else
-        valid.push([
-          date,
-          meal.slice(0, 120),
-          prepared,
-          discarded,
-          req.auth.sub,
-        ]);
-    });
-    if (errors.length)
+    if (!req.file.originalname.toLowerCase().endsWith(".xlsx")) {
+      return res.status(400).json({ sucesso: false, erro: "Envie um arquivo .xlsx." });
+    }
+
+    let registros;
+    try {
+      registros = validarPlanilhaDesperdicio(req.file.buffer);
+    } catch (error) {
       return res.status(400).json({
         sucesso: false,
-        erro: "A planilha contém linhas inválidas.",
-        erros: errors.slice(0, 20),
+        erro: error.message || "Não foi possível validar a planilha.",
+        erros: error.detalhes || [],
       });
-    if (!valid.length)
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "A planilha não contém registros." });
-    const conn = await pool.getConnection();
+    }
+
+    let importacaoId;
+    let connection;
+    let channel;
     try {
-      await conn.beginTransaction();
-      for (const row of valid)
-        await conn.execute(
-          "INSERT INTO desperdicio_registros(data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?)",
-          row,
-        );
-      await conn.commit();
-      return res.json({
+      const [created] = await pool.execute(
+        "INSERT INTO desperdicio_importacoes (arquivo_nome,status,total_linhas,criado_por) VALUES (?,'recebida',?,?)",
+        [req.file.originalname.slice(0, 255), registros.length, req.auth.sub],
+      );
+      importacaoId = Number(created.insertId);
+      if (!process.env.RABBITMQ_URL) throw new Error("RABBITMQ_URL não configurada.");
+
+      connection = await amqp.connect(process.env.RABBITMQ_URL);
+      channel = await connection.createConfirmChannel();
+      await channel.assertQueue(DESPERDICIO_IMPORT_QUEUE, { durable: true });
+      channel.sendToQueue(
+        DESPERDICIO_IMPORT_QUEUE,
+        Buffer.from(JSON.stringify({
+          importacaoId,
+          usuarioId: Number(req.auth.sub),
+          registros,
+        }), "utf8"),
+        {
+          persistent: true,
+          contentType: "application/json",
+          messageId: "desperdicio-import-" + importacaoId,
+        },
+      );
+      await channel.waitForConfirms();
+
+      return res.status(202).json({
         sucesso: true,
-        mensagem: valid.length + " registro(s) importado(s).",
+        importacaoId,
+        totalLinhas: registros.length,
+        mensagem: "Planilha recebida. O processamento foi encaminhado ao RabbitMQ.",
       });
-    } catch (e) {
-      await conn.rollback();
-      console.error("[desperdicio] import:", e.message);
-      return res.status(500).json({
+    } catch (error) {
+      if (importacaoId) {
+        await pool.execute(
+          "UPDATE desperdicio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",
+          [JSON.stringify([{ erro: "Não foi possível encaminhar a tarefa ao RabbitMQ." }]), importacaoId],
+        ).catch(() => {});
+      }
+      console.error("[desperdicio] enfileirar importação:", error.message);
+      return res.status(503).json({
         sucesso: false,
-        erro: "Falha ao gravar os registros importados.",
+        erro: "Não foi possível iniciar a importação. Tente novamente mais tarde.",
       });
     } finally {
-      conn.release();
+      if (channel) await channel.close().catch(() => {});
+      if (connection) await connection.close().catch(() => {});
     }
   },
 );
+
+app.get("/api/desperdicio/importacoes", requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      \`SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,tentativas,criado_em,concluido_em
+       FROM desperdicio_importacoes
+       ORDER BY id DESC
+       LIMIT 50\`,
+    );
+    return res.json({
+      sucesso: true,
+      importacoes: rows.map((row) => ({
+        ...row,
+        id: Number(row.id),
+        total_linhas: Number(row.total_linhas),
+        linhas_importadas: Number(row.linhas_importadas),
+        tentativas: Number(row.tentativas),
+        erros: typeof row.erros === "string" ? JSON.parse(row.erros) : row.erros,
+      })),
+    });
+  } catch (error) {
+    console.error("[desperdicio] histórico de importações:", error.message);
+    return res.status(500).json({
+      sucesso: false,
+      erro: "Não foi possível carregar o histórico de importações.",
+    });
+  }
+});
 
 app.get(
   "/api/academico/turmas/:id/notas",
@@ -4374,4 +4457,5 @@ app.listen(PORT, () => {
   console.log(`JWT_SECRET carregado: ${Boolean(JWT_SECRET)}`);
   startOutboxWorker(pool);
   startChamadaConsumer(pool);
+  startDesperdicioConsumer(pool);
 });

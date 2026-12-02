@@ -567,7 +567,7 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (saveButton?.disabled) return;
-      const nome = name.value.trim().replace(/\\s+/g, " ");
+      const nome = name.value.trim().replace(/\s+/g, " ");
       if (nome.length < 2 || nome.length > 120) {
         showStatus("Informe um nome entre 2 e 120 caracteres.", "error");
         name.focus();

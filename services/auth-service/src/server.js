@@ -1009,7 +1009,7 @@ app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
 
 const uploadCardapioExcel = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }).single("arquivo");
 const CARDAPIO_IMPORT_QUEUE = "goschool.cardapio.import";
-const normalizarCabecalhoImportacao = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const normalizarCabecalhoImportacao = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 app.post("/api/cardapio/admin/importar-excel", exigirAdminCardapio, (req, res, next) => {
   uploadCardapioExcel(req, res, error => {
     if (error) return res.status(400).json({ sucesso: false, erro: error.code === "LIMIT_FILE_SIZE" ? "A planilha deve ter até 5 MB." : "Arquivo Excel inválido." });

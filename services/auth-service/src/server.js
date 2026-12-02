@@ -17,6 +17,7 @@ const XLSX = require("xlsx");
 const amqp = require("amqplib");
 const { enqueueOutboxEvent } = require("./outbox");
 const { startOutboxWorker } = require("./outbox-worker");
+const { startChamadaConsumer } = require("./chamada-consumer");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -334,25 +335,55 @@ app.get("/api/me", async (req, res) => {
   }
 });
 
-
 app.put("/api/perfil", async (req, res) => {
   try {
-    if (!JWT_SECRET) return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer: "goschool-auth" });
-    const nome = String(req.body?.nome || "").trim().replace(/\s+/g, " ");
+    if (!JWT_SECRET)
+      return res
+        .status(503)
+        .json({ sucesso: false, erro: "Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
+      issuer: "goschool-auth",
+    });
+    const nome = String(req.body?.nome || "")
+      .trim()
+      .replace(/\s+/g, " ");
     if (nome.length < 2 || nome.length > 120) {
-      return res.status(400).json({ sucesso: false, erro: "Informe um nome entre 2 e 120 caracteres." });
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Informe um nome entre 2 e 120 caracteres.",
+      });
     }
-    const [rows] = await pool.execute("SELECT id, ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
-    if (!rows[0] || !rows[0].ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida ou conta inativa." });
-    await pool.execute("UPDATE usuarios SET nome=? WHERE id=?", [nome, claims.sub]);
-    return res.json({ sucesso: true, usuario: { nome }, mensagem: "Nome atualizado com sucesso." });
+    const [rows] = await pool.execute(
+      "SELECT id, ativo FROM usuarios WHERE id=? LIMIT 1",
+      [claims.sub],
+    );
+    if (!rows[0] || !rows[0].ativo)
+      return res
+        .status(401)
+        .json({ sucesso: false, erro: "Sessão inválida ou conta inativa." });
+    await pool.execute("UPDATE usuarios SET nome=? WHERE id=?", [
+      nome,
+      claims.sub,
+    ]);
+    return res.json({
+      sucesso: true,
+      usuario: { nome },
+      mensagem: "Nome atualizado com sucesso.",
+    });
   } catch (error) {
-    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
-      return res.status(401).json({ sucesso: false, erro: "Faça login novamente." });
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError"
+    ) {
+      return res
+        .status(401)
+        .json({ sucesso: false, erro: "Faça login novamente." });
     }
     console.error("[perfil] PUT:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível salvar os dados do perfil." });
+    return res.status(500).json({
+      sucesso: false,
+      erro: "Não foi possível salvar os dados do perfil.",
+    });
   }
 });
 
@@ -4225,7 +4256,9 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
         disciplina,
         periodoLetivo: periodo,
         data,
-        alunosAusentes: presencas.filter((p) => !p.presente).map((p) => Number(p.alunoId)),
+        alunosAusentes: presencas
+          .filter((p) => !p.presente)
+          .map((p) => Number(p.alunoId)),
         totalRegistros: presencas.length,
       },
     });
@@ -4251,4 +4284,5 @@ app.listen(PORT, () => {
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);
   console.log(`JWT_SECRET carregado: ${Boolean(JWT_SECRET)}`);
   startOutboxWorker(pool);
+  startChamadaConsumer(pool);
 });

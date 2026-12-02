@@ -57,9 +57,9 @@ async function processarImportacao(pool, payload) {
     );
     for (const row of payload.registros) {
       await conn.execute(
-        \`INSERT INTO desperdicio_registros
+        `INSERT INTO desperdicio_registros
           (data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por)
-         VALUES (?,?,?,?,?)\`,
+         VALUES (?,?,?,?,?)`,
         [
           row.data_ref,
           String(row.refeicao).trim(),
@@ -70,9 +70,9 @@ async function processarImportacao(pool, payload) {
       );
     }
     await conn.execute(
-      \`UPDATE desperdicio_importacoes
+      `UPDATE desperdicio_importacoes
        SET status='concluida',linhas_importadas=?,erros=NULL,concluido_em=CURRENT_TIMESTAMP
-       WHERE id=?\`,
+       WHERE id=?`,
       [payload.registros.length, Number(payload.importacaoId)],
     );
     await conn.commit();
@@ -88,12 +88,12 @@ async function processarImportacao(pool, payload) {
 async function registrarFalha(pool, importacaoId, error) {
   const mensagem = String(error?.message || "Falha no processamento").slice(0, 1000);
   await pool.execute(
-    \`UPDATE desperdicio_importacoes
+    `UPDATE desperdicio_importacoes
      SET tentativas=tentativas+1,
          status=IF(tentativas+1 >= ?, 'falhou', 'recebida'),
          erros=?,
          concluido_em=IF(tentativas+1 >= ?, CURRENT_TIMESTAMP, NULL)
-     WHERE id=?\`,
+     WHERE id=?`,
     [MAX_ATTEMPTS, JSON.stringify([{ erro: mensagem }]), MAX_ATTEMPTS, importacaoId],
   );
   const [rows] = await pool.execute(

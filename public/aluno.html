@@ -76,7 +76,17 @@
         </div>
       </section>
 
-      <section class="summary-section" aria-labelledby="academicTitle"><div class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2 id="academicTitle">Meu desempenho</h2></div></div><div class="summary-card" style="display:block"><p id="academicMessage">Carregando seus registros acadêmicos…</p><div id="academicRecords"></div></div></section>
+      <section class="summary-section" aria-labelledby="academicTitle">
+        <div class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2 id="academicTitle">Meu desempenho</h2></div></div>
+        <p id="academicMessage" role="status">Carregando seus dados acadêmicos…</p>
+        <div class="summary-grid">
+          <article class="summary-card" style="display:block"><h3>Desempenho por disciplina</h3><canvas id="academicGradesChart" aria-label="Gráfico de notas por disciplina"></canvas></article>
+          <article class="summary-card" style="display:block"><h3>Frequência por disciplina</h3><canvas id="academicAttendanceChart" aria-label="Gráfico de frequência por disciplina"></canvas></article>
+          <article class="summary-card" style="display:block"><h3>Desempenho geral</h3><canvas id="academicOverallChart" aria-label="Gráfico de desempenho geral"></canvas></article>
+        </div>
+        <article class="summary-card" style="display:block;margin-top:16px"><h3>Notas e avaliações</h3><div id="academicRecords"></div></article>
+        <article class="summary-card" style="display:block;margin-top:16px"><h3>Avisos e alertas acadêmicos</h3><div id="academicNotices"></div></article>
+      </section>
 
       <section class="notice-card" aria-label="Lembrete">
         <span class="notice-icon" aria-hidden="true">i</span>
@@ -85,6 +95,7 @@
       </section>
     </div>
   </main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="/api.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
@@ -150,31 +161,84 @@
     }
 
 
+    let academicCharts = [];
     async function carregarDadosAcademicos() {
       const message = document.getElementById('academicMessage');
-      const target = document.getElementById('academicRecords');
+      const recordsTarget = document.getElementById('academicRecords');
+      const noticesTarget = document.getElementById('academicNotices');
       try {
-        const response = await Auth.apiCall('/api/academico/meus-dados');
+        const response = await Auth.apiCall('/api/academico/painel-aluno');
         const data = await response.json();
         if (!response.ok) throw new Error(data.erro || 'Não foi possível consultar seus dados.');
-        const registros = Array.isArray(data.registros) ? data.registros : [];
-        message.textContent = registros.length ? 'Registros acadêmicos vinculados ao seu nome institucional.' : 'Ainda não há registros acadêmicos vinculados ao seu nome.';
-        target.replaceChildren();
-        registros.forEach(item => {
-          const card = document.createElement('article');
-          card.style.cssText = 'border-top:1px solid var(--gs-border);padding:14px 0';
+        const desempenho = Array.isArray(data.desempenho) ? data.desempenho : [];
+        const avaliacoes = Array.isArray(data.avaliacoes) ? data.avaliacoes : [];
+        const frequencias = Array.isArray(data.frequencias) ? data.frequencias : [];
+        const notificacoes = Array.isArray(data.notificacoes) ? data.notificacoes : [];
+        message.textContent = desempenho.length ? 'Dados acadêmicos atualizados.' : 'Ainda não há notas ou frequência lançadas para sua conta.';
+        recordsTarget.replaceChildren();
+        if (!avaliacoes.length) recordsTarget.textContent = 'Nenhuma avaliação lançada.';
+        avaliacoes.forEach(item => {
+          const row = document.createElement('article');
+          row.style.cssText = 'padding:12px 0;border-top:1px solid var(--gs-border)';
           const title = document.createElement('strong');
-          title.textContent = [item.disciplina, item.descricao].filter(Boolean).join(' — ');
+          title.textContent = item.disciplina + ' — ' + item.descricao;
           const detail = document.createElement('p');
-          detail.style.cssText = 'margin:6px 0;color:var(--gs-text-secondary);font-size:13px';
-          const value = item.valor == null ? '' : ' • Valor: ' + item.valor + (item.valor_maximo == null ? '' : ' / ' + item.valor_maximo);
-          detail.textContent = [item.categoria, item.periodo, item.data_registro, value].filter(Boolean).join(' • ');
-          card.append(title, detail);
-          if (item.observacao) { const note=document.createElement('p'); note.textContent=item.observacao; note.style.cssText='margin:6px 0;font-size:13px'; card.append(note); }
-          target.append(card);
+          detail.textContent = [item.periodo_letivo, item.data_avaliacao, 'Nota: ' + item.nota + ' / ' + item.nota_maxima].filter(Boolean).join(' • ');
+          row.append(title, detail);
+          recordsTarget.append(row);
         });
+        noticesTarget.replaceChildren();
+        if (!notificacoes.length) noticesTarget.textContent = 'Você não tem avisos ou alertas acadêmicos.';
+        notificacoes.forEach(item => {
+          const row = document.createElement('article');
+          row.style.cssText = 'padding:12px 0;border-top:1px solid var(--gs-border)';
+          const title = document.createElement('strong');
+          title.textContent = (item.tipo === 'risco_recuperacao' ? '⚠ ' : '📣 ') + item.titulo;
+          const body = document.createElement('p');
+          body.textContent = [item.disciplina, item.mensagem, item.professor, item.criado_em].filter(Boolean).join(' • ');
+          row.append(title, body);
+          if (!item.lida_em) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Marcar como lido';
+            button.addEventListener('click', async () => {
+              button.disabled = true;
+              try {
+                const r = await Auth.apiCall('/api/academico/notificacoes/' + encodeURIComponent(item.id) + '/lida', { method: 'PATCH', headers: { 'X-CSRF-Token': Auth.getCsrfToken() } });
+                const result = await r.json();
+                if (!r.ok) throw new Error(result.erro || 'Falha ao atualizar leitura.');
+                item.lida_em = new Date().toISOString();
+                button.remove();
+              } catch (error) { button.disabled = false; button.textContent = error.message; }
+            });
+            row.append(button);
+          } else {
+            const read = document.createElement('small');
+            read.textContent = 'Lido';
+            row.append(read);
+          }
+          noticesTarget.append(row);
+        });
+        if (typeof Chart === 'undefined') {
+          message.textContent += ' Os gráficos não carregaram; atualize a página ou verifique a conexão.';
+          return;
+        }
+        academicCharts.forEach(chart => chart.destroy());
+        const labels = desempenho.map(x => x.disciplina);
+        const grades = desempenho.map(x => Number(x.nota));
+        const attendance = desempenho.map(x => Number(x.frequencia_percentual));
+        const average = grades.length ? grades.reduce((a,b)=>a+b,0)/grades.length : 0;
+        const averageAttendance = attendance.length ? attendance.reduce((a,b)=>a+b,0)/attendance.length : 0;
+        const createChart = (id, config) => {
+          const canvas = document.getElementById(id);
+          if (canvas) academicCharts.push(new Chart(canvas, config));
+        };
+        createChart('academicGradesChart', { type:'bar', data:{ labels, datasets:[{ label:'Nota', data:grades }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true } } } });
+        createChart('academicAttendanceChart', { type:'bar', data:{ labels, datasets:[{ label:'Frequência (%)', data:attendance }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true, max:100 } } } });
+        createChart('academicOverallChart', { type:'doughnut', data:{ labels:['Média das notas','Média de frequência'], datasets:[{ data:[Number(average.toFixed(2)),Number(averageAttendance.toFixed(2))] }] }, options:{ responsive:true } });
       } catch (error) {
-        message.textContent = 'Não foi possível carregar seus registros agora.';
+        message.textContent = 'Não foi possível carregar os dados acadêmicos agora.';
+        recordsTarget.textContent = error.message;
         console.warn('[Aluno] Falha ao carregar dados acadêmicos:', error);
       }
     }

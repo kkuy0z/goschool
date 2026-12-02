@@ -612,3 +612,43 @@ html[data-theme="escuro"] .content-wrapper :is(p,small,span,.summary-label,.summ
 html[data-theme="escuro"] .content-wrapper :is(.summary-value,.academic-subject-score,.academic-attendance-line strong) { color: #fff !important; }
 html[data-theme="escuro"] .academic-progress { background: #334155; }
 @media (max-width: 600px) { .academic-subject-card { padding: 15px; } }
+
+/* Tema escuro do painel do aluno: preto real e texto branco. */
+html[data-theme="escuro"] body,
+html[data-theme="escuro"] .main-content,
+html[data-theme="escuro"] .content-wrapper {
+  background: #000 !important;
+  background-color: #000 !important;
+  color: #fff !important;
+}
+html[data-theme="escuro"] .top-header,
+html[data-theme="escuro"] .summary-card,
+html[data-theme="escuro"] .shortcut-card,
+html[data-theme="escuro"] .notice-card,
+html[data-theme="escuro"] .academic-subject-card,
+html[data-theme="escuro"] .academic-empty {
+  background: #0a0a0a !important;
+  background-color: #0a0a0a !important;
+  color: #fff !important;
+  border-color: #292929 !important;
+}
+html[data-theme="escuro"] .welcome-panel {
+  background: #000 !important;
+  background-image: none !important;
+  border-color: #292929 !important;
+}
+html[data-theme="escuro"] .content-wrapper,
+html[data-theme="escuro"] .content-wrapper * {
+  color: #fff;
+}
+html[data-theme="escuro"] .content-wrapper :is(.summary-label,.summary-note,.shortcut-copy small,.notice-card p,.academic-message,.academic-subject-meta,.academic-attendance-line,.today-label) {
+  color: #d4d4d4 !important;
+}
+html[data-theme="escuro"] .content-wrapper :is(h1,h2,h3,h4,strong,b,label,th,td,.summary-value,.academic-subject-score,.academic-attendance-line strong) {
+  color: #fff !important;
+}
+html[data-theme="escuro"] .content-wrapper :is(.blue,.violet,.amber,.summary-icon,.shortcut-icon) {
+  background: #111 !important;
+  color: #fff !important;
+}
+

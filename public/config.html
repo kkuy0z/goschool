@@ -80,23 +80,23 @@
                             </div>
                             <div class="form-group">
                                 <label for="perfilEmail" class="form-label">Email <span class="required" aria-hidden="true">*</span></label>
-                                <input type="email" id="perfilEmail" name="email" class="form-input" required autocomplete="email">
+                                <input type="email" id="perfilEmail" name="email" class="form-input" required autocomplete="email" readonly>
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="perfilTelefone" class="form-label">Telefone</label>
-                                <input type="tel" id="perfilTelefone" name="telefone" class="form-input" autocomplete="tel">
+                                <input type="tel" id="perfilTelefone" name="telefone" class="form-input" autocomplete="tel" readonly>
                             </div>
                             <div class="form-group">
                                 <label for="perfilRole" class="form-label">Perfil</label>
                                 <input type="text" id="perfilRole" class="form-input" readonly aria-describedby="roleHelp">
-                                <small id="roleHelp" class="form-help">Definido pelo administrador do sistema</small>
+                                <small id="roleHelp" class="form-help">Perfil e turma são definidos pela administração. E-mail institucional não pode ser alterado aqui; telefone ainda não é armazenado pelo sistema.</small>
                             </div>
                         </div>
                         <div class="form-group">
                             <label for="perfilTurma" class="form-label">Turma</label>
-                            <select id="perfilTurma" name="turma_id" class="form-select">
+                            <select id="perfilTurma" name="turma_id" class="form-select" disabled>
                                 <option value="">Não vinculado a nenhuma turma</option>
                             </select>
                         </div>

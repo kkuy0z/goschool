@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="design-system.css">
   <link rel="stylesheet" href="aluno.css">
   <script src="theme.js"></script>
-  <script src="global-preferences.js"></script>
   <script src="auth.js"></script>
     <link rel="stylesheet" href="sidebar-theme.css">
     <link rel="stylesheet" href="/global-theme.css?v=1">
@@ -142,7 +141,7 @@
       const status = document.getElementById('allergyStatus');
       const summary = document.getElementById('allergySummary');
       try {
-        const response = await Auth.apiCall('/api/usuario/alergias');
+        const response = await Auth.apiCall('/api/configuracoes');
         if (!response.ok) throw new Error('Restrições indisponíveis');
         const data = await response.json();
         const allergies = data?.sucesso && Array.isArray(data.alergias) ? data.alergias : [];

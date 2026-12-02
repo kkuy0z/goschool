@@ -86,21 +86,31 @@ async function processarImportacao(pool, payload) {
 }
 
 async function registrarFalha(pool, importacaoId, error) {
+  const id = Number(importacaoId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return { tentativas: MAX_ATTEMPTS, status: "falhou" };
+  }
+
+  const [currentRows] = await pool.execute(
+    "SELECT tentativas FROM desperdicio_importacoes WHERE id=? LIMIT 1",
+    [id],
+  );
+  if (!currentRows.length) {
+    return { tentativas: MAX_ATTEMPTS, status: "falhou" };
+  }
+
+  const tentativas = Number(currentRows[0].tentativas || 0) + 1;
+  const status = tentativas >= MAX_ATTEMPTS ? "falhou" : "recebida";
   const mensagem = String(error?.message || "Falha no processamento").slice(0, 1000);
+
   await pool.execute(
     `UPDATE desperdicio_importacoes
-     SET tentativas=tentativas+1,
-         status=IF(tentativas >= ?, 'falhou', 'recebida'),
-         erros=?,
-         concluido_em=IF(tentativas >= ?, CURRENT_TIMESTAMP, NULL)
+     SET tentativas=?,status=?,erros=?,
+         concluido_em=IF(?='falhou',CURRENT_TIMESTAMP,NULL)
      WHERE id=?`,
-    [MAX_ATTEMPTS, JSON.stringify([{ erro: mensagem }]), MAX_ATTEMPTS, importacaoId],
+    [tentativas, status, JSON.stringify([{ erro: mensagem }]), status, id],
   );
-  const [rows] = await pool.execute(
-    "SELECT tentativas,status FROM desperdicio_importacoes WHERE id=? LIMIT 1",
-    [importacaoId],
-  );
-  return rows[0] || { tentativas: MAX_ATTEMPTS, status: "falhou" };
+  return { tentativas, status };
 }
 
 async function startDesperdicioConsumer(pool) {
@@ -133,6 +143,11 @@ async function startDesperdicioConsumer(pool) {
         }
 
         const importacaoId = Number(payload?.importacaoId);
+        if (!Number.isSafeInteger(importacaoId) || importacaoId <= 0) {
+          console.error("[desperdicio-consumer] mensagem sem identificador de importação.");
+          channel.ack(message);
+          return;
+        }
         try {
           await processarImportacao(pool, payload);
           channel.ack(message);

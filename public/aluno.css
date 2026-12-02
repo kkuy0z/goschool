@@ -603,7 +603,32 @@ a {
 .academic-empty { grid-column: 1 / -1; margin: 0; padding: 22px; border: 1px dashed var(--gs-border-strong); border-radius: 14px; color: var(--gs-text-secondary); background: var(--gs-surface); line-height: 1.6; }
 .academic-charts { align-items: stretch; }
 .academic-charts .summary-card { min-width: 0; }
-.academic-charts canvas { max-height: 280px; }
+.academic-charts .academic-chart-card {
+  display: flex !important;
+  flex-direction: column;
+  min-height: 350px;
+}
+.academic-chart-card h3 {
+  width: 100%;
+  margin: 0 0 12px;
+}
+.academic-chart-container {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 520px;
+  min-height: 250px;
+  margin: auto;
+}
+.academic-chart-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 220px !important;
+  max-height: 220px;
+}
 html[data-theme="escuro"] body,
 html[data-theme="escuro"] .main-content,
 html[data-theme="escuro"] .content-wrapper { background: #0b1120 !important; color: #fff !important; }

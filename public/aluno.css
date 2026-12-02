@@ -657,14 +657,3 @@ html[data-theme="escuro"] .content-wrapper :is(.blue,.violet,.amber,.summary-ico
   background: #1e3a5f !important;
   color: #fff !important;
 }
-
-/* Centralização dos gráficos acadêmicos por disciplina */
-#academicGradesChart,
-#academicAttendanceChart {
-  display: block;
-  align-items: center;
-  width: 100% !important;
-  max-width: 520px;
-  max-height: 280px;
-  margin: 0 auto;
-}

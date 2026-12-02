@@ -191,7 +191,7 @@
         if (!notificacoes.length) noticesTarget.textContent = 'Você não tem avisos ou alertas acadêmicos.';
         notificacoes.forEach(item => {
           const row = document.createElement('article');
-          row.style.cssText = 'padding:12px 0;border-top:1px solid var(--gs-border)';
+          row.style.cssText = 'padding:12px;margin:8px 0;border-top:1px solid var(--gs-border);border-left:4px solid ' + (item.tipo === 'risco_recuperacao' ? '#dc2626' : '#0284c7') + ';background:' + (item.tipo === 'risco_recuperacao' ? 'rgba(220,38,38,.08)' : 'rgba(2,132,199,.06)');
           const title = document.createElement('strong');
           title.textContent = (item.tipo === 'risco_recuperacao' ? '⚠ ' : '📣 ') + item.titulo;
           const body = document.createElement('p');
@@ -228,6 +228,7 @@
         const grades = desempenho.map(x => Number(x.nota));
         const attendance = desempenho.map(x => Number(x.frequencia_percentual));
         const average = grades.length ? grades.reduce((a,b)=>a+b,0)/grades.length : 0;
+        const averageThresholdPercent = desempenho.length ? desempenho.reduce((sum,x)=>sum+(Number(x.media_minima)>0?Number(x.nota)/Number(x.media_minima)*100:0),0)/desempenho.length : 0;
         const averageAttendance = attendance.length ? attendance.reduce((a,b)=>a+b,0)/attendance.length : 0;
         const createChart = (id, config) => {
           const canvas = document.getElementById(id);
@@ -235,7 +236,7 @@
         };
         createChart('academicGradesChart', { type:'bar', data:{ labels, datasets:[{ label:'Nota', data:grades }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true } } } });
         createChart('academicAttendanceChart', { type:'bar', data:{ labels, datasets:[{ label:'Frequência (%)', data:attendance }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true, max:100 } } } });
-        createChart('academicOverallChart', { type:'doughnut', data:{ labels:['Média das notas','Média de frequência'], datasets:[{ data:[Number(average.toFixed(2)),Number(averageAttendance.toFixed(2))] }] }, options:{ responsive:true } });
+        createChart('academicOverallChart', { type:'doughnut', data:{ labels:['Desempenho médio (% da média mínima)','Referência'], datasets:[{ data:[Number(averageThresholdPercent.toFixed(2)),100] }] }, options:{ responsive:true } });
       } catch (error) {
         message.textContent = 'Não foi possível carregar os dados acadêmicos agora.';
         recordsTarget.textContent = error.message;

@@ -565,15 +565,15 @@
                         const data = item.criado_em ? new Date(item.criado_em).toLocaleString('pt-BR') : '--';
                         const erros = Array.isArray(item.erros) ? item.erros.map(x => x.erro).filter(Boolean).join('; ') : '';
                         const resultadoTexto = item.status === 'concluida'
-                            ? \`\${item.linhas_importadas} registro(s) gravado(s)\`
+                            ? `${item.linhas_importadas} registro(s) gravado(s)`
                             : erros || (item.status === 'falhou' ? 'Processamento não concluído' : 'Aguardando processamento');
-                        return \`<tr>
-                            <td>\${escapeHtml(item.arquivo_nome)}</td>
-                            <td>\${escapeHtml(data)}</td>
-                            <td>\${Number(item.linhas_importadas || 0)} / \${Number(item.total_linhas || 0)}</td>
-                            <td><span class="import-status import-status-\${escapeHtml(item.status)}">\${escapeHtml(statusLabel)}</span></td>
-                            <td>\${escapeHtml(resultadoTexto)}</td>
-                        </tr>\`;
+                        return `<tr>
+                            <td>${escapeHtml(item.arquivo_nome)}</td>
+                            <td>${escapeHtml(data)}</td>
+                            <td>${Number(item.linhas_importadas || 0)} / ${Number(item.total_linhas || 0)}</td>
+                            <td><span class="import-status import-status-${escapeHtml(item.status)}">${escapeHtml(statusLabel)}</span></td>
+                            <td>${escapeHtml(resultadoTexto)}</td>
+                        </tr>`;
                     }).join('');
                 }
 

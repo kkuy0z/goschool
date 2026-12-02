@@ -123,7 +123,7 @@ a{color:var(--rv-blue)}
    const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina:$("disciplina").value.trim(),ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina})});
    const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Falha na importação.");
    say("Importação "+data.importacaoId+" salva no GoSchool. Excel gerado.");
-   $("resultado").textContent="Registros armazenados: "+data.total_registros+". ";
+   $("resultado").textContent="Linhas no arquivo: "+data.total_registros+"; notas importadas: "+(data.notas_importadas||0)+"; totais de faltas registrados: "+(data.totais_faltas_importados||0)+"; alunos sem correspondência: "+(Array.isArray(data.alunos_nao_encontrados)?data.alunos_nao_encontrados.length:0)+". ";
    const link=document.createElement("a");link.href="/api/ded/importacoes/"+data.importacaoId+"/excel";link.textContent="Baixar Excel (.xlsx)";link.style.fontWeight="700";link.style.marginLeft="8px";$("resultado").append(link);
   }catch(e){say(e.message,true);$("importar").disabled=false}
  });

@@ -261,7 +261,7 @@ a {
 .welcome-mark {
   position: absolute;
   right: 4%;
-  color: var(--gs-primary);
+  color: #334155;
   opacity: 0.07;
   font-size: clamp(120px, 20vw, 260px);
   font-weight: 900;

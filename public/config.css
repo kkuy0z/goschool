@@ -1505,3 +1505,36 @@ html[data-theme="escuro"] .config-section-danger {
 html[data-theme="escuro"] .config-back-btn{background:#172033!important;color:#F8FAFC!important;border-color:#334155!important}
 html[data-theme="escuro"] .config-back-btn:hover{background:#27364B!important;border-color:#475569!important}
 @media(max-width:700px){.config-back-btn{padding:9px 10px}.config-back-btn span{display:none}}
+
+
+/* Confirmação visual do salvamento das configurações */
+.config-toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 10000;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 14px 18px;
+    border: 1px solid var(--gs-border);
+    border-radius: var(--gs-radius-lg);
+    background: var(--gs-surface);
+    color: var(--gs-text-primary);
+    box-shadow: var(--gs-shadow-lg);
+    font-size: var(--gs-font-size-sm);
+    line-height: 1.45;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px);
+    transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
+    pointer-events: none;
+}
+.config-toast.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+.config-toast[data-type="success"] { border-color: var(--gs-success); }
+.config-toast[data-type="error"] { border-color: var(--gs-danger); }
+@media (max-width: 600px) {
+    .config-toast { right: 16px; bottom: 16px; left: 16px; max-width: none; }
+}

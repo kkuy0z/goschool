@@ -160,6 +160,12 @@ a {
   background: var(--gs-surface);
   border-bottom: 1px solid var(--gs-border);
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 0 0 auto;
+}
 .breadcrumb {
   display: flex;
   align-items: center;

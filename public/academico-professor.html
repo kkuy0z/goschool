@@ -86,6 +86,170 @@
           padding: 16px;
         }
       }
+    
+      /* Visual refinado do painel acadêmico */
+      body {
+        min-height: 100vh;
+        background: #edf6fc;
+        color: #183653;
+        font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      }
+      .wrap {
+        width: min(1440px, 100%);
+        max-width: none;
+        box-sizing: border-box;
+        padding: 28px clamp(16px, 3vw, 42px) 56px;
+      }
+      .wrap > header {
+        position: relative;
+        overflow: hidden;
+        margin: 0 0 24px;
+        padding: 30px clamp(22px, 4vw, 42px);
+        border: 1px solid #d4e9f8;
+        border-left: 5px solid #078fc9;
+        border-radius: 20px;
+        background: linear-gradient(115deg, #fff 0%, #f5fbff 68%, #e0f3ff 100%);
+        box-shadow: 0 10px 30px #17517a0b;
+      }
+      .wrap > header::after {
+        content: "GS";
+        position: absolute;
+        right: 28px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #078fc9;
+        opacity: .07;
+        font-size: clamp(5rem, 12vw, 9rem);
+        line-height: 1;
+        font-weight: 900;
+        pointer-events: none;
+      }
+      .wrap > header a {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+        color: #087fae;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .wrap > header a:hover { text-decoration: underline; }
+      .wrap > header h1 {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        color: #173a5b;
+        font-size: clamp(1.65rem, 3vw, 2.2rem);
+        letter-spacing: -.035em;
+      }
+      .wrap > header p {
+        position: relative;
+        z-index: 1;
+        max-width: 660px;
+        margin: 9px 0 0;
+        color: #6b8298;
+        line-height: 1.6;
+      }
+      .card {
+        margin: 0 0 20px;
+        padding: clamp(20px, 2.5vw, 30px);
+        border: 1px solid #dbeaf5;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 7px 22px #174b7009;
+      }
+      .card h2 {
+        margin: 0 0 8px;
+        color: #183b5b;
+        font-size: 1.2rem;
+        letter-spacing: -.02em;
+      }
+      .card h3 {
+        margin: 24px 0 12px;
+        color: #315773;
+        font-size: 1rem;
+      }
+      .card > .muted { margin: 0 0 20px; line-height: 1.6; }
+      .grid { gap: 18px; }
+      label {
+        gap: 8px;
+        color: #36536e;
+        font-size: .9rem;
+        font-weight: 700;
+      }
+      input, select, textarea {
+        min-height: 44px;
+        padding: 11px 13px;
+        border: 1px solid #d2e1ed;
+        border-radius: 10px;
+        background: #fbfdff;
+        color: #183653;
+        transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+      }
+      textarea { min-height: 110px; resize: vertical; }
+      input:focus, select:focus, textarea:focus {
+        outline: none;
+        border-color: #078fc9;
+        background: #fff;
+        box-shadow: 0 0 0 3px #078fc91c;
+      }
+      input:disabled, select:disabled { background: #f1f5f9; color: #8397a8; cursor: not-allowed; }
+      button {
+        min-height: 42px;
+        padding: 11px 18px;
+        border-radius: 10px;
+        background: #078ac4;
+        box-shadow: 0 4px 10px #078ac41c;
+        transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+      }
+      button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        background: #0676a8;
+        box-shadow: 0 7px 16px #078ac426;
+      }
+      button:focus-visible { outline: 3px solid #078fc955; outline-offset: 3px; }
+      button:disabled { box-shadow: none; cursor: not-allowed; }
+      .check {
+        align-items: center;
+        gap: 10px;
+        padding: 11px 14px;
+        border: 1px solid #dceaf4;
+        border-radius: 10px;
+        background: #f6fbff;
+      }
+      .check input {
+        width: 18px;
+        min-height: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: #078ac4;
+        flex: 0 0 auto;
+      }
+      #attendanceList {
+        margin: 14px 0 20px;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      }
+      #attendanceList > .check {
+        min-width: 0;
+        border-color: #e0edf6;
+        background: #fbfdff;
+      }
+      #attendanceList > .check:has(input:checked) {
+        border-color: #a8d9f1;
+        background: #f0f9ff;
+      }
+      [role="status"] { color: #58758c; }
+      #attendanceMsg, #gradeMsg, #noticeMsg { margin: 12px 0 0; font-weight: 600; }
+      @media (max-width: 640px) {
+        .wrap { padding: 14px 12px 32px; }
+        .wrap > header { padding: 22px 20px; border-radius: 16px; }
+        .wrap > header::after { right: 10px; opacity: .045; }
+        .card { padding: 18px; border-radius: 15px; }
+        .grid { grid-template-columns: 1fr; }
+        #attendanceList { grid-template-columns: 1fr; }
+        .card button[type="submit"] { width: 100%; }
+      }
+
     </style>
   </head>
   <body>

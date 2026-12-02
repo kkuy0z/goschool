@@ -1054,7 +1054,7 @@ app.post("/api/cardapio/admin/importar-excel", autenticarCardapio, exigirAdminCa
   rows.forEach((row, index) => {
     const item = {
       nome: String(get(row, "nome") || "").trim(),
-      categoria: normalizarCabecalhoImportacao(get(row, "categoria")),
+      categoria: ({ cafe: "cafe_manha", cafedamanha: "cafe_manha", cafeamanha: "cafe_manha", almoco: "almoco", lanche: "lanche" })[normalizarCabecalhoImportacao(get(row, "categoria"))] || "",
       dia_semana: normalizeDay(get(row, "dia_semana")),
       horario: String(get(row, "horario") || "").trim(),
       descricao: String(get(row, "descricao") || "").trim(),

@@ -728,8 +728,7 @@ async function carregarListaRefeicoesAdmin() {
             'quarta': 'Quarta-feira',
             'quinta': 'Quinta-feira',
             'sexta': 'Sexta-feira',
-            'sabado': 'Sábado',
-            'domingo': 'Domingo'
+            'sabado': 'Sábado'
         };
         Object.entries(data.cardapio).filter(([dia]) => dia !== 'domingo').forEach(([dia, refeicoes]) => {
             refeicoes.forEach(r => {

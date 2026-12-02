@@ -3315,6 +3315,12 @@ app.post(
             eventKey,
           ],
         );
+      } else {
+        // Remove o alerta ativo quando o lançamento deixa de indicar risco.
+        await conn.execute(
+          "DELETE FROM academico_notificacoes WHERE aluno_id=? AND tipo='risco_recuperacao' AND chave_evento=?",
+          [alunoId, eventKey],
+        );
       }
       await conn.commit();
       return res.json({

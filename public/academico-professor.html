@@ -26,7 +26,31 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
 @media(max-width:600px){.wrap{padding:14px 12px 32px}.wrap>header{padding:18px 20px}.card{padding:18px 16px}#attendanceForm .grid,#gradeForm .grid,#noticeForm .grid,#attendanceForm .grid:first-of-type,#attendanceList{grid-template-columns:1fr}button[type=submit]{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
     </style>
-  </head>
+  
+    <style id="academico-dark-theme-fix">
+      html[data-theme="escuro"] { color-scheme: dark; }
+      html[data-theme="escuro"] body { background:#0b1220 !important; color:#f8fafc !important; }
+      html[data-theme="escuro"] .wrap > header,
+      html[data-theme="escuro"] .card { background:#172033 !important; color:#f8fafc !important; border-color:#334155 !important; }
+      html[data-theme="escuro"] .wrap > header { background:linear-gradient(120deg,#172033 0%,#1e293b 100%) !important; }
+      html[data-theme="escuro"] .wrap > header h1,
+      html[data-theme="escuro"] .card h2,
+      html[data-theme="escuro"] .card h3,
+      html[data-theme="escuro"] label,
+      html[data-theme="escuro"] .muted,
+      html[data-theme="escuro"] .wrap > header p { color:#f8fafc !important; }
+      html[data-theme="escuro"] .wrap > header a,
+      html[data-theme="escuro"] .card h3 { color:#7dd3fc !important; }
+      html[data-theme="escuro"] input,
+      html[data-theme="escuro"] select,
+      html[data-theme="escuro"] textarea { background:#0f172a !important; color:#f8fafc !important; border-color:#475569 !important; }
+      html[data-theme="escuro"] input::placeholder,
+      html[data-theme="escuro"] textarea::placeholder { color:#94a3b8 !important; }
+      html[data-theme="escuro"] .check { background:#0f172a !important; color:#f8fafc !important; border-color:#475569 !important; }
+      html[data-theme="escuro"] [role="status"] { color:#7dd3fc !important; }
+      html[data-theme="escuro"] button[type="submit"] { color:#fff !important; }
+    </style>
+</head>
   <body>
     <main class="wrap">
       <header>

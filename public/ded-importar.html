@@ -85,9 +85,20 @@ a{color:var(--rv-blue)}
 <section class="panel"><h2>1. Dados da importação</h2>
 <div class="grid">
 <label>Turma <select id="turma" required><option value="">Carregando turmas…</option></select></label>
-<label>Disciplina <input id="disciplina" maxlength="160" placeholder="Ex.: Matemática"></label>
-<label>Ano letivo <input id="ano" type="number" min="2000" max="2100" placeholder="2026"></label>
-<label>Bimestre / período <input id="bimestre" maxlength="40" placeholder="1º bimestre"></label>
+<label>Disciplina
+<select id="disciplina" required>
+<option value="">Selecione a matéria</option>
+<option>Arte</option><option>Biologia</option><option>Educação Física</option><option>Filosofia</option><option>Física</option><option>Geografia</option><option>História</option><option>Inglês</option><option>Língua Portuguesa</option><option>Matemática</option><option>Química</option><option>Sociologia</option><option>Outra matéria…</option>
+</select>
+<input id="disciplinaOutra" maxlength="160" placeholder="Digite o nome da matéria" hidden>
+</label>
+<label>Ano letivo <input id="ano" type="number" min="2000" max="2100" required></label>
+<label>Tipo de período
+<select id="tipoPeriodo"><option value="bimestre">Bimestre</option><option value="trimestre">Trimestre</option></select>
+</label>
+<label>Período letivo
+<select id="bimestre" required><option value="1º bimestre">1º bimestre</option><option value="2º bimestre">2º bimestre</option><option value="3º bimestre">3º bimestre</option><option value="4º bimestre">4º bimestre</option></select>
+</label>
 </div>
 <p><label>Arquivo JSON da extensão <input id="arquivo" type="file" accept=".json,application/json" required></label></p>
 <p id="status" class="status" role="status"></p>
@@ -99,6 +110,10 @@ a{color:var(--rv-blue)}
 <script>
 (async()=>{
  const $=id=>document.getElementById(id);let payload=null;
+ const anoAtual=new Date().getFullYear();$("ano").value=anoAtual;
+ $("disciplina").addEventListener("change",()=>{$("disciplinaOutra").hidden=$("disciplina").value!=="Outra matéria…";if(!$("disciplinaOutra").hidden)$("disciplinaOutra").focus();});
+ $("tipoPeriodo").addEventListener("change",()=>{const tipo=$("tipoPeriodo").value;const total=tipo==="trimestre"?3:4;const atual=Number($("bimestre").value.match(/^([1-4])/ )?.[1]||1);$("bimestre").replaceChildren(...Array.from({length:total},(_,i)=>new Option((i+1)+"º "+tipo,(i+1)+"º "+tipo)));$("bimestre").value=Math.min(atual,total)+"º "+tipo;});
+
  const auth=await Auth.init({requireAuth:true,allowedRoles:["professor","adm"]});if(!auth)return;
  await carregarTurmas();
  async function carregarTurmas(){
@@ -131,10 +146,10 @@ a{color:var(--rv-blue)}
   }catch(e){say(e.message,true);$("resumo").textContent="Não foi possível carregar o arquivo."}
  });
  $("importar").addEventListener("click",async()=>{
-  if(!payload)return;const turma=$("turma").value;if(!turma){say("Selecione a turma.",true);$("turma").focus();return}
+  if(!payload)return;const turma=$("turma").value;const disciplina=$("disciplina").value==="Outra matéria…"?$("disciplinaOutra").value.trim():$("disciplina").value;if(!turma){say("Selecione a turma.",true);$("turma").focus();return}if(!disciplina){say("Selecione ou informe a matéria.",true);$("disciplina").focus();return}
   $("importar").disabled=true;say("Enviando para o GoSchool…");
   try{
-   const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina:$("disciplina").value.trim(),ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina})});
+   const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina,ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina})});
    const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Falha na importação.");
    say("Importação "+data.importacaoId+" salva no GoSchool. Excel gerado.");
    $("resultado").textContent="Linhas no arquivo: "+data.total_registros+"; notas importadas: "+(data.notas_importadas||0)+"; totais de faltas registrados: "+(data.totais_faltas_importados||0)+"; alunos sem correspondência: "+(Array.isArray(data.alunos_nao_encontrados)?data.alunos_nao_encontrados.length:0)+". ";

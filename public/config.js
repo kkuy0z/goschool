@@ -300,7 +300,7 @@
     });
   }
 
-  async function savePreferences() {
+  async function savePreferences(successMessage = "Preferências salvas no banco de dados.") {
     try {
       const response = await Auth.apiCall("/api/configuracoes", {
         method: "PUT",
@@ -309,7 +309,7 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível salvar as configurações.");
-      showStatus("Preferências salvas no banco de dados.");
+      showStatus(successMessage, "success");
       return true;
     } catch (error) {
       console.error("[Config] Falha ao salvar configurações.", error);
@@ -347,8 +347,13 @@
       if (text) text.hidden = true;
       if (loading) loading.hidden = false;
       try {
-        const saved = await savePreferences();
-        if (!saved) selectedAllergens = previousAllergens;
+        const saved = await savePreferences("Alergias salvas com sucesso.");
+        if (!saved) {
+          selectedAllergens = previousAllergens;
+          grid.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+            input.checked = previousAllergens.includes(input.value);
+          });
+        }
       } finally {
         saveButton.disabled = false;
         if (text) text.hidden = false;

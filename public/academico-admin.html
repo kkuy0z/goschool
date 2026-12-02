@@ -64,6 +64,34 @@ tbody tr:last-child td{border-bottom:0!important}
 a{color:var(--rv-blue)}
 .status,[role=status],.hint,.muted{color:var(--rv-muted)!important}
 @media(max-width:760px){body.admin-sidebar-enabled>main.wrap{padding:0 12px 28px!important}.wrap>header,.wrap>.top{margin:8px 0 16px!important;padding:14px!important}.panel,.card{padding:16px!important}.wrap>header,.wrap>.top{display:block}.wrap>header a:last-child,.wrap>.top a:last-child{display:inline-block;margin-top:8px}form,.grid{grid-template-columns:1fr!important}form{display:grid}table{min-width:560px}}
+</style><style id="academico-duas-colunas">
+.academico-formularios{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  align-items:start;
+  gap:20px;
+  width:100%;
+  margin:20px 0 0;
+}
+.academico-formularios>form.card{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  width:100%;
+  margin:0!important;
+  box-sizing:border-box;
+}
+.academico-formularios .grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+@media(max-width:900px){
+  .academico-formularios{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:560px){
+  .academico-formularios .grid{grid-template-columns:minmax(0,1fr)}
+}
 </style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios"><form id="cfg" class="card"><h2>Regras da escola</h2><div class="grid"><label>Escala máxima de notas<input id="escala" type="number" min=".01" max="1000" step=".01" required></label><label>Frequência registrada por<select id="freq"><option value="aulas">Aula</option><option value="periodos">Período</option><option value="dias">Dia</option></select></label><label>Limite de faltas para alerta (opcional)<input id="limite" type="number" min="0" step="1"></label></div><label>Critérios de recuperação<textarea id="rec" rows="3"></textarea></label><label>Campos adicionais (um por linha)<textarea id="campos" rows="3" placeholder="Participação&#10;Trabalho"></textarea></label><p class="hint">Não será calculado percentual de frequência sem total de aulas/dias previstos. Nenhum critério de recuperação é presumido.</p><button>Salvar regras</button><p id="cfgMsg" role="status"></p></form>
 <form id="reg" class="card"><h2>Registrar dado acadêmico</h2><p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p><div class="grid"><label>Nome completo<input id="nome" required maxlength="200"></label><label>Disciplina<input id="disc" required maxlength="160"></label><label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label><label>Descrição<input id="desc" required maxlength="240"></label><label>Valor (opcional)<input id="valor" type="number" step=".01"></label><label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01"></label><label>Período<input id="periodo" maxlength="80"></label><label>Data<input id="data" type="date"></label></div><label>Observação<textarea id="obs" rows="3"></textarea></label><button>Registrar</button><p id="regMsg" role="status"></p></form></div></main>

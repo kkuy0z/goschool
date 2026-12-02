@@ -34,6 +34,7 @@ const authPaths = [
   "/api/ded",
   "/api/academico",
   "/api/me",
+  "/api/perfil",
   "/api/logout",
   "/auth",
 ];

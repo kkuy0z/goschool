@@ -601,33 +601,37 @@ a {
 .academic-attendance-line { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0 8px; color: var(--gs-text-secondary); font-size: 12px; }
 .academic-attendance-line strong { color: var(--gs-text-primary); font-variant-numeric: tabular-nums; }
 .academic-empty { grid-column: 1 / -1; margin: 0; padding: 22px; border: 1px dashed var(--gs-border-strong); border-radius: 14px; color: var(--gs-text-secondary); background: var(--gs-surface); line-height: 1.6; }
-.academic-charts { align-items: stretch; }
-.academic-charts .summary-card { min-width: 0; }
+.academic-charts {
+  align-items: stretch;
+}
+.academic-charts .summary-card {
+  min-width: 0;
+}
 .academic-charts .academic-chart-card {
   display: flex !important;
   flex-direction: column;
   min-height: 350px;
 }
 .academic-chart-card h3 {
+  flex: 0 0 auto;
   width: 100%;
   margin: 0 0 12px;
 }
 .academic-chart-container {
   position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  flex: 0 0 240px;
   width: 100%;
   max-width: 520px;
-  min-height: 250px;
+  height: 240px;
+  min-height: 240px;
   margin: auto;
 }
 .academic-chart-container canvas {
   display: block;
   width: 100% !important;
-  height: 220px !important;
-  max-height: 220px;
+  height: 100% !important;
+  max-width: 100%;
 }
 html[data-theme="escuro"] body,
 html[data-theme="escuro"] .main-content,

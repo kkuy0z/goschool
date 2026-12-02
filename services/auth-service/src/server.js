@@ -813,19 +813,42 @@ function diaAtualCardapio() {
   return ({ monday: "segunda", tuesday: "terca", wednesday: "quarta", thursday: "quinta", friday: "sexta", saturday: "sabado", sunday: "domingo" })[dia];
 }
 
+function normalizarTermoAlergia(valor) {
+  return String(valor || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+}
+
 async function registrarAlertasAlergia(usuarioId, refeicoes) {
-  const [prefs] = await pool.execute("SELECT preferencias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1", [usuarioId]);
-  let preferencias = prefs[0]?.preferencias || {};
-  if (typeof preferencias === "string") {
-    try { preferencias = JSON.parse(preferencias); } catch { preferencias = {}; }
+  const [rows] = await pool.execute(
+    "SELECT preferencias, alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
+    [usuarioId],
+  );
+  let preferencias = rows[0]?.preferencias || {};
+  let alergias = rows[0]?.alergias || [];
+  try { if (typeof preferencias === "string") preferencias = JSON.parse(preferencias); } catch { preferencias = {}; }
+  try { if (typeof alergias === "string") alergias = JSON.parse(alergias); } catch { alergias = []; }
+  if (preferencias.allergy_alert_enabled === false || !Array.isArray(alergias) || !alergias.length) {
+    return refeicoes.map(item => ({ ...item, alertaAlergia: false }));
   }
-  if (preferencias.allergy_alert_enabled === false) return;
-  for (const refeicao of refeicoes.filter(item => item.alertaAlergia)) {
+
+  const alergiasNormalizadas = new Set(alergias.map(normalizarTermoAlergia).filter(Boolean));
+  const resultado = refeicoes.map(item => {
+    let alergicos = item.alergicos;
+    try { if (typeof alergicos === "string") alergicos = JSON.parse(alergicos); } catch { alergicos = []; }
+    if (!Array.isArray(alergicos)) alergicos = [];
+    const alertaAlergia = alergicos.some(nome => alergiasNormalizadas.has(normalizarTermoAlergia(nome)));
+    return { ...item, alertaAlergia, alergicos };
+  });
+
+  for (const refeicao of resultado.filter(item => item.alertaAlergia)) {
     const titulo = "Atenção: alergênico no cardápio";
-    const mensagem = "A refeição '" + String(refeicao.nome || "Refeição").slice(0, 180) + "' está associada a uma das suas restrições alimentares. Confira os ingredientes antes de consumir.";
+    const mensagem = "A refeição '" + String(refeicao.nome || "Refeição").slice(0, 180) + "' contém ou está associada a um alergênico selecionado nas suas configurações. Confira os ingredientes antes de consumir.";
     const chave = "cardapio:" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia");
-    await pool.execute("INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)", [usuarioId, "alergia", titulo, mensagem, chave]);
+    await pool.execute(
+      "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
+      [usuarioId, "alergia", titulo, mensagem, chave],
+    );
   }
+  return resultado;
 }
 
 function normalizarRefeicao(row) {
@@ -899,9 +922,8 @@ app.post("/api/cardapio/admin/alergenicos", exigirAdminCardapio, async (req, res
 
 app.get("/api/cardapio/hoje", async (req, res) => {
   try {
-    const [rows] = await pool.execute("SELECT f.*, EXISTS(SELECT 1 FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN usuario_restricoes ur ON ur.restricao_id=ir.restricao_id WHERE ri.refeicao_id=f.id AND ur.usuario_id=?) AS alertaAlergia FROM refeicoes f WHERE f.dia_semana = ? ORDER BY f.horario, f.id", [req.cardapioUser.id, diaAtualCardapio()]);
-    const cardapio = rows.map(normalizarRefeicao);
-    await registrarAlertasAlergia(req.cardapioUser.id, cardapio);
+    const [rows] = await pool.execute("SELECT f.* FROM refeicoes f WHERE f.dia_semana = ? ORDER BY f.horario, f.id", [diaAtualCardapio()]);
+    const cardapio = await registrarAlertasAlergia(req.cardapioUser.id, rows.map(normalizarRefeicao));
     res.json({ sucesso: true, cardapio });
   } catch (e) {
     console.error("[cardapio] hoje:", {
@@ -914,9 +936,8 @@ app.get("/api/cardapio/hoje", async (req, res) => {
 
 app.get("/api/cardapio/semana", async (req, res) => {
   try {
-    const [rows] = await pool.execute("SELECT f.*, EXISTS(SELECT 1 FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN usuario_restricoes ur ON ur.restricao_id=ir.restricao_id WHERE ri.refeicao_id=f.id AND ur.usuario_id=?) AS alertaAlergia FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado','domingo'), f.horario, f.id", [req.cardapioUser.id]);
-    const normalizadas = rows.map(normalizarRefeicao);
-    await registrarAlertasAlergia(req.cardapioUser.id, normalizadas);
+    const [rows] = await pool.execute("SELECT f.* FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado','domingo'), f.horario, f.id");
+    const normalizadas = await registrarAlertasAlergia(req.cardapioUser.id, rows.map(normalizarRefeicao));
     const cardapio = Object.fromEntries(DIAS_CARDAPIO.map(dia => [dia, []]));
     normalizadas.forEach(item => { if (item.dia_semana) cardapio[item.dia_semana].push(item); });
     res.json({ sucesso: true, cardapio });
@@ -933,9 +954,10 @@ app.get("/api/cardapio/:id([0-9]+)", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ sucesso: false, erro: "ID inválido." });
   try {
-    const [rows] = await pool.execute("SELECT f.*, EXISTS(SELECT 1 FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN usuario_restricoes ur ON ur.restricao_id=ir.restricao_id WHERE ri.refeicao_id=f.id AND ur.usuario_id=?) AS alertaAlergia FROM refeicoes f WHERE f.id=? LIMIT 1", [req.cardapioUser.id, id]);
+    const [rows] = await pool.execute("SELECT f.* FROM refeicoes f WHERE f.id=? LIMIT 1", [id]);
     if (!rows.length) return res.status(404).json({ sucesso: false, erro: "Refeição não encontrada." });
-    res.json({ sucesso: true, cardapio: normalizarRefeicao(rows[0]) });
+    const [cardapio] = await registrarAlertasAlergia(req.cardapioUser.id, rows.map(normalizarRefeicao));
+    res.json({ sucesso: true, cardapio });
   } catch (e) { console.error("[cardapio] detalhe:", e.message); res.status(500).json({ sucesso: false, erro: "Não foi possível consultar a refeição." }); }
 });
 
@@ -1475,6 +1497,41 @@ async function requireSessionUser(req, res, next) {
 }
 
 const DEFAULT_USER_PREFERENCES = { density:"comfortable", theme:"claro", cardapio_view:"semanal", show_allergens:true, highlight_restrictions:true, push_enabled:false, reminder_enabled:true, allergy_alert_enabled:true, weekly_summary_enabled:false };
+/* Notificações persistentes: cada usuário só consulta e altera as próprias. */
+app.get("/api/notificacoes", requireSessionUser, async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,tipo,titulo,mensagem,lida_em,criado_em FROM notificacoes WHERE usuario_id=? ORDER BY criado_em DESC,id DESC LIMIT 100",
+      [req.sessionUser.id],
+    );
+    return res.json({ sucesso: true, notificacoes: rows.map(item => ({ ...item, id: Number(item.id) })) });
+  } catch (error) {
+    console.error("[notificacoes] GET:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as notificações. Confira se a migração de notificações foi aplicada." });
+  }
+});
+
+app.patch("/api/notificacoes/:id/lida", requireSessionUser, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ sucesso: false, erro: "Identificador de notificação inválido." });
+  }
+  try {
+    const [result] = await pool.execute(
+      "UPDATE notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND usuario_id=?",
+      [id, req.sessionUser.id],
+    );
+    if (!result.affectedRows) {
+      const [rows] = await pool.execute("SELECT id FROM notificacoes WHERE id=? AND usuario_id=? LIMIT 1", [id, req.sessionUser.id]);
+      if (!rows.length) return res.status(404).json({ sucesso: false, erro: "Notificação não encontrada." });
+    }
+    return res.json({ sucesso: true });
+  } catch (error) {
+    console.error("[notificacoes] PATCH:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar a notificação. Confira se a migração foi aplicada." });
+  }
+});
+
 app.get("/api/configuracoes", requireSessionUser, async (req,res) => {
   try {
     const [rows] = await pool.execute("SELECT preferencias,alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1", [req.sessionUser.id]);

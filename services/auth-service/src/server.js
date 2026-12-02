@@ -15,6 +15,8 @@ const mysql = require("mysql2/promise");
 const multer = require("multer");
 const XLSX = require("xlsx");
 const amqp = require("amqplib");
+const { enqueueOutboxEvent } = require("./outbox");
+const { startOutboxWorker } = require("./outbox-worker");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -3320,6 +3322,17 @@ app.post(
           [alunoId, eventKey],
         );
       }
+      await enqueueOutboxEvent(conn, {
+        chaveEvento: "academico.lancamento:" + crypto.randomUUID(),
+        tipoEvento: "academico.lancamento.salvo",
+        payload: {
+          alunoId,
+          professorId: Number(req.sessionUser.id),
+          disciplina,
+          periodoLetivo: periodo,
+          riscoRecuperacao: risco,
+        },
+      });
       await conn.commit();
       return res.json({
         sucesso: true,
@@ -3492,6 +3505,17 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
         [student.id, disciplina, titulo, mensagem, "aviso:" + created.insertId],
       );
     }
+    await enqueueOutboxEvent(conn, {
+      chaveEvento: "academico.aviso:" + created.insertId,
+      tipoEvento: "academico.aviso.publicado",
+      payload: {
+        avisoId: Number(created.insertId),
+        professorId: Number(req.sessionUser.id),
+        turmaId: turmaId ? Number(turmaId) : null,
+        alunoId: alunoId ? Number(alunoId) : null,
+        destinatarios: students.length,
+      },
+    });
     await conn.commit();
     return res.status(201).json({
       sucesso: true,
@@ -4192,6 +4216,19 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
           p.presente,
         ],
       );
+    await enqueueOutboxEvent(conn, {
+      chaveEvento: "academico.chamada:" + crypto.randomUUID(),
+      tipoEvento: "academico.chamada.registrada",
+      payload: {
+        turmaId,
+        professorId: Number(req.sessionUser.id),
+        disciplina,
+        periodoLetivo: periodo,
+        data,
+        alunosAusentes: presencas.filter((p) => !p.presente).map((p) => Number(p.alunoId)),
+        totalRegistros: presencas.length,
+      },
+    });
     await conn.commit();
     return res.json({
       sucesso: true,
@@ -4213,4 +4250,5 @@ app.listen(PORT, () => {
   console.log(`Auth Service listening on :${PORT}`);
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);
   console.log(`JWT_SECRET carregado: ${Boolean(JWT_SECRET)}`);
+  startOutboxWorker(pool);
 });

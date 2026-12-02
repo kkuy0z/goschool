@@ -934,7 +934,6 @@ const DIAS_CARDAPIO = [
   "quinta",
   "sexta",
   "sabado",
-  "domingo",
 ];
 const CATEGORIAS_CARDAPIO = ["cafe_manha", "almoco", "lanche"];
 const ALERGENICOS_CARDAPIO = [
@@ -969,7 +968,6 @@ function diaAtualCardapio() {
     thursday: "quinta",
     friday: "sexta",
     saturday: "sabado",
-    sunday: "domingo",
   }[dia];
 }
 

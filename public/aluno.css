@@ -580,3 +580,35 @@ a {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Painel acadêmico do aluno: cards de disciplinas e contraste consistente. */
+.academic-message { color: var(--gs-text-secondary); margin: 0 0 16px; line-height: 1.6; }
+.academic-subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; margin: 0 0 20px; }
+.academic-subject-card { min-width: 0; padding: 18px; border: 1px solid var(--gs-border); border-radius: 16px; background: var(--gs-surface); box-shadow: var(--gs-shadow-sm); }
+.academic-subject-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.academic-subject-heading h3 { margin: 0; color: var(--gs-text-primary); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.academic-subject-score { flex: 0 0 auto; color: var(--gs-primary); font-size: 24px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.academic-subject-meta { margin: 8px 0 12px; color: var(--gs-text-secondary); font-size: 12px; }
+.academic-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--gs-border); }
+.academic-progress span { display: block; height: 100%; border-radius: inherit; background: var(--gs-primary); transition: width .25s ease; }
+.academic-progress.attendance span { background: #22c55e; }
+.academic-attendance-line { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0 8px; color: var(--gs-text-secondary); font-size: 12px; }
+.academic-attendance-line strong { color: var(--gs-text-primary); font-variant-numeric: tabular-nums; }
+.academic-empty { grid-column: 1 / -1; margin: 0; padding: 22px; border: 1px dashed var(--gs-border-strong); border-radius: 14px; color: var(--gs-text-secondary); background: var(--gs-surface); line-height: 1.6; }
+.academic-charts { align-items: stretch; }
+.academic-charts .summary-card { min-width: 0; }
+.academic-charts canvas { max-height: 280px; }
+html[data-theme="escuro"] body,
+html[data-theme="escuro"] .main-content,
+html[data-theme="escuro"] .content-wrapper { background: #0b1120 !important; color: #fff !important; }
+html[data-theme="escuro"] .top-header,
+html[data-theme="escuro"] .summary-card,
+html[data-theme="escuro"] .shortcut-card,
+html[data-theme="escuro"] .notice-card,
+html[data-theme="escuro"] .academic-subject-card,
+html[data-theme="escuro"] .academic-empty { background: #151f32 !important; color: #fff !important; border-color: #334155 !important; }
+html[data-theme="escuro"] .content-wrapper :is(h1,h2,h3,h4,strong,b,label,th,td) { color: #fff !important; }
+html[data-theme="escuro"] .content-wrapper :is(p,small,span,.summary-label,.summary-note,.shortcut-copy small,.notice-card p,.academic-message,.academic-subject-meta,.academic-attendance-line) { color: #cbd5e1; }
+html[data-theme="escuro"] .content-wrapper :is(.summary-value,.academic-subject-score,.academic-attendance-line strong) { color: #fff !important; }
+html[data-theme="escuro"] .academic-progress { background: #334155; }
+@media (max-width: 600px) { .academic-subject-card { padding: 15px; } }

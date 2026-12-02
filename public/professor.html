@@ -109,8 +109,8 @@
                             </svg>
                         </div>
                         <div class="kpi-content">
-                            <p class="kpi-value" id="kpi-reservas-pendentes">—</p>
-                            <p class="kpi-label">Reservas Pendentes</p>
+                            <p class="kpi-value" id="kpi-reservas-confirmadas">—</p>
+                            <p class="kpi-label">Reservas Confirmadas</p>
                         </div>
                     </article>
 
@@ -306,7 +306,7 @@
                 const kpis = data.indicadores || {};
                 document.getElementById('kpi-alunos').textContent = Number(kpis.alunos || 0);
                 document.getElementById('kpi-reservas-hoje').textContent = Number(kpis.reservasHoje || 0);
-                document.getElementById('kpi-reservas-pendentes').textContent = Number(kpis.reservasPendentes || 0);
+                document.getElementById('kpi-reservas-confirmadas').textContent = Number(kpis.reservasConfirmadas || 0);
                 document.getElementById('kpi-refeicoes-hoje').textContent = Number(kpis.refeicoesHoje || 0);
 
                 const tbody = document.getElementById('reservas-tbody');
@@ -353,8 +353,8 @@
 
         function formatStatus(status) {
             const labels = {
-                'pendente': 'Pendente',
-                'confirmada': 'Confirmada',
+                'confirmada': 'Reservada',
+                'confirmada': 'Reservada',
                 'cancelada': 'Cancelada',
                 'concluida': 'Concluída'
             };

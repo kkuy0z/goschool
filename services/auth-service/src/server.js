@@ -4266,10 +4266,10 @@ app.post(
 app.get("/api/desperdicio/importacoes", requireAdmin, async (_req, res) => {
   try {
     const [rows] = await pool.execute(
-      \`SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,tentativas,criado_em,concluido_em
+      `SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,tentativas,criado_em,concluido_em
        FROM desperdicio_importacoes
        ORDER BY id DESC
-       LIMIT 50\`,
+       LIMIT 50`,
     );
     return res.json({
       sucesso: true,

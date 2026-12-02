@@ -3164,10 +3164,10 @@ app.post(
       periodo.length > 20 ||
       !Number.isFinite(nota) ||
       nota < 0 ||
-      nota > 1000 ||
+      nota > 10 ||
       !Number.isFinite(mediaMinima) ||
       mediaMinima <= 0 ||
-      mediaMinima > 1000 ||
+      mediaMinima > 10 ||
       !Number.isFinite(frequencia) ||
       frequencia < 0 ||
       frequencia > 100

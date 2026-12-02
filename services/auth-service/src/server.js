@@ -3365,17 +3365,14 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
       "SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,u.nome AS professor FROM academico_notificacoes n LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100",
       [aluno.id],
     );
-    const [legados] = await pool.execute(
-      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE LOWER(TRIM(nome_aluno))=LOWER(TRIM((SELECT nome FROM usuarios WHERE id=?))) ORDER BY data_registro DESC,id DESC",
-      [aluno.id],
-    );
+    // Não incluir registros legados vinculados por nome: nomes não são identificadores
+    // únicos e poderiam expor dados acadêmicos de outro estudante.
     return res.json({
       sucesso: true,
       desempenho,
       avaliacoes,
       frequencias,
       notificacoes: avisos,
-      registrosLegados: legados,
     });
   } catch (e) {
     console.error("[academico] painel aluno:", e.message);

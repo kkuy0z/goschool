@@ -356,6 +356,32 @@
                 </div>
             </section>
 
+            <section class="tables-section import-history-section" aria-labelledby="import-history-title">
+                <article class="table-card">
+                    <header class="table-header">
+                        <h3 class="table-title" id="import-history-title">Histórico de importações</h3>
+                        <button class="btn-secondary" id="btn-refresh-imports" type="button">Atualizar</button>
+                    </header>
+                    <p class="form-hint" id="import-history-status" role="status" aria-live="polite">As importações enviadas aparecerão aqui.</p>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Arquivo</th>
+                                    <th scope="col">Enviada em</th>
+                                    <th scope="col">Registros</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Resultado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-importacoes">
+                                <tr><td colspan="5" class="table-loading">Carregando histórico...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+
         </div>
     </main>
 
@@ -487,12 +513,13 @@
                         });
                         const resultado = await resposta.json();
                         if (!resposta.ok || !resultado.sucesso) {
-                            const detalhe = Array.isArray(resultado.erros)
+                            const detalhe = Array.isArray(resultado.erros) && resultado.erros.length
                                 ? '\n' + resultado.erros.slice(0, 8).map(item => 'Linha ' + item.linha + ': ' + item.erro).join('\n')
                                 : '';
-                            throw new Error((resultado.erro || 'Falha ao importar a planilha.') + detalhe);
+                            throw new Error((resultado.erro || 'Falha ao enviar a planilha.') + detalhe);
                         }
-                        alert(resultado.mensagem || 'Planilha importada com sucesso.');
+                        alert(resultado.mensagem || 'Planilha recebida para processamento.');
+                        await carregarHistoricoImportacoes();
                         await carregarDashboard();
                     } catch (erro) {
                         alert(erro.message || 'Não foi possível importar a planilha.');
@@ -504,9 +531,68 @@
                 });
             }
 
-            // Carregar dados iniciais
+            // Carregar dados iniciais e histórico das importações.
             await carregarDashboard();
+            await carregarHistoricoImportacoes();
+            document.getElementById('btn-refresh-imports')?.addEventListener('click', carregarHistoricoImportacoes);
         });
+
+        let timerHistoricoImportacoes = null;
+
+        async function carregarHistoricoImportacoes() {
+            const tbody = document.getElementById('tbody-importacoes');
+            const status = document.getElementById('import-history-status');
+            if (!tbody) return;
+
+            try {
+                const resposta = await Auth.apiCall('/api/desperdicio/importacoes');
+                const resultado = await resposta.json();
+                if (!resposta.ok || !resultado.sucesso) {
+                    throw new Error(resultado.erro || 'Não foi possível carregar o histórico.');
+                }
+
+                const importacoes = resultado.importacoes || [];
+                if (!importacoes.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Nenhuma importação realizada.</td></tr>';
+                } else {
+                    tbody.innerHTML = importacoes.map(item => {
+                        const statusLabel = {
+                            recebida: 'Recebida',
+                            processando: 'Processando',
+                            concluida: 'Concluída',
+                            falhou: 'Falhou'
+                        }[item.status] || item.status;
+                        const data = item.criado_em ? new Date(item.criado_em).toLocaleString('pt-BR') : '--';
+                        const erros = Array.isArray(item.erros) ? item.erros.map(x => x.erro).filter(Boolean).join('; ') : '';
+                        const resultadoTexto = item.status === 'concluida'
+                            ? \`\${item.linhas_importadas} registro(s) gravado(s)\`
+                            : erros || (item.status === 'falhou' ? 'Processamento não concluído' : 'Aguardando processamento');
+                        return \`<tr>
+                            <td>\${escapeHtml(item.arquivo_nome)}</td>
+                            <td>\${escapeHtml(data)}</td>
+                            <td>\${Number(item.linhas_importadas || 0)} / \${Number(item.total_linhas || 0)}</td>
+                            <td><span class="import-status import-status-\${escapeHtml(item.status)}">\${escapeHtml(statusLabel)}</span></td>
+                            <td>\${escapeHtml(resultadoTexto)}</td>
+                        </tr>\`;
+                    }).join('');
+                }
+
+                const aguardando = importacoes.some(item => ['recebida', 'processando'].includes(item.status));
+                if (status) status.textContent = aguardando
+                    ? 'Há importações aguardando processamento. O histórico será atualizado automaticamente.'
+                    : 'Histórico atualizado.';
+                if (timerHistoricoImportacoes) {
+                    clearTimeout(timerHistoricoImportacoes);
+                    timerHistoricoImportacoes = null;
+                }
+                if (aguardando) {
+                    timerHistoricoImportacoes = setTimeout(carregarHistoricoImportacoes, 5000);
+                }
+            } catch (error) {
+                if (status) status.textContent = error.message || 'Falha ao consultar o histórico.';
+                tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Não foi possível carregar o histórico.</td></tr>';
+            }
+        }
 
         function configurarSeletorPeriodo() {
             document.querySelectorAll('.period-btn').forEach(btn => {
@@ -861,10 +947,10 @@
         function escapeHtml(valor) {
             if (valor === null || valor === undefined) return '';
             return String(valor)
-                .replace(/&/g, '&')
-                .replace(/</g, '<')
-                .replace(/>/g, '>')
-                .replace(/"/g, '"')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
 

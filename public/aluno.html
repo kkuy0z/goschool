@@ -11,7 +11,6 @@
   <script src="auth.js"></script>
     <link rel="stylesheet" href="sidebar-theme.css">
     <link rel="stylesheet" href="/global-theme.css?v=1">
-    <link rel="stylesheet" href="/global-theme.css?v=1">
     <link rel="manifest" href="/manifest.webmanifest" />
     <script src="/pwa-register.js" defer></script>
   </head>
@@ -81,8 +80,9 @@
 
       <section class="summary-section" aria-labelledby="academicTitle">
         <div class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2 id="academicTitle">Meu desempenho</h2></div></div>
-        <p id="academicMessage" role="status">Carregando seus dados acadêmicos…</p>
-        <div class="summary-grid">
+        <p id="academicMessage" class="academic-message" role="status">Carregando seus dados acadêmicos…</p>
+        <div id="academicSubjects" class="academic-subjects" aria-live="polite"></div>
+        <div class="summary-grid academic-charts">
           <article class="summary-card" style="display:block"><h3>Desempenho por disciplina</h3><canvas id="academicGradesChart" aria-label="Gráfico de notas por disciplina"></canvas></article>
           <article class="summary-card" style="display:block"><h3>Frequência por disciplina</h3><canvas id="academicAttendanceChart" aria-label="Gráfico de frequência por disciplina"></canvas></article>
           <article class="summary-card" style="display:block"><h3>Desempenho geral</h3><canvas id="academicOverallChart" aria-label="Gráfico de desempenho geral"></canvas></article>
@@ -165,6 +165,71 @@
 
 
     let academicCharts = [];
+
+    function renderizarCardsDisciplinas(disciplinas) {
+      const container = document.getElementById('academicSubjects');
+      if (!container) return;
+      container.replaceChildren();
+      if (!disciplinas.length) {
+        const empty = document.createElement('p');
+        empty.className = 'academic-empty';
+        empty.textContent = 'Quando suas notas e frequências forem lançadas, cada matéria aparecerá aqui com seu progresso.';
+        container.append(empty);
+        return;
+      }
+      disciplinas.forEach((item) => {
+        const card = document.createElement('article');
+        card.className = 'academic-subject-card';
+        const heading = document.createElement('div');
+        heading.className = 'academic-subject-heading';
+        const name = document.createElement('h3');
+        name.textContent = item.disciplina || 'Disciplina';
+        const score = document.createElement('strong');
+        const nota = Number(item.nota);
+        score.textContent = Number.isFinite(nota) ? nota.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—';
+        score.className = 'academic-subject-score';
+        heading.append(name, score);
+        const meta = document.createElement('p');
+        meta.className = 'academic-subject-meta';
+        const media = Number(item.media_minima);
+        meta.textContent = Number.isFinite(nota) && Number.isFinite(media) && media > 0
+          ? 'Média mínima: ' + media.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+          : 'Nota acumulada';
+        const gradeProgress = document.createElement('div');
+        gradeProgress.className = 'academic-progress';
+        gradeProgress.setAttribute('role', 'progressbar');
+        gradeProgress.setAttribute('aria-label', 'Progresso da nota em ' + (item.disciplina || 'disciplina'));
+        const gradeBar = document.createElement('span');
+        const gradePercent = Number.isFinite(nota) && Number.isFinite(media) && media > 0 ? Math.max(0, Math.min(100, nota / media * 100)) : 0;
+        gradeBar.style.width = gradePercent + '%';
+        gradeProgress.setAttribute('aria-valuemin', '0');
+        gradeProgress.setAttribute('aria-valuemax', '100');
+        gradeProgress.setAttribute('aria-valuenow', String(Math.round(gradePercent)));
+        gradeProgress.append(gradeBar);
+        const attendance = Number(item.frequencia_percentual);
+        const attendanceLine = document.createElement('div');
+        attendanceLine.className = 'academic-attendance-line';
+        const attendanceLabel = document.createElement('span');
+        attendanceLabel.textContent = 'Frequência';
+        const attendanceValue = document.createElement('strong');
+        attendanceValue.textContent = Number.isFinite(attendance) ? attendance.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+        attendanceLine.append(attendanceLabel, attendanceValue);
+        const attendanceProgress = document.createElement('div');
+        attendanceProgress.className = 'academic-progress attendance';
+        attendanceProgress.setAttribute('role', 'progressbar');
+        attendanceProgress.setAttribute('aria-label', 'Frequência em ' + (item.disciplina || 'disciplina'));
+        const attendanceBar = document.createElement('span');
+        const attendancePercent = Number.isFinite(attendance) ? Math.max(0, Math.min(100, attendance)) : 0;
+        attendanceBar.style.width = attendancePercent + '%';
+        attendanceProgress.setAttribute('aria-valuemin', '0');
+        attendanceProgress.setAttribute('aria-valuemax', '100');
+        attendanceProgress.setAttribute('aria-valuenow', String(Math.round(attendancePercent)));
+        attendanceProgress.append(attendanceBar);
+        card.append(heading, meta, gradeProgress, attendanceLine, attendanceProgress);
+        container.append(card);
+      });
+    }
+
     async function carregarDadosAcademicos() {
       const message = document.getElementById('academicMessage');
       const recordsTarget = document.getElementById('academicRecords');
@@ -177,6 +242,7 @@
         const avaliacoes = Array.isArray(data.avaliacoes) ? data.avaliacoes : [];
         const frequencias = Array.isArray(data.frequencias) ? data.frequencias : [];
         const notificacoes = Array.isArray(data.notificacoes) ? data.notificacoes : [];
+        renderizarCardsDisciplinas(desempenho);
         message.textContent = desempenho.length ? 'Dados acadêmicos atualizados.' : 'Ainda não há notas ou frequência lançadas para sua conta.';
         recordsTarget.replaceChildren();
         if (!avaliacoes.length) recordsTarget.textContent = 'Nenhuma avaliação lançada.';

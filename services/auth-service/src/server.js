@@ -3766,6 +3766,7 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
       `SELECT m.tipo,COALESCE(SUM(m.quantidade),0) total
        FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id
        WHERE m.data_movimento>=DATE_SUB(CURDATE(),INTERVAL ${intervalos[periodo]})
+         AND i.ativo=1
          AND (?='' OR i.categoria=?)
        GROUP BY m.tipo`,
       [categoria, categoria],
@@ -3788,6 +3789,7 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
         SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perda
        FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id
        WHERE m.data_movimento>=DATE_SUB(CURDATE(),INTERVAL ${intervalos[periodo]})
+         AND i.ativo=1
          AND (?='' OR i.categoria=?)
        GROUP BY periodo ORDER BY MIN(m.data_movimento)`,
       [categoria, categoria],

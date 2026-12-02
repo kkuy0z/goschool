@@ -1259,7 +1259,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     }
   }
 
-  const normalizar = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  const normalizar = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const numero = value => {
     const text = String(value ?? "").trim().replace(",", ".");
     if (!text || text === "-") return null;
@@ -1270,13 +1270,13 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   const studentRows = [];
   const maximaRow = records.find(row => {
     const cells = Object.values(row).map(v => String(v ?? "").trim());
-    return !cells.some(v => /\\d{6,}\\s*$/.test(v)) &&
+    return !cells.some(v => /\d{6,}\s*$/.test(v)) &&
       headers.some(h => /projeto|prova|feira|avalia|nota/i.test(h) && numero(row[h]) !== null);
   }) || null;
 
   for (const row of records) {
     const rawStudent = String(row[studentColumn] || "").trim();
-    const match = rawStudent.match(/^(.+?)\\s+(\\d{6,})$/);
+    const match = rawStudent.match(/^(.+?)\s+(\d{6,})$/);
     if (!match) continue; // Ignora cabeçalhos auxiliares e a linha de pontuação máxima.
     const matricula = match[2];
     const email = String(row.email || row.Email || "").trim().toLowerCase();
@@ -1314,7 +1314,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     for (const aluno of alunos) {
       const local = String(aluno.email || "").toLowerCase().split("@")[0];
       const matriculaEmail = local.split(".").pop();
-      if (/^\\d{6,}$/.test(matriculaEmail)) porMatricula.set(matriculaEmail, aluno);
+      if (/^\d{6,}$/.test(matriculaEmail)) porMatricula.set(matriculaEmail, aluno);
     }
 
     const [importResult] = await conn.execute(
@@ -1348,7 +1348,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
         notasImportadas++;
       }
 
-      const faltasHeader = headers.find(h => /total\\s+de\\s+faltas/i.test(h));
+      const faltasHeader = headers.find(h => /total\s+de\s+faltas/i.test(h));
       const faltas = faltasHeader ? numero(item.row[faltasHeader]) : null;
       if (faltas !== null && Number.isInteger(faltas) && faltas >= 0) {
         await conn.execute(

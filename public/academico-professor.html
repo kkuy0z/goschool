@@ -26,6 +26,15 @@ button:hover{filter:brightness(.94)}button:active{transform:translateY(1px)}butt
 #notasTurmaResultado table{font-size:14px}#notasTurmaResultado th{background:var(--brand-soft);color:var(--ink);font-weight:700}#notasTurmaResultado td,#notasTurmaResultado th{border-bottom:1px solid var(--line);padding:11px 10px!important}#notasTurmaResultado tr:last-child td{border-bottom:0}
 #noticeForm>label{margin-top:16px}
 @media(max-width:650px){.wrap{padding:16px}.grid{grid-template-columns:1fr;gap:13px}.card{border-radius:13px;padding:17px}button{width:100%}#notasTurmaResultado table{min-width:650px}}
+
+/* Navegação por áreas: menos rolagem e foco por tarefa */
+.workspace{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;align-items:start}
+.workspace-nav{display:grid;gap:7px;position:sticky;top:18px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.workspace-tab{width:100%;justify-content:flex-start;margin:0;background:transparent;color:var(--ink);border-color:transparent;text-align:left;padding:12px 14px}
+.workspace-tab[aria-selected="true"]{background:var(--brand-soft);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 22%,transparent)}
+.workspace-content{min-width:0}.workspace-pane[hidden]{display:none}.workspace-pane>.card:last-child{margin-bottom:0}
+.ded-frame{display:block;width:100%;height:calc(100vh - 190px);min-height:650px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+@media(max-width:760px){.workspace{grid-template-columns:1fr;gap:14px}.workspace-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:6px}.workspace-tab{width:auto;white-space:nowrap;flex:0 0 auto}.ded-frame{height:900px;min-height:700px}}
 </style></head>
 <body><main class="wrap">
 <header><a href="/professor.html">← Painel do professor</a><h1>Lançamentos acadêmicos</h1><p class="muted">Registre notas, frequência e publique avisos para suas turmas.</p></header>
@@ -54,4 +63,47 @@ $('salvarChamada').addEventListener('click',async()=>{const turmaId=$('turma').v
 $('consultarNotas').addEventListener('click',async()=>{const turmaId=$('turma').value,disciplina=$('consultaDisc').value.trim(),periodo=$('consultaPeriodo').value.trim(),out=$('notasTurmaResultado');if(!turmaId||!disciplina||!periodo){out.textContent='Selecione a turma e informe disciplina e período.';return;}out.textContent='Consultando…';try{const d=await jsonCall('/api/academico/turmas/'+encodeURIComponent(turmaId)+'/notas?disciplina='+encodeURIComponent(disciplina)+'&periodo='+encodeURIComponent(periodo));if(!d.notas.length){out.textContent='Nenhuma nota encontrada para esses filtros.';return;}out.innerHTML='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:14px"><thead><tr><th style="text-align:left;padding:8px">Aluno</th><th>Nota acumulada</th><th>Média mínima</th><th>Frequência</th><th>Avaliações</th></tr></thead><tbody>'+d.notas.map(n=>'<tr><td style="padding:8px">'+escapeHtml(n.aluno)+'</td><td style="text-align:center">'+n.nota+'</td><td style="text-align:center">'+n.media_minima+'</td><td style="text-align:center">'+n.frequencia_percentual+'%</td><td style="text-align:center">'+n.avaliacoes+'</td></tr>').join('')+'</tbody></table></div>';}catch(e){out.textContent=e.message;}});
 $('gradeForm').addEventListener('submit',async e=>{e.preventDefault();$('gradeMsg').textContent='Salvando…';const av=$('avDescricao').value.trim()?{descricao:$('avDescricao').value,nota:$('avNota').value,notaMaxima:$('avMax').value,data:$('avData').value||null}:null;const frequencias=$('freqData').value?[{data:$('freqData').value,presente:$('presente').checked}]:[];try{const d=await jsonCall('/api/academico/lancamentos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alunoId:$('aluno').value,disciplina:$('disciplina').value,periodoLetivo:$('periodo').value,nota:$('nota').value,mediaMinima:$('mediaMinima').value,frequenciaPercentual:$('frequencia').value,avaliacao:av,frequencias})});$('gradeMsg').textContent=d.mensagem;}catch(x){$('gradeMsg').textContent=x.message;}});
 $('noticeForm').addEventListener('submit',async e=>{e.preventDefault();$('noticeMsg').textContent='Publicando…';const target=$('noticeTarget').value;const body={disciplina:$('noticeDisc').value,titulo:$('noticeTitle').value,mensagem:$('noticeMessage').value};if(target==='turma')body.turmaId=$('turma').value;else body.alunoId=$('aluno').value;try{const d=await jsonCall('/api/academico/avisos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});$('noticeMsg').textContent=d.mensagem+' Destinatários: '+d.destinatarios+'.';e.target.reset();}catch(x){$('noticeMsg').textContent=x.message;}});
-</script></body></html>
+</script>
+<script>
+(function(){
+ const initWorkspace=()=>{
+  const main=document.querySelector('main.wrap');if(!main||main.querySelector('.workspace'))return;
+  const header=main.querySelector(':scope > header');
+  const turma=main.querySelector(':scope > section.card');
+  const grade=main.querySelector('#gradeForm');
+  const attendance=main.querySelector('#attendanceCard');
+  const duplicate=main.querySelector('#chamadaCard');
+  const notes=main.querySelector('#notasTurmaCard');
+  const notice=main.querySelector('#noticeForm');
+  if(duplicate)duplicate.remove();
+  if(!header||!turma||!grade||!attendance||!notes||!notice)return;
+  const workspace=document.createElement('div');workspace.className='workspace';
+  const nav=document.createElement('nav');nav.className='workspace-nav';nav.setAttribute('aria-label','Seções acadêmicas');
+  const content=document.createElement('div');content.className='workspace-content';
+  const defs=[
+   {id:'notas',label:'Lançar notas',items:[turma,grade]},
+   {id:'chamada',label:'Chamada',items:[attendance]},
+   {id:'ded',label:'Importar do DED',items:[]},
+   {id:'consulta',label:'Consultar notas',items:[notes]},
+   {id:'avisos',label:'Avisos',items:[notice]}
+  ];
+  const dedPane=document.createElement('section');dedPane.className='workspace-pane';dedPane.id='area-ded';
+  const dedCard=document.createElement('section');dedCard.className='card';
+  dedCard.innerHTML='<h2>Importação do DED</h2><p class="muted">Selecione o arquivo exportado, confira os dados e importe sem sair do painel acadêmico.</p>';
+  const frame=document.createElement('iframe');frame.className='ded-frame';frame.title='Importar notas e frequência do DED';frame.src='/ded-importar.html';dedCard.append(frame);dedPane.append(dedCard);
+  const panes={};
+  defs.forEach((def,index)=>{
+   const button=document.createElement('button');button.type='button';button.className='workspace-tab';button.textContent=def.label;button.setAttribute('role','tab');button.setAttribute('aria-controls','area-'+def.id);button.setAttribute('aria-selected',index===0?'true':'false');
+   const pane=document.createElement('section');pane.className='workspace-pane';pane.id='area-'+def.id;pane.setAttribute('role','tabpanel');pane.hidden=index!==0;
+   def.items.forEach(item=>pane.append(item));
+   if(def.id==='ded'){pane.append(dedPane.firstElementChild);}
+   panes[def.id]=pane;content.append(pane);nav.append(button);
+   button.addEventListener('click',()=>{Object.entries(panes).forEach(([key,p])=>{p.hidden=key!==def.id;});nav.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',String(b===button)));});
+  });
+  workspace.append(nav,content);header.after(workspace);
+  const heading=document.createElement('p');heading.className='muted';heading.textContent='Escolha uma área para trabalhar. Os formulários ficam separados para facilitar a leitura.';header.append(heading);
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initWorkspace);else initWorkspace();
+})();
+</script>
+</body></html>

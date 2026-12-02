@@ -1007,6 +1007,106 @@ app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
 });
 
 
+const uploadCardapioExcel = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }).single("arquivo");
+const CARDAPIO_IMPORT_QUEUE = "goschool.cardapio.import";
+const normalizarCabecalhoImportacao = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+app.post("/api/cardapio/admin/importar-excel", exigirAdminCardapio, (req, res, next) => {
+  uploadCardapioExcel(req, res, error => {
+    if (error) return res.status(400).json({ sucesso: false, erro: error.code === "LIMIT_FILE_SIZE" ? "A planilha deve ter até 5 MB." : "Arquivo Excel inválido." });
+    return next();
+  });
+}, async (req, res) => {
+  if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha .xlsx." });
+  if (!/\\.xlsx$/i.test(req.file.originalname)) return res.status(400).json({ sucesso: false, erro: "Envie um arquivo .xlsx." });
+  let rows;
+  try {
+    const workbook = XLSX.read(req.file.buffer, { type: "buffer", cellDates: true });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) return res.status(400).json({ sucesso: false, erro: "A planilha não contém uma aba com dados." });
+    rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
+  } catch {
+    return res.status(400).json({ sucesso: false, erro: "Não foi possível ler o arquivo Excel. Verifique se ele não está corrompido." });
+  }
+  if (!rows.length || rows.length > 5000) return res.status(400).json({ sucesso: false, erro: "A planilha deve conter de 1 a 5.000 refeições." });
+  const aliases = {
+    nome: ["nome", "refeicao", "prato"],
+    categoria: ["categoria", "refeicaotipo", "tipo"],
+    dia_semana: ["diasemana", "dia"],
+    horario: ["horario"],
+    descricao: ["descricao"],
+    calorias: ["calorias", "kcal"],
+    proteina: ["proteina"],
+    carboidrato: ["carboidrato"],
+    imagem: ["imagem", "urlimagem"],
+    alergicos: ["alergicos", "alergenicos", "alergias"],
+    observacoes: ["observacoes", "observacao"]
+  };
+  const headers = Object.keys(rows[0] || {});
+  const mapped = Object.fromEntries(headers.map(h => [normalizarCabecalhoImportacao(h), h]));
+  const missing = ["nome", "categoria", "dia_semana"].filter(key => !aliases[key].some(alias => mapped[alias]));
+  if (missing.length) return res.status(400).json({ sucesso: false, erro: "Cabeçalhos obrigatórios ausentes: nome, categoria e dia_semana." });
+  const normalizeDay = value => normalizarCabecalhoImportacao(value).replace("terç", "terc");
+  const categories = new Set(["cafe_manha", "almoco", "lanche"]);
+  const days = new Set(["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"]);
+  const parsed = [];
+  const errors = [];
+  const get = (row, key) => { const h = aliases[key].map(normalizarCabecalhoImportacao).find(x => mapped[x]); return h ? row[mapped[h]] : ""; };
+  rows.forEach((row, index) => {
+    const item = {
+      nome: String(get(row, "nome") || "").trim(),
+      categoria: normalizarCabecalhoImportacao(get(row, "categoria")),
+      dia_semana: normalizeDay(get(row, "dia_semana")),
+      horario: String(get(row, "horario") || "").trim(),
+      descricao: String(get(row, "descricao") || "").trim(),
+      calorias: get(row, "calorias"),
+      proteina: get(row, "proteina"),
+      carboidrato: get(row, "carboidrato"),
+      imagem: String(get(row, "imagem") || "").trim(),
+      alergicos: String(get(row, "alergicos") || "").trim(),
+      observacoes: String(get(row, "observacoes") || "").trim()
+    };
+    if (item.nome.length < 2 || item.nome.length > 180 || !categories.has(item.categoria) || !days.has(item.dia_semana)) {
+      errors.push({ linha: index + 2, erro: "Nome, categoria ou dia da semana inválido." });
+    } else parsed.push(item);
+  });
+  if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém dados inválidos.", erros: errors.slice(0, 30) });
+  let connection, channel, importacaoId;
+  try {
+    const [created] = await pool.execute(
+      "INSERT INTO cardapio_importacoes(arquivo_nome,status,total_linhas,criado_por) VALUES(?,'recebida',?,?)",
+      [req.file.originalname.slice(0, 255), parsed.length, req.cardapioUser.id],
+    );
+    importacaoId = Number(created.insertId);
+    if (!process.env.RABBITMQ_URL) throw new Error("RABBITMQ_URL não configurada.");
+    connection = await amqp.connect(process.env.RABBITMQ_URL);
+    channel = await connection.createConfirmChannel();
+    await channel.assertQueue(CARDAPIO_IMPORT_QUEUE, { durable: true });
+    const payload = Buffer.from(JSON.stringify({ importacaoId, usuarioId: req.cardapioUser.id, rows: parsed }), "utf8");
+    channel.sendToQueue(CARDAPIO_IMPORT_QUEUE, payload, { persistent: true, contentType: "application/json", messageId: "cardapio-import-" + importacaoId });
+    await channel.waitForConfirms();
+    return res.status(202).json({ sucesso: true, importacaoId, mensagem: "Importação recebida e enfileirada para processamento." });
+  } catch (error) {
+    if (importacaoId) {
+      await pool.execute("UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?", [JSON.stringify([{ erro: "Não foi possível encaminhar a tarefa à fila." }]), importacaoId]).catch(() => {});
+    }
+    console.error("[cardapio] enfileirar importação:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível iniciar a importação. Tente novamente mais tarde." });
+  } finally {
+    if (channel) await channel.close().catch(() => {});
+    if (connection) await connection.close().catch(() => {});
+  }
+});
+
+app.get("/api/cardapio/admin/importacoes", exigirAdminCardapio, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute("SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes ORDER BY id DESC LIMIT 100");
+    return res.json({ sucesso: true, importacoes: rows.map(row => ({ ...row, id: Number(row.id), total_linhas: Number(row.total_linhas), linhas_importadas: Number(row.linhas_importadas) })) });
+  } catch (error) {
+    console.error("[cardapio] histórico de importações:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar o histórico. Confira a migração de cardápio." });
+  }
+});
+
 app.get("/api/cardapio/admin/ingredientes", exigirAdminCardapio, async (_req, res) => {
   try {
     const [rows] = await pool.execute("SELECT id,nome,ativo FROM ingredientes ORDER BY nome");

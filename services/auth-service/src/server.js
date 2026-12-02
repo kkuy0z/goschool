@@ -814,7 +814,7 @@ function diaAtualCardapio() {
 }
 
 function normalizarTermoAlergia(valor) {
-  return String(valor || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+  return String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
 }
 
 async function registrarAlertasAlergia(usuarioId, refeicoes) {

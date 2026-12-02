@@ -82,8 +82,8 @@
         <p id="academicMessage" class="academic-message" role="status">Carregando seus dados acadêmicos…</p>
         <div id="academicSubjects" class="academic-subjects" aria-live="polite"></div>
         <div class="summary-grid academic-charts">
-          <article class="summary-card" style="display:block"><h3>Desempenho por disciplina</h3><canvas id="academicGradesChart" aria-label="Gráfico de notas por disciplina"></canvas></article>
-          <article class="summary-card" style="display:block"><h3>Frequência por disciplina</h3><canvas id="academicAttendanceChart" aria-label="Gráfico de frequência por disciplina"></canvas></article>
+          <article class="summary-card academic-chart-card"><h3>Desempenho por disciplina</h3><div class="academic-chart-container"><canvas id="academicGradesChart" aria-label="Gráfico de notas por disciplina"></canvas></div></article>
+          <article class="summary-card academic-chart-card"><h3>Frequência por disciplina</h3><div class="academic-chart-container"><canvas id="academicAttendanceChart" aria-label="Gráfico de frequência por disciplina"></canvas></div></article>
           <article class="summary-card" style="display:block"><h3>Desempenho geral</h3><canvas id="academicOverallChart" aria-label="Gráfico de desempenho geral"></canvas></article>
         </div>
         <article class="summary-card" style="display:block;margin-top:16px"><h3>Notas e avaliações</h3><div id="academicRecords"></div></article>
@@ -302,8 +302,8 @@
           const canvas = document.getElementById(id);
           if (canvas) academicCharts.push(new Chart(canvas, config));
         };
-        createChart('academicGradesChart', { type:'bar', data:{ labels, datasets:[{ label:'Nota', data:grades }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true } } } });
-        createChart('academicAttendanceChart', { type:'bar', data:{ labels, datasets:[{ label:'Frequência (%)', data:attendance }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true, max:100 } } } });
+        createChart('academicGradesChart', { type:'bar', data:{ labels, datasets:[{ label:'Nota', data:grades }] }, options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true } } } });
+        createChart('academicAttendanceChart', { type:'bar', data:{ labels, datasets:[{ label:'Frequência (%)', data:attendance }] }, options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, max:100 } } } });
         createChart('academicOverallChart', { type:'doughnut', data:{ labels:['Desempenho médio (% da média mínima)','Referência'], datasets:[{ data:[Number(averageThresholdPercent.toFixed(2)),100] }] }, options:{ responsive:true } });
       } catch (error) {
         message.textContent = 'Não foi possível carregar os dados acadêmicos agora.';

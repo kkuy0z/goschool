@@ -731,7 +731,7 @@ async function carregarListaRefeicoesAdmin() {
             'sabado': 'Sábado',
             'domingo': 'Domingo'
         };
-        Object.entries(data.cardapio).forEach(([dia, refeicoes]) => {
+        Object.entries(data.cardapio).filter(([dia]) => dia !== 'domingo').forEach(([dia, refeicoes]) => {
             refeicoes.forEach(r => {
                 r._diaLabel = diasLabels[dia] || dia;
                 todasRefeicoes.push(r);

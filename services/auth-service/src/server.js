@@ -818,30 +818,49 @@ function normalizarTermoAlergia(valor) {
 }
 
 async function registrarAlertasAlergia(usuarioId, refeicoes) {
-  const [rows] = await pool.execute(
-    "SELECT preferencias, alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
+  const [preferenceRows] = await pool.execute(
+    "SELECT preferencias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
     [usuarioId],
   );
-  let preferencias = rows[0]?.preferencias || {};
-  let alergias = rows[0]?.alergias || [];
+  let preferencias = preferenceRows[0]?.preferencias || {};
   try { if (typeof preferencias === "string") preferencias = JSON.parse(preferencias); } catch { preferencias = {}; }
-  try { if (typeof alergias === "string") alergias = JSON.parse(alergias); } catch { alergias = []; }
-  if (preferencias.allergy_alert_enabled === false || !Array.isArray(alergias) || !alergias.length) {
+  if (preferencias.allergy_alert_enabled === false) {
     return refeicoes.map(item => ({ ...item, alertaAlergia: false }));
   }
 
-  const alergiasNormalizadas = new Set(alergias.map(normalizarTermoAlergia).filter(Boolean));
+  const [restrictionRows] = await pool.execute(
+    "SELECT r.id,r.nome FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1",
+    [usuarioId],
+  );
+  const restrictions = new Set(restrictionRows.map(row => normalizarTermoAlergia(row.nome)).filter(Boolean));
+  if (!restrictions.size) return refeicoes.map(item => ({ ...item, alertaAlergia: false }));
+
+  const mealIds = refeicoes.map(item => Number(item.id)).filter(id => Number.isSafeInteger(id) && id > 0);
+  const linked = new Map();
+  if (mealIds.length) {
+    const [linkedRows] = await pool.execute(
+      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 WHERE ri.refeicao_id IN (" + mealIds.map(() => "?").join(",") + ")",
+      mealIds,
+    );
+    for (const row of linkedRows) {
+      const key = Number(row.refeicao_id);
+      if (!linked.has(key)) linked.set(key, []);
+      linked.get(key).push(row.nome);
+    }
+  }
+
   const resultado = refeicoes.map(item => {
-    let alergicos = item.alergicos;
-    try { if (typeof alergicos === "string") alergicos = JSON.parse(alergicos); } catch { alergicos = []; }
-    if (!Array.isArray(alergicos)) alergicos = [];
-    const alertaAlergia = alergicos.some(nome => alergiasNormalizadas.has(normalizarTermoAlergia(nome)));
+    let legacyAllergens = item.alergicos;
+    try { if (typeof legacyAllergens === "string") legacyAllergens = JSON.parse(legacyAllergens); } catch { legacyAllergens = []; }
+    if (!Array.isArray(legacyAllergens)) legacyAllergens = [];
+    const alergicos = [...new Set([...legacyAllergens, ...(linked.get(Number(item.id)) || [])])];
+    const alertaAlergia = alergicos.some(nome => restrictions.has(normalizarTermoAlergia(nome)));
     return { ...item, alertaAlergia, alergicos };
   });
 
   for (const refeicao of resultado.filter(item => item.alertaAlergia)) {
     const titulo = "Atenção: alergênico no cardápio";
-    const mensagem = "A refeição '" + String(refeicao.nome || "Refeição").slice(0, 180) + "' contém ou está associada a um alergênico selecionado nas suas configurações. Confira os ingredientes antes de consumir.";
+    const mensagem = "A refeição '" + String(refeicao.nome || "Refeição").slice(0, 180) + "' contém ingrediente incompatível com uma restrição alimentar registrada. Confira os ingredientes antes de consumir.";
     const chave = "cardapio:" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia");
     await pool.execute(
       "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",

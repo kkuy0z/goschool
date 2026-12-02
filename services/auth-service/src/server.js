@@ -1506,6 +1506,14 @@ function requireAcademicStaff(req, res, next) {
     return next();
   });
 }
+function requireAcademicTeacher(req, res, next) {
+  return requireSessionUser(req, res, () => {
+    if (req.sessionUser.tipo !== "professor") {
+      return res.status(403).json({ sucesso: false, erro: "Esta operação é exclusiva do perfil Professor." });
+    }
+    return next();
+  });
+}
 
 async function professorPodeAcessarAluno(conn, professorId, alunoId) {
   const [rows] = await conn.execute(
@@ -1544,6 +1552,27 @@ app.get("/api/academico/turmas/:id/alunos", requireAcademicStaff, async (req, re
   }
 });
 
+app.get("/api/admin/academico/professores", requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute("SELECT id,nome,email FROM usuarios WHERE tipo='professor' AND ativo=1 ORDER BY nome");
+    return res.json({ sucesso: true, professores: rows.map(x => ({ id: Number(x.id), nome: x.nome, email: x.email })) });
+  } catch (e) {
+    console.error("[academico] professores:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os professores." });
+  }
+});
+app.get("/api/admin/academico/turmas/:id/professores", requireAdmin, async (req, res) => {
+  const turmaId = Number(req.params.id);
+  if (!Number.isSafeInteger(turmaId) || turmaId <= 0) return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
+  try {
+    const [rows] = await pool.execute("SELECT u.id,u.nome,u.email FROM academico_turma_professores tp JOIN usuarios u ON u.id=tp.professor_id WHERE tp.turma_id=? ORDER BY u.nome", [turmaId]);
+    return res.json({ sucesso: true, professores: rows.map(x => ({ id: Number(x.id), nome: x.nome, email: x.email })) });
+  } catch (e) {
+    console.error("[academico] professores da turma:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os vínculos. Confira a migração acadêmica v2.4." });
+  }
+});
+
 app.put("/api/admin/academico/turmas/:id/professores", requireAdmin, async (req, res) => {
   const turmaId = Number(req.params.id);
   const ids = Array.isArray(req.body?.professorIds) ? [...new Set(req.body.professorIds.map(Number))] : null;
@@ -1572,7 +1601,7 @@ app.put("/api/admin/academico/turmas/:id/professores", requireAdmin, async (req,
   } finally { conn.release(); }
 });
 
-app.post("/api/academico/lancamentos", requireAcademicStaff, async (req, res) => {
+app.post("/api/academico/lancamentos", requireAcademicTeacher, async (req, res) => {
   const b = req.body || {};
   const alunoId = Number(b.alunoId);
   const disciplina = String(b.disciplina || "").trim();
@@ -1669,7 +1698,7 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
   }
 });
 
-app.post("/api/academico/avisos", requireAcademicStaff, async (req, res) => {
+app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
   const b = req.body || {};
   const turmaId = b.turmaId == null || b.turmaId === "" ? null : Number(b.turmaId);
   const alunoId = b.alunoId == null || b.alunoId === "" ? null : Number(b.alunoId);

@@ -3742,7 +3742,9 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
   try {
     const [items] = await pool.execute(
       `SELECT i.id,i.nome,i.categoria,i.unidade,i.estoque_atual,i.estoque_minimo,i.ativo,
-        i.estoque_atual-COALESCE((SELECT SUM(CASE WHEN h.tipo='entrada' THEN h.quantidade ELSE -h.quantidade END) FROM estoque_movimentos h WHERE h.item_id=i.id),0) AS saldo_inicial
+        i.estoque_atual
+        -COALESCE((SELECT SUM(CASE WHEN h.tipo='entrada' THEN h.quantidade ELSE -h.quantidade END) FROM estoque_movimentos h WHERE h.item_id=i.id),0)
+        +COALESCE((SELECT SUM(CASE WHEN h2.tipo='entrada' THEN h2.quantidade ELSE -h2.quantidade END) FROM estoque_movimentos h2 WHERE h2.item_id=i.id AND h2.data_movimento<DATE_SUB(CURDATE(),INTERVAL ${intervalos[periodo]})),0) AS saldo_inicial
        FROM estoque_itens i
        WHERE (?='' OR i.categoria=?)
        ORDER BY i.nome`,
@@ -3750,7 +3752,7 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
     );
     const activeItems = items.filter((x) => Boolean(x.ativo));
     const [moves] = await pool.execute(
-      `SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimento,m.criado_em,
+      `SELECT m.id,m.tipo,m.quantidade,m.motivo,DATE_FORMAT(m.data_movimento,'%Y-%m-%d') AS data_movimento,m.criado_em,
         i.nome AS item_nome,i.unidade,i.categoria,u.nome AS responsavel
        FROM estoque_movimentos m
        JOIN estoque_itens i ON i.id=m.item_id

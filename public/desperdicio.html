@@ -523,6 +523,7 @@
                         await carregarDashboard();
                     } catch (erro) {
                         alert(erro.message || 'Não foi possível importar a planilha.');
+                        await carregarHistoricoImportacoes();
                     } finally {
                         inputImportExcel.value = '';
                         btnImportExcel.disabled = false;
@@ -563,7 +564,7 @@
                             falhou: 'Falhou'
                         }[item.status] || item.status;
                         const data = item.criado_em ? new Date(item.criado_em).toLocaleString('pt-BR') : '--';
-                        const erros = Array.isArray(item.erros) ? item.erros.map(x => x.erro).filter(Boolean).join('; ') : '';
+                        const erros = Array.isArray(item.erros) ? item.erros.flatMap(x => [x.erro, ...(Array.isArray(x.detalhes) ? x.detalhes.map(d => `Linha ${d.linha}: ${d.erro}`) : [])]).filter(Boolean).join('; ') : '';
                         const resultadoTexto = item.status === 'concluida'
                             ? `${item.linhas_importadas} registro(s) gravado(s)`
                             : erros || (item.status === 'falhou' ? 'Processamento não concluído' : 'Aguardando processamento');

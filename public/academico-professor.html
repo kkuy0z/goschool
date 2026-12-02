@@ -250,6 +250,40 @@
         .card button[type="submit"] { width: 100%; }
       }
 
+    
+
+      /* Organização em colunas: seleção no topo, chamada e notas lado a lado. */
+      .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 20px;
+      }
+      .wrap > header,
+      .wrap > section,
+      #noticeForm { grid-column: 1 / -1; }
+      .wrap > header { margin: 0; }
+      .wrap > .card,
+      .wrap > form.card { min-width: 0; margin: 0; }
+      #attendanceForm, #gradeForm { align-self: stretch; }
+      #attendanceForm .grid,
+      #gradeForm .grid,
+      #noticeForm .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #attendanceForm .grid:first-of-type { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #attendanceList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #noticeForm > label { margin-top: 16px; }
+      @media (max-width: 900px) {
+        .wrap { grid-template-columns: minmax(0, 1fr); }
+        .wrap > header, .wrap > section, #attendanceForm, #gradeForm, #noticeForm { grid-column: 1; }
+        #attendanceForm .grid:first-of-type { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 600px) {
+        #attendanceForm .grid, #gradeForm .grid, #noticeForm .grid,
+        #attendanceForm .grid:first-of-type, #attendanceList {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
     </style>
   </head>
   <body>

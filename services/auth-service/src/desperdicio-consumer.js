@@ -90,9 +90,9 @@ async function registrarFalha(pool, importacaoId, error) {
   await pool.execute(
     `UPDATE desperdicio_importacoes
      SET tentativas=tentativas+1,
-         status=IF(tentativas+1 >= ?, 'falhou', 'recebida'),
+         status=IF(tentativas >= ?, 'falhou', 'recebida'),
          erros=?,
-         concluido_em=IF(tentativas+1 >= ?, CURRENT_TIMESTAMP, NULL)
+         concluido_em=IF(tentativas >= ?, CURRENT_TIMESTAMP, NULL)
      WHERE id=?`,
     [MAX_ATTEMPTS, JSON.stringify([{ erro: mensagem }]), MAX_ATTEMPTS, importacaoId],
   );

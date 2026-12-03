@@ -397,6 +397,15 @@ html[data-theme="escuro"] .calendar-event.confirmada{background:#153629;color:#b
 html[data-theme="escuro"] .calendar-event.pendente{background:#3a2e16;color:#ffe2a0;border-left-color:#d8a63d}
 html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .calendar-event.cancelada,html[data-theme="escuro"] .calendar-event.erro{background:#29323d;color:#d4dde7;border-left-color:#8292a3}
 @media(max-width:700px){.reserva-live-card{padding:12px 10px!important}.calendar-grid{grid-template-columns:46px repeat(5,minmax(138px,1fr));min-width:736px}}
+</style><style>
+/* Eixo da agenda alinhado aos horários reais das aulas */
+.calendar-time-rail .calendar-axis{position:relative;height:450px}
+.calendar-time-rail .calendar-time{position:absolute;left:0;right:0;height:18px;transform:translateY(-8px);padding:0 6px 0 0;text-align:right;font-size:.65rem;line-height:18px;border:0!important;background:transparent!important}
+.calendar-track{height:450px!important;background:#fff!important;position:relative}
+.calendar-hour-line{position:absolute;left:0;right:0;height:0;border:0;border-top:1px solid #e9eff4}
+.calendar-event{min-height:24px!important}
+html[data-theme="escuro"] .calendar-track{background:#151b23!important}
+html[data-theme="escuro"] .calendar-hour-line{border-top-color:#303b49}
 </style></head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
@@ -421,25 +430,27 @@ function renderLiveCalendar(rows){
  const root=$("liveCalendar");if(!root)return;
  const days=[];const cursor=new Date();cursor.setHours(0,0,0,0);
  while(days.length<5){if(cursor.getDay()!==0&&cursor.getDay()!==6)days.push(new Date(cursor));cursor.setDate(cursor.getDate()+1);}
- const startHour=7,endHour=18,totalMinutes=(endHour-startHour)*60;
- const hourLabels=Array.from({length:endHour-startHour+1},(_,i)=>'<div class="calendar-time">'+String(startHour+i).padStart(2,"0")+':00</div>').join("");
+ // Horários oficiais: manhã e tarde, com os intervalos entre as aulas.
+ const schedule=["07:00","07:50","08:40","09:45","10:35","11:25","13:00","13:50","14:40","15:45","16:35","17:25"];
+ const toMinutes=t=>{const p=String(t).split(":").map(Number);return p[0]*60+p[1];};
+ const first=toMinutes("07:00"),last=toMinutes("17:25"),scale=.72,totalHeight=(last-first)*scale;
+ const axis=schedule.slice(0,-1).map(t=>'<div class="calendar-time" style="top:'+((toMinutes(t)-first)*scale)+'px">'+t+'</div>').join("");
  const columns=days.map(day=>{
   const key=dateKey(day);const dayRows=rows.filter(x=>dateKey(x.data_inicio)===key).sort((a,b)=>String(xTime(a.data_inicio)).localeCompare(String(xTime(b.data_inicio))));
   const events=dayRows.map(x=>{
-   const start=xTime(x.data_inicio),end=xTime(x.data_fim);
-   const mins=t=>{const p=String(t||"07:00").split(":").map(Number);return (p[0]||0)*60+(p[1]||0)};
-   const top=Math.max(0,mins(start)-startHour*60),bottom=Math.min(totalMinutes,mins(end)-startHour*60);
-   if(bottom<=0||top>=totalMinutes||bottom<=top)return "";
-   const y=top/totalMinutes*100,h=Math.max(2,(bottom-top)/totalMinutes*100);
+   const start=xTime(x.data_inicio),end=xTime(x.data_fim),a=toMinutes(start),b=toMinutes(end);
+   const top=Math.max(0,(a-first)*scale),bottom=Math.min(totalHeight,(b-first)*scale);
+   if(bottom<=0||top>=totalHeight||bottom<=top)return "";
    const canCancel=(["PENDENTE","CONFIRMADA"].includes(x.status)&&(Number(x.usuario_id)===Number(user?.id)||user?.tipo==="adm"));
-   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+y+'%;height:'+h+'%" title="'+esc(x.titulo)+'"><strong>'+esc(x.recurso_nome)+'</strong><span>'+esc(start)+'–'+esc(end)+'</span><small>'+esc(x.titulo)+'</small><small class="calendar-owner">'+esc(x.usuario_nome||"")+'</small>'+(canCancel?'<button type="button" data-cancel="'+esc(x.id)+'" aria-label="Cancelar reserva">Cancelar</button>':"")+'</article>';
+   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+top+'px;height:'+Math.max(24,bottom-top)+'px" title="'+esc(x.titulo)+'"><strong>'+esc(x.recurso_nome)+'</strong><span>'+esc(start)+'–'+esc(end)+'</span><small>'+esc(x.titulo)+'</small><small class="calendar-owner">'+esc(x.usuario_nome||"")+'</small>'+(canCancel?'<button type="button" data-cancel="'+esc(x.id)+'" aria-label="Cancelar reserva">Cancelar</button>':"")+'</article>';
   }).join("");
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
-  return '<div class="calendar-day"><header><strong>'+dayName+'</strong><span>'+dateLabel+'</span></header><div class="calendar-track">'+Array.from({length:endHour-startHour},()=>'<div class="calendar-hour-line"></div>').join("")+events+'</div></div>';
+  const lines=schedule.map(t=>'<div class="calendar-hour-line" style="top:'+((toMinutes(t)-first)*scale)+'px"></div>').join("");
+  return '<div class="calendar-day"><header><strong>'+dayName+'</strong><span>'+dateLabel+'</span></header><div class="calendar-track" style="height:'+totalHeight+'px">'+lines+events+'</div></div>';
  }).join("");
  const any=rows.some(x=>days.some(d=>dateKey(d)===dateKey(x.data_inicio)));
- root.innerHTML='<div class="calendar-scroll"><div class="calendar-grid"><div class="calendar-time-rail"><div class="calendar-day-spacer"></div>'+hourLabels+'</div>'+columns+'</div></div>'+(any?"":'<p class="calendar-empty">Não há reservas programadas para os próximos dias.</p>');
+ root.innerHTML='<div class="calendar-scroll"><div class="calendar-grid"><div class="calendar-time-rail"><div class="calendar-day-spacer"></div><div class="calendar-axis" style="height:'+totalHeight+'px">'+axis+'</div></div>'+columns+'</div></div>'+(any?"":'<p class="calendar-empty">Não há reservas programadas para os próximos dias.</p>');
 }
 function xTime(value){const d=new Date(String(value||"").replace(" ","T"));return isNaN(d)?"07:00":d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",hour12:false});}
 function tableRows(rows,weekly){if(!rows.length)return '<tr><td colspan="'+(weekly?7:6)+'" class="table-empty">Nenhuma reserva neste período.</td></tr>';return rows.map(x=>'<tr>'+(weekly?'<td>'+new Date(dateKey(x.data_inicio)+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})+'</td>':'')+'<td>'+esc(x.recurso_nome)+'</td><td>'+clock(x.data_inicio)+'–'+clock(x.data_fim)+'</td><td>'+esc(x.titulo)+'</td><td>'+esc(x.usuario_nome||"—")+'</td><td><span class="reserva-status '+esc(x.status)+'">'+label(x.status)+'</span></td><td>'+((["PENDENTE","CONFIRMADA"].includes(x.status)&&(Number(x.usuario_id)===Number(user?.id)||user?.tipo==="adm"))?'<button class="btn-secondary" data-cancel="'+x.id+'">Cancelar</button>':"")+'</td></tr>').join("");}

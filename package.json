@@ -7,7 +7,7 @@
     "services/*"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\" \"npm run dev --workspace=notifications-service\" \"npm run dev --workspace=users-service\" \"npm run dev --workspace=reservations-service\" \"npm run dev --workspace=settings-service\"",
+    "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\" \"npm run dev --workspace=notifications-service\" \"npm run dev --workspace=users-service\" \"npm run dev --workspace=reservations-service\" \"npm run dev --workspace=settings-service\" \"npm run dev --workspace=meals-service\"",
     "start": "npm run start --workspace=gateway",
     "start:auth": "npm run start --workspace=auth-service",
     "lint": "npx --yes eslint@9 .",
@@ -18,7 +18,9 @@
     "start:notifications": "npm run start --workspace=notifications-service",
     "start:users": "npm run start --workspace=users-service",
     "start:reservations": "npm run start --workspace=reservations-service",
-    "start:settings": "npm run start --workspace=settings-service"
+    "start:settings": "npm run start --workspace=settings-service",
+    "start:meals": "npm run start --workspace=meals-service",
+    "worker:cardapio": "npm run worker:cardapio --workspace=meals-service"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

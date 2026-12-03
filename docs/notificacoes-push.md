@@ -3,7 +3,7 @@
 Este módulo segue os requisitos RF16, RF17, RF25, RF27 e RF28, além da RN004 e RNF21.
 
 - **Alertas alimentares (RF16):** quando o aluno consulta o cardápio e uma refeição é incompatível com uma restrição cadastrada, o sistema grava o alerta na central interna. O envio push é complementar e depende da autorização do dispositivo.
-- **Risco de recuperação (RF25/RN004):** após um lançamento acadêmico, o backend verifica nota abaixo da média mínima ou frequência inferior a 75%. O alerta fica no painel do próprio aluno. Quando o risco deixa de existir, o alerta ativo é encerrado.
+- **Risco de recuperação (RF25/RN004):** após um lançamento acadêmico, o backend compara a nota com a média mínima definida pela administração em Configurações > Acadêmico e verifica frequência inferior a 75%. O professor não escolhe esse limite no lançamento. O alerta fica no painel do próprio aluno e é encerrado quando os indicadores deixam de apontar risco.
 - **Avisos docentes (RF27/RF28):** o professor publica um aviso para uma turma vinculada ou para um aluno de suas turmas. Cada aluno recebe seu próprio registro, com docente, disciplina, data e situação de leitura.
 - **Privacidade:** o aluno consulta apenas os próprios avisos e alertas. A confirmação de leitura é validada pelo backend usando a sessão autenticada.
 - **Entrega confiável (RF17/RNF21):** o registro interno e o evento de envio são gravados na mesma transação MySQL por meio da Outbox. O publicador encaminha eventos persistentes ao RabbitMQ; o consumidor processa o push após a confirmação da publicação. A central interna continua disponível mesmo quando o navegador não permite push.

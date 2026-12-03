@@ -503,7 +503,7 @@
 
                 const data = await res.json();
                 if (!data.sucesso) {
-                    throw new Error(data.erro || 'A API não conseguiu retornar os dados do dashboard.');
+                    throw new Error(data.erro || 'Não foi possível atualizar as informações do painel.');
                 }const kpis = data.kpis || {};
                 const temRegistros = Number(kpis.refeicoesServidas || 0) > 0;
                 document.getElementById('dashboardContent').classList.toggle('dashboard-empty', !temRegistros);
@@ -515,8 +515,8 @@
                 atualizarResumo(data.resumo);
 } catch (err) {
                 const mensagem = err.name === 'AbortError'
-                    ? 'A consulta demorou mais de 15 segundos. Verifique a conexão com o servidor e o banco de dados.'
-                    : (err.message || 'Não foi possível carregar os dados do dashboard.');
+                    ? 'A consulta está demorando mais que o esperado. Confira sua conexão e tente novamente.'
+                    : (err.message || 'Não foi possível carregar as informações. Tente novamente.');
                 console.error('[Desperdício] Erro ao carregar dashboard:', err);
                 atualizarKPIs({ totalDesperdicio: 0, refeicoesServidas: 0, taxaDesperdicio: 0, economiaEstimada: 0 });
                 atualizarGraficos({ evolucao: { labels: [], data: [] }, distribuicao: { labels: [], data: [] } });

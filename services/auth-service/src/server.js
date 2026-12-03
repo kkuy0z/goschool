@@ -2226,14 +2226,7 @@ async function requireSessionUser(req, res, next) {
   }
 }
 
-const DEFAULT_USER_PREFERENCES = {
-  density: "comfortable",
-  theme: "claro",
-  cardapio_view: "semanal",
-  show_allergens: true,
-  highlight_restrictions: true,
-  push_enabled: false,
-};
+
 /* Módulo acadêmico v2.4 — escopo por ID e turma, nunca por nome. */
 function requireAcademicStaff(req, res, next) {
   return requireSessionUser(req, res, () => {
@@ -3167,84 +3160,6 @@ app.patch("/api/admin/privacidade/solicitacoes/:id", requireAdmin, async (req, r
   } catch (error) {
     console.error("[admin/privacidade] update:", error.message);
     return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar a solicitação." });
-  }
-});
-
-app.get("/api/configuracoes", requireSessionUser, async (req, res) => {
-  try {
-    const [rows] = await pool.execute(
-      "SELECT preferencias,alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
-      [req.sessionUser.id],
-    );
-    const row = rows[0] || {};
-    const p =
-      typeof row.preferencias === "string"
-        ? JSON.parse(row.preferencias)
-        : row.preferencias || {};
-    const a =
-      typeof row.alergias === "string"
-        ? JSON.parse(row.alergias)
-        : row.alergias || [];
-    return res.json({
-      sucesso: true,
-      preferencias: { ...DEFAULT_USER_PREFERENCES, ...p },
-      alergias: Array.isArray(a) ? a : [],
-    });
-  } catch (e) {
-    console.error("[configuracoes] GET:", e.message);
-    return res.status(500).json({
-      sucesso: false,
-      erro: "Falha ao carregar configurações. Confira a migração de configurações do usuário.",
-    });
-  }
-});
-app.put("/api/configuracoes", requireSessionUser, async (req, res) => {
-  const p = req.body?.preferencias;
-  if (!p || typeof p !== "object" || Array.isArray(p))
-    return res
-      .status(400)
-      .json({ sucesso: false, erro: "Preferências inválidas." });
-  const prefs = {
-    density: ["comfortable", "compact", "spacious"].includes(p.density)
-      ? p.density
-      : "comfortable",
-    theme: ["claro", "escuro", "sistema"].includes(p.theme) ? p.theme : "claro",
-    cardapio_view: ["diario", "semanal"].includes(p.cardapio_view)
-      ? p.cardapio_view
-      : "semanal",
-    show_allergens: p.show_allergens !== false,
-    highlight_restrictions: p.highlight_restrictions !== false,
-    push_enabled: p.push_enabled === true,
-    reminder_enabled: p.reminder_enabled !== false,
-    allergy_alert_enabled: p.allergy_alert_enabled !== false,
-    weekly_summary_enabled: p.weekly_summary_enabled === true,
-  };
-  const allergies = Array.isArray(req.body?.alergias)
-    ? [
-        ...new Set(
-          req.body.alergias
-            .filter((x) => typeof x === "string")
-            .map((x) => x.trim().slice(0, 100))
-            .filter(Boolean),
-        ),
-      ].slice(0, 100)
-    : [];
-  try {
-    await pool.execute(
-      "INSERT INTO configuracoes_usuario(usuario_id,preferencias,alergias) VALUES(?,?,?) ON DUPLICATE KEY UPDATE preferencias=VALUES(preferencias),alergias=VALUES(alergias)",
-      [req.sessionUser.id, JSON.stringify(prefs), JSON.stringify(allergies)],
-    );
-    return res.json({
-      sucesso: true,
-      preferencias: prefs,
-      alergias: allergies,
-    });
-  } catch (e) {
-    console.error("[configuracoes] PUT:", e.message);
-    return res.status(500).json({
-      sucesso: false,
-      erro: "Falha ao salvar configurações. Confira a migração de configurações do usuário.",
-    });
   }
 });
 

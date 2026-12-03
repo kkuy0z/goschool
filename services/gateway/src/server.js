@@ -85,11 +85,11 @@ const pageAliases = new Map([
 // Injeta a transição global em todas as páginas HTML, exceto a página pública inicial.
 const fs = require("fs");
 const publicDirectory = path.resolve(__dirname, "../../../public");
-app.get(/\\.html$/, async (req, res, next) => {
+app.get(/\.html$/, async (req, res, next) => {
   if (req.path === "/inicio.html") return next();
 
   try {
-    const relativePath = decodeURIComponent(req.path).replace(/^\\/+/, "");
+    const relativePath = decodeURIComponent(req.path).replace(/^\/+/, "");
     const filePath = path.resolve(publicDirectory, relativePath);
     if (!filePath.startsWith(publicDirectory + path.sep)) return res.status(400).end();
 
@@ -97,9 +97,9 @@ app.get(/\\.html$/, async (req, res, next) => {
     const assets = [
       '<link rel="stylesheet" href="/navigation-loading.css?v=1">',
       '<script src="/navigation-loading.js?v=1" defer></script>'
-    ].join("\\n");
+    ].join("\n");
     const output = html.includes("</head>")
-      ? html.replace("</head>", assets + "\\n</head>")
+      ? html.replace("</head>", assets + "\n</head>")
       : html;
     res.type("html").send(output);
   } catch (error) {

@@ -14,6 +14,7 @@ const PORT = Number(process.env.GATEWAY_PORT || 3000);
 const authTarget = process.env.AUTH_SERVICE_URL || "http://127.0.0.1:4001";
 const notificationsTarget = process.env.NOTIFICATIONS_SERVICE_URL || "http://127.0.0.1:4002";
 const usersTarget = process.env.USERS_SERVICE_URL || "http://127.0.0.1:4003";
+const reservationsTarget = process.env.RESERVATIONS_SERVICE_URL || "http://127.0.0.1:4004";
 
 app.disable("x-powered-by");
 
@@ -58,6 +59,24 @@ const usersProxy = createProxyMiddleware({
     error: (_error, _req, res) => {
       if (res && typeof res.status === "function") {
         res.status(502).json({ erro: "Serviço de usuários indisponível." });
+      }
+    },
+  },
+});
+
+
+const reservationsProxy = createProxyMiddleware({
+  target: reservationsTarget,
+  changeOrigin: true,
+  ws: false,
+  pathFilter: (requestPath) => {
+    const pathname = requestPath.split("?")[0];
+    return pathname === "/api/reservas" || pathname.startsWith("/api/reservas/");
+  },
+  on: {
+    error: (_error, _req, res) => {
+      if (res && typeof res.status === "function") {
+        res.status(502).json({ erro: "Serviço de reservas indisponível." });
       }
     },
   },
@@ -108,6 +127,7 @@ const notificationsProxy = createProxyMiddleware({
 // Notificações são encaminhadas ao serviço próprio antes das rotas legadas de auth.
 app.use(notificationsProxy);
 app.use(usersProxy);
+app.use(reservationsProxy);
 app.use(authProxy);
 
 // O frontend fica em uma única pasta (public). Estas rotas preservam os
@@ -155,4 +175,5 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`Auth Service target: ${authTarget}`);
   console.log(`Notifications Service target: ${notificationsTarget}`);
   console.log(`Users Service target: ${usersTarget}`);
+  console.log(`Reservations Service target: ${reservationsTarget}`);
 });

@@ -3,30 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>GoSchool | Lançamentos acadêmicos</title>
+    <title>GoSchool | Área acadêmica</title>
     <link rel="stylesheet" href="/design-system.css" />
     <link rel="stylesheet" href="/global-theme.css?v=2" />
     <link rel="stylesheet" href="/sidebar-theme.css" />
     <script src="/auth.js"></script>
     <script src="/theme.js"></script>
     <style>
-@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap");
-:root{color-scheme:light;--gs-blue-bright:#38b6ff;--gs-blue-logo:#0e8fc7;--gs-blue-dark:#0a6d99;--gs-blue-soft:#e6f5fd;--gs-navy:#0b2341;--gs-bg:#f4f9fd;--gs-surface:#fff;--gs-text-primary:#0b2341;--gs-text-secondary:#4a607a;--gs-text-muted:#6b7f96;--gs-border:#cbe8f8;--gs-radius-sm:8px;--gs-radius:12px;--gs-radius-lg:18px;--gs-shadow-sm:0 2px 8px rgb(11 35 65 / 5%);--gs-shadow:0 8px 24px rgb(11 35 65 / 7%);--gs-transition:200ms cubic-bezier(.25,.8,.25,1);--gs-font-sans:"Open Sans",system-ui,-apple-system,sans-serif;--gs-font-display:"League Spartan",Arial,sans-serif}
-*,*::before,*::after{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:var(--gs-bg);color:var(--gs-text-primary);font-family:var(--gs-font-sans);line-height:1.5;-webkit-font-smoothing:antialiased}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px;width:min(1100px,100%);max-width:none;margin:0 auto;padding:clamp(20px,3.5vw,36px) clamp(16px,3vw,32px) 56px}
-.wrap>header,.wrap>section{grid-column:1/-1}.left-column{display:grid;gap:20px;min-width:0;grid-column:1}#gradeForm{grid-column:2}.wrap>header{margin:0;padding:24px 28px;background:linear-gradient(120deg,var(--gs-surface),var(--gs-blue-soft));border:1px solid var(--gs-border);border-left:5px solid var(--gs-blue-logo);border-radius:var(--gs-radius-lg);box-shadow:var(--gs-shadow-sm)}.wrap>header{position:relative;overflow:hidden;background:linear-gradient(120deg,var(--gs-surface) 0%,var(--gs-blue-soft) 100%)}.wrap>header::after{content:"GS";position:absolute;right:28px;top:54%;transform:translateY(-50%);color:var(--gs-blue-logo);opacity:.07;font:800 clamp(10rem,22vw,18rem)/1 var(--gs-font-display);letter-spacing:-.04em;pointer-events:none}.wrap>header a,.wrap>header h1,.wrap>header p{position:relative;z-index:1}
-.wrap>header a{display:inline-flex;align-items:center;gap:6px;color:var(--gs-blue-dark);text-decoration:none;font-size:13.5px;font-weight:700;transition:color var(--gs-transition),transform var(--gs-transition)}.wrap>header a:hover{color:var(--gs-blue-logo);transform:translateX(-2px)}.wrap>header a:focus-visible{outline:2px solid var(--gs-blue-bright);outline-offset:3px;border-radius:4px}
-.wrap>header h1{margin:10px 0 4px;font:800 clamp(24px,3vw,32px)/1.15 var(--gs-font-display);letter-spacing:-.02em;color:var(--gs-text-primary)}.wrap>header p{margin:0;font-size:14px}
-.card{min-width:0;margin:0;padding:24px 26px;background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);box-shadow:var(--gs-shadow-sm);transition:box-shadow var(--gs-transition)}.card:focus-within{box-shadow:var(--gs-shadow)}.card h2{margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--gs-border);font:800 20px/1.3 var(--gs-font-display);letter-spacing:-.01em;color:var(--gs-text-primary)}.card h3{margin:22px 0 12px;font:700 16px/1.4 var(--gs-font-display);color:var(--gs-blue-dark)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}#attendanceForm .grid,#gradeForm .grid,#noticeForm .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#attendanceForm .grid:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}#attendanceList{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0 20px}
-label{display:grid;gap:6px;min-width:0;font-size:13.5px;font-weight:700;color:var(--gs-text-primary)}input,select,textarea{width:100%;min-height:42px;padding:9px 12px;border:1.5px solid var(--gs-border);border-radius:var(--gs-radius-sm);background:var(--gs-surface);color:var(--gs-text-primary);font:14px/1.4 var(--gs-font-sans);transition:border-color var(--gs-transition),box-shadow var(--gs-transition),background-color var(--gs-transition)}textarea{min-height:104px;resize:vertical}input::placeholder,textarea::placeholder{color:var(--gs-text-muted);opacity:.8}input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disabled){border-color:var(--gs-blue-logo)}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gs-blue-logo);box-shadow:0 0 0 3px rgb(14 143 199 / 16%)}input:disabled,select:disabled,textarea:disabled{opacity:.6;cursor:not-allowed;background:rgb(11 35 65 / 4%)}
-.check{display:flex;align-items:center;align-self:end;gap:10px;min-height:42px;padding:8px 12px;border:1.5px solid var(--gs-border);border-radius:var(--gs-radius-sm);background:var(--gs-bg);font-weight:600;cursor:pointer}.check:hover{border-color:var(--gs-blue-logo);background:var(--gs-blue-soft)}.check input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--gs-blue-logo);cursor:pointer}#noticeForm>label{margin-top:16px}
-button[type=submit]{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-top:20px;padding:0 22px;border:0;border-radius:var(--gs-radius-sm);background:linear-gradient(135deg,var(--gs-blue-logo),var(--gs-blue-dark));color:#fff;font:700 14px var(--gs-font-sans);letter-spacing:.01em;cursor:pointer;box-shadow:0 4px 12px rgb(14 143 199 / 24%);transition:transform var(--gs-transition),box-shadow var(--gs-transition),filter var(--gs-transition)}button[type=submit]:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 16px rgb(14 143 199 / 32%);filter:brightness(1.04)}button[type=submit]:active:not(:disabled){transform:translateY(0)}button[type=submit]:focus-visible{outline:2px solid var(--gs-blue-bright);outline-offset:3px}button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}.muted{color:var(--gs-text-secondary)}[role=status]{min-height:1.4em;margin:12px 0 0;font-size:13.5px;font-weight:600;color:var(--gs-blue-dark)}[role=status]:empty{display:none}
-@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.wrap>header,.wrap>section,.left-column,#gradeForm{grid-column:1}#attendanceForm .grid:first-of-type{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.wrap{padding:14px 12px 32px}.wrap>header{padding:18px 20px}.card{padding:18px 16px}#attendanceForm .grid,#gradeForm .grid,#noticeForm .grid,#attendanceForm .grid:first-of-type,#attendanceList{grid-template-columns:1fr}button[type=submit]{width:100%}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
-    </style>
-  
+@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700&family=Open+Sans:wght@400;500;600;700&display=swap");
+:root{color-scheme:light;--blue:#0e8fc7;--blue-dark:#0a6d99;--bg:#f5f8fb;--surface:#fff;--ink:#172b43;--muted:#64758a;--border:#dce6ee;--radius:12px;--font:"Open Sans",system-ui,sans-serif;--display:"League Spartan",Arial,sans-serif}
+*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{width:min(960px,100%);margin:auto;padding:28px 22px 48px;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.wrap>header,.wrap>section{grid-column:1/-1}.left-column{display:grid;gap:16px;min-width:0;grid-column:1}#gradeForm{grid-column:2}
+.wrap>header{padding:0 0 8px;background:none;border:0;box-shadow:none}.wrap>header a{color:var(--blue-dark);font-size:13px;font-weight:700;text-decoration:none}.wrap>header h1{margin:12px 0 2px;font:700 30px/1.15 var(--display)}.wrap>header p{margin:0;color:var(--muted);font-size:13px}
+.card{min-width:0;margin:0;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 2px 8px rgb(23 43 67 / 4%)}.card h2{margin:0 0 16px;font:700 19px/1.2 var(--display)}.card h3{margin:18px 0 10px;font:700 15px var(--display);color:var(--blue-dark)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#attendanceForm .grid:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}#attendanceList{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+label{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:700;color:var(--ink)}input,select,textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font:13px var(--font)}textarea{min-height:90px;resize:vertical}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgb(14 143 199 / 12%)}
+.muted{color:var(--muted);font-size:12px}.check{display:flex;align-items:center;gap:9px;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:12px;font-weight:600}.check input[type=checkbox]{width:16px;height:16px;min-height:16px;margin:0;accent-color:var(--blue)}#noticeForm>label{margin-top:12px}
+button[type=submit]{min-height:40px;margin-top:14px;padding:0 18px;border:0;border-radius:8px;background:var(--blue-dark);color:#fff;font:700 13px var(--font);cursor:pointer}button[type=submit]:hover{background:var(--blue)}button:disabled{opacity:.55;cursor:not-allowed}
+[role=status]{min-height:1.3em;margin:10px 0 0;color:var(--blue-dark);font-size:12px;font-weight:600}[role=status]:empty{display:none}.optional{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}.optional summary{color:var(--blue-dark);font-size:12px;font-weight:700;cursor:pointer}.optional[open] summary{margin-bottom:12px}.optional .grid{margin-top:10px}
+html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{background:#0b1220;color:#f8fafc}html[data-theme="escuro"] .card{background:#172033;color:#f8fafc;border-color:#334155}html[data-theme="escuro"] .wrap>header h1,html[data-theme="escuro"] .card h2,html[data-theme="escuro"] label{color:#f8fafc}html[data-theme="escuro"] .wrap>header p,html[data-theme="escuro"] .muted{color:#aab8ca}html[data-theme="escuro"] .wrap>header a,html[data-theme="escuro"] .card h3,html[data-theme="escuro"] .optional summary{color:#7dd3fc}html[data-theme="escuro"] input,html[data-theme="escuro"] select,html[data-theme="escuro"] textarea{background:#0f172a;color:#f8fafc;border-color:#475569}html[data-theme="escuro"] .check{background:#0f172a;color:#f8fafc;border-color:#475569}html[data-theme="escuro"] [role=status]{color:#7dd3fc}
+@media(max-width:760px){.wrap{grid-template-columns:1fr;padding:20px 14px 36px}.wrap>header,.wrap>section,.left-column,#gradeForm{grid-column:1}.wrap>header h1{font-size:27px}}@media(max-width:520px){.card{padding:16px}.grid,#attendanceForm .grid:first-of-type,#attendanceList{grid-template-columns:1fr}button[type=submit]{width:100%}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+    </style>  
     <style id="academico-dark-theme-fix">
       html[data-theme="escuro"] { color-scheme: dark; }
       html[data-theme="escuro"] body { background:#0b1220 !important; color:#f8fafc !important; }
@@ -57,7 +54,7 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
         <a href="/professor.html">← Painel do professor</a>
         <h1>Lançamentos acadêmicos</h1>
         <p class="muted">
-          Registre notas, frequência e publique avisos para suas turmas.
+          Notas, chamadas e avisos das suas turmas.
         </p>
       </header>
       <section class="card">
@@ -77,14 +74,14 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
       </section>
       <div class="left-column">
       <form id="attendanceForm" class="card">
-        <h2>Chamada da turma</h2><p class="muted">Marque a presença de cada aluno e salve a chamada inteira de uma vez.</p>
+        <h2>Chamada da turma</h2><p class="muted">Registre a presença da turma em uma única etapa.</p>
         <div class="grid"><label>Disciplina<input id="callDisc" maxlength="80" required /></label><label>Período letivo<input id="callPeriod" maxlength="20" placeholder="Ex.: 1º bimestre" required /></label><label>Data da aula<input id="callDate" type="date" required /></label></div>
         <div class="check" style="margin:14px 0"><input id="markAll" type="checkbox" checked /><label for="markAll" style="display:block">Marcar todos como presentes</label></div>
         <div id="attendanceList" class="grid" aria-live="polite"><p class="muted">Selecione uma turma para carregar os alunos.</p></div>
-        <button type="submit">Salvar chamada completa</button><p id="attendanceMsg" role="status"></p>
+        <button type="submit">Salvar chamada</button><p id="attendanceMsg" role="status"></p>
       </form>
       <form id="noticeForm" class="card">
-        <h2>Publicar aviso importante</h2>
+        <h2>Novo aviso</h2>
         <div class="grid">
           <label
             >Destinatário<select id="noticeTarget">
@@ -109,7 +106,7 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
       </form>
       </div>
       <form id="gradeForm" class="card">
-        <h2>Nota e frequência do período</h2>
+        <h2>Registrar notas</h2>
         <div class="grid">
           <label
             >Disciplina<input id="disciplina" maxlength="80" required /></label
@@ -138,8 +135,8 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
               required
           /></label>
         </div>
-        <p class="muted">A média mínima definida pela administração é aplicada automaticamente aos alertas de recuperação.</p>
-        <h3>Avaliação (opcional)</h3>
+        <p class="muted">A média mínima da escola é considerada automaticamente.</p>
+        <details class="optional"><summary>Adicionar avaliação (opcional)</summary>
         <div class="grid">
           <label
             >Descrição<input
@@ -156,7 +153,7 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
               step=".01" /></label
           ><label>Data<input id="avData" type="date" /></label>
         </div>
-        <h3>Frequência detalhada (opcional)</h3>
+        </details><details class="optional"><summary>Registrar uma aula específica (opcional)</summary>
         <div class="grid">
           <label>Data da aula<input id="freqData" type="date" /></label
           ><label class="check"
@@ -164,7 +161,7 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
             aula</label
           >
         </div>
-        <button type="submit">Salvar lançamento</button>
+        </details><button type="submit">Salvar notas</button>
         <p id="gradeMsg" role="status"></p>
       </form>
     </main>

@@ -1,0 +1,15 @@
+/* Navegação administrativa organizada em grupos expansíveis. */
+.admin-nav-group{display:grid;gap:3px;margin:2px 0}
+.admin-nav-group-trigger{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;width:100%!important;min-height:42px!important;padding:0 14px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:rgb(255 255 255 / 72%)!important;font:inherit!important;font-size:12px!important;font-weight:750!important;letter-spacing:.045em!important;text-align:left!important;text-transform:uppercase!important;cursor:pointer!important;box-shadow:none!important}
+.admin-nav-group-trigger:hover{background:rgb(255 255 255 / 7%)!important;color:#fff!important}
+.admin-nav-group-trigger:focus-visible{outline:2px solid #38b6ff!important;outline-offset:2px}
+.admin-nav-group-title{min-width:0}
+.admin-nav-chevron{font-size:17px;line-height:1;transition:transform .18s ease;color:rgb(255 255 255 / 55%)}
+.admin-nav-group-trigger[aria-expanded="true"] .admin-nav-chevron{transform:rotate(180deg);color:#38b6ff}
+.admin-nav-group-items{display:grid;gap:3px;padding:2px 0 7px 10px}
+.admin-nav-group-items[hidden]{display:none!important}
+.admin-nav-group-items .menu-item{min-height:41px!important;padding:0 12px!important;font-size:13px!important;border-radius:9px!important}
+.admin-nav-group-items .menu-item>span:first-child{font-size:18px!important}
+.admin-nav-group.is-active>.admin-nav-group-trigger{color:#38b6ff!important}
+.admin-nav-group-items .menu-item.active{background:rgb(56 182 255 / 16%)!important;color:#38b6ff!important}
+@media(max-height:720px){.admin-nav-group-trigger{min-height:37px!important}.admin-nav-group-items .menu-item{min-height:37px!important}}

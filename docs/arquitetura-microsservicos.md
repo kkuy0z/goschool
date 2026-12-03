@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O repositório possui dois serviços implantados: `gateway` e `auth-service`. O `auth-service` foi organizado internamente em `infrastructure/`, `notifications/` e `workers/`, mas ainda concentra as rotas HTTP de autenticação, usuários, cardápio, reservas, notificações, configurações, desperdício, estoque e importação DED em `src/server.js`. Portanto, a arquitetura está em uma etapa de transição: a separação de pastas e responsabilidades internas foi iniciada, mas os domínios ainda não são todos microsserviços independentes. A interface PWA permanece em `public/`.
+O repositório possui três processos de backend: `gateway`, `auth-service` e `notifications-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `auth-service` ainda concentra usuários/turmas, cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
 
 A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes até que cada domínio esteja migrado e validado.
 
@@ -15,7 +15,8 @@ public/                         # PWA: páginas, estilos, scripts e assets
   pwa-register.js
 services/
   gateway/                      # entrada HTTP, roteamento e arquivos da PWA
-  auth-service/                 # identidade, sessão e autorização
+  auth-service/                 # identidade, sessão e rotas ainda não extraídas
+  notifications-service/        # central de notificações e Web Push
   users-service/                # usuários, perfis e turmas
   academic-service/             # dados acadêmicos e importação DED
   meals-service/                # cardápio e worker
@@ -45,8 +46,9 @@ tests/                          # testes unitários e integração
 - [x] Criar manifesto, ícone e service worker inicial para o shell público.
 - [ ] Registrar o service worker em todas as páginas HTML servidas.
 - [x] Organizar workers, infraestrutura de mensageria e notificações em módulos internos do auth-service.
-- [ ] Extrair domínios do backend em processos independentes e mover dependências.
-- [ ] Configurar roteamento do gateway para cada serviço.
+- [x] Extrair central de notificações e Web Push para processo independente.
+- [x] Configurar roteamento do Gateway para notifications-service.
+- [ ] Extrair usuários/turmas, acadêmico/DED, cardápio, reservas, configurações, desperdício e estoque.
 - [ ] Adicionar testes de contrato, saúde e integração.
 - [ ] Validar instalação, atualização e funcionamento offline em Edge e Firefox.
 

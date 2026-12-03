@@ -62,14 +62,14 @@
   </aside>
   <main class="privacy-main">
     <header class="top-header">
-      <div class="header-title"><h1>Solicitações de privacidade</h1><p>Analise pedidos de correção, exclusão ou anonimização de dados.</p></div>
+      <div class="header-title"><h1>Solicitações de privacidade</h1><p>Analise correções de dados e solicitações de encerramento de conta.</p></div>
     </header>
     <div class="privacy-content">
       <section class="privacy-panel">
         <h2>Solicitações recebidas</h2>
         <div class="privacy-toolbar">
           <label>Tipo
-            <select id="filterTipo"><option value="">Todos os tipos</option><option value="correcao">Correção de dados</option><option value="exclusao">Exclusão / anonimização</option></select>
+            <select id="filterTipo"><option value="">Todos os tipos</option><option value="correcao">Correção de dados</option><option value="exclusao">Encerramento de conta</option></select>
           </label>
           <label>Status
             <select id="filterStatus"><option value="">Todos os status</option><option value="recebida">Recebida</option><option value="em_analise">Em análise</option><option value="atendida">Atendida</option><option value="indeferida">Indeferida</option></select>
@@ -109,7 +109,7 @@
     "use strict";
     const $ = (id) => document.getElementById(id);
     const labels = { recebida:"Recebida", em_analise:"Em análise", atendida:"Atendida", indeferida:"Indeferida" };
-    const types = { correcao:"Correção de dados", exclusao:"Exclusão / anonimização" };
+    const types = { correcao:"Correção de dados", exclusao:"Encerramento de conta" };
     let selectedRequest = null;
     let requests = [];
     const date = (value) => value ? new Date(value).toLocaleString("pt-BR") : "—";

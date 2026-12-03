@@ -242,6 +242,25 @@ async function testAuthAndUsers() {
   turmaId = Number(createClass.data.id);
   assert.ok(turmaId > 0);
 
+  const testEmail = "ci-e2e-created-" + Date.now() + "@aluno.mg.gov.br";
+  const createdUser = await api("POST", "/api/admin/usuarios", admin, {
+    nome: "Aluno temporário E2E",
+    email: testEmail,
+    tipo: "aluno",
+    turma_id: turmaId,
+    consentimento: true,
+    responsavelNome: "Responsável E2E",
+    responsavelVinculo: "Responsável legal",
+  });
+  expectStatus(createdUser, 201, "Usuários: cadastrar aluno com consentimento");
+  const [newUserRows] = await db.execute("SELECT id FROM usuarios WHERE email=?", [testEmail]);
+  assert.equal(newUserRows.length, 1);
+  const usersList = await api("GET", "/api/admin/usuarios", admin);
+  expectStatus(usersList, 200, "Usuários: listar cadastros");
+  assert.ok(usersList.data.usuarios.some((item) => item.email === testEmail));
+  const deleteUser = await api("DELETE", "/api/admin/usuarios/" + newUserRows[0].id, admin, {});
+  expectStatus(deleteUser, 200, "Usuários: excluir cadastro temporário");
+
   const list = await api("GET", "/api/admin/turmas", admin);
   expectStatus(list, 200, "Usuários: listar turmas");
   assert.ok(list.data.turmas.some((item) => Number(item.id) === turmaId));

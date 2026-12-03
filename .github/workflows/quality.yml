@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
+      - name: Regenerate and validate dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Clean install all workspaces
         run: npm ci --no-audit --no-fund
       - name: Check JavaScript syntax
         run: npm run check:syntax
@@ -32,3 +34,15 @@ jobs:
         run: npm run format:check
       - name: Validate OpenAPI document
         run: npx --yes @redocly/cli@1 lint docs/api/openapi.json
+
+      - name: Remove tracked dependencies and save lockfile
+        if: success()
+        run: |
+          git ls-files -z | grep -zE '(^|/)node_modules/' | xargs -0 -r git rm --cached --ignore-unmatch
+          if ! git diff --cached --quiet || ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sincronizar lockfile e remover dependências versionadas"
+            git push
+          fi

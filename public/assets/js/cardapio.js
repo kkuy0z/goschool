@@ -48,7 +48,11 @@ function configurarAbas() {
         item.hidden = !permitted.includes(role);
     });
     const backLink = document.getElementById('nav-back-panel');
-    const destinations = { ALUNO: '/aluno.html', PROFESSOR: '/professor.html', ADM: '/adm.html' };
+    const destinations = {
+      ALUNO: '/perfis/aluno/aluno.html',
+      PROFESSOR: '/perfis/professor/professor.html',
+      ADM: '/perfis/administrador/adm.html'
+    };
     if (backLink) backLink.href = destinations[currentUserRole] || '/';
 }
 

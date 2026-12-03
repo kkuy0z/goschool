@@ -532,6 +532,8 @@ async function cleanup() {
       await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao='Teste CI E2E'");
+      await db.execute("DELETE FROM refeicoes WHERE nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%'");
+      await db.execute("DELETE FROM cardapio_importacoes WHERE arquivo_nome LIKE 'ci-e2e-cardapio-%'");
       await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
       await db.execute("DELETE FROM estoque_itens WHERE nome LIKE 'Item CI E2E %'");
       await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);

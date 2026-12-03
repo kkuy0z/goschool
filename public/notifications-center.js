@@ -247,5 +247,14 @@
       }
     });
     load();
+
+    // Atualiza o contador e os avisos sem exigir que a pessoa recarregue a página.
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 60000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") load();
+    });
   });
 })();

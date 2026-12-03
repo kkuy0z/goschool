@@ -36,55 +36,13 @@
       </div>
 
       <nav class="menu">
-        <a
-          href="/adm.html"
-          class="menu-item active"
-          id="nav-dashboard"
-          aria-current="page"
-        >
-          <span aria-hidden="true">▦</span>
-          <span>Dashboard</span>
-        </a>
-
-        <a href="/usuarios.html" class="menu-item" id="nav-usuarios">
-          <span aria-hidden="true">♙</span>
-          <span>Usuários</span>
-        </a>
-
-        <a href="/cadastro.html" class="menu-item" id="nav-cadastro">
-          <span aria-hidden="true">＋</span>
-          <span>Cadastro institucional</span>
-        </a>
-
-        <a href="/cardapio.html" class="menu-item" id="nav-cardapio">
-          <span aria-hidden="true">☷</span>
-          <span>Cardápio</span>
-        </a>
-
-        <a href="/reservas.html" class="menu-item" id="nav-reservas">
-          <span aria-hidden="true">▣</span>
-          <span>Reservas</span>
-        </a>
-
-        <a href="/desperdicio.html" class="menu-item" id="nav-desperdicio">
-          <span aria-hidden="true">♻</span>
-          <span>Desperdício</span>
-        </a>
-
-        <a href="/turmas.html" class="menu-item" id="nav-turmas"><span aria-hidden="true">▤</span><span>Turmas</span></a>
-
-        <a href="/estoque.html" class="menu-item" id="nav-estoque"><span aria-hidden="true">▣</span><span>Estoque</span></a>
-
-        <a href="/ded-importar.html" class="menu-item" id="nav-ded"><span aria-hidden="true">⇧</span><span>Importar do DED</span></a>
-        <a href="/academico-admin.html" class="menu-item" id="nav-academico"><span aria-hidden="true">▥</span><span>Acadêmico</span></a>
-        <a href="/academico-vinculos.html" class="menu-item" id="nav-academico-vinculos"><span aria-hidden="true">⇄</span><span>Vínculos acadêmicos</span></a>
-
-        <a href="/privacidade-admin.html" class="menu-item" id="nav-privacidade"><span aria-hidden="true">⚖</span><span>Privacidade / LGPD</span></a>
-
-        <a href="/config.html" class="menu-item" id="nav-config">
-          <span aria-hidden="true">⚙</span>
-          <span>Configurações</span>
-        </a>
+        <a href="/adm.html" class="menu-item active" id="nav-dashboard" aria-current="page"><span aria-hidden="true">▦</span><span>Visão geral</span></a>
+        <a href="/admin-area.html?area=pessoas" class="menu-item"><span aria-hidden="true">♙</span><span>Gestão de pessoas</span></a>
+        <a href="/admin-area.html?area=academica" class="menu-item"><span aria-hidden="true">▤</span><span>Gestão acadêmica</span></a>
+        <a href="/admin-area.html?area=alimentacao" class="menu-item"><span aria-hidden="true">☷</span><span>Alimentação e estoque</span></a>
+        <a href="/admin-area.html?area=reservas" class="menu-item"><span aria-hidden="true">▣</span><span>Reservas</span></a>
+        <a href="/admin-area.html?area=privacidade" class="menu-item"><span aria-hidden="true">⚖</span><span>Privacidade e segurança</span></a>
+        <a href="/admin-area.html?area=configuracoes" class="menu-item"><span aria-hidden="true">⚙</span><span>Configurações</span></a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -225,32 +183,32 @@
           </header>
 
           <div class="shortcut-grid" aria-label="Atalhos principais">
-            <a class="shortcut-card" href="/cadastro.html">
+            <a class="shortcut-card" href="/admin-area.html?area=pessoas&tab=cadastro">
               <span class="shortcut-symbol" aria-hidden="true">＋</span>
               <span class="shortcut-copy"><strong>Cadastrar usuário</strong><small>Adicionar aluno ou profissional</small></span>
               <span class="shortcut-arrow" aria-hidden="true">↗</span>
             </a>
-            <a class="shortcut-card" href="/usuarios.html">
+            <a class="shortcut-card" href="/admin-area.html?area=pessoas&tab=usuarios">
               <span class="shortcut-symbol" aria-hidden="true">♙</span>
               <span class="shortcut-copy"><strong>Gerenciar usuários</strong><small>Consultar perfis e acessos</small></span>
               <span class="shortcut-arrow" aria-hidden="true">↗</span>
             </a>
-            <a class="shortcut-card" href="/cardapio.html">
+            <a class="shortcut-card" href="/admin-area.html?area=alimentacao&tab=cardapio">
               <span class="shortcut-symbol" aria-hidden="true">☷</span>
               <span class="shortcut-copy"><strong>Cardápio escolar</strong><small>Organizar refeições e ingredientes</small></span>
               <span class="shortcut-arrow" aria-hidden="true">↗</span>
             </a>
-            <a class="shortcut-card" href="/reservas.html">
+            <a class="shortcut-card" href="/admin-area.html?area=reservas">
               <span class="shortcut-symbol" aria-hidden="true">▣</span>
               <span class="shortcut-copy"><strong>Reservas</strong><small>Acompanhar solicitações</small></span>
               <span class="shortcut-arrow" aria-hidden="true">↗</span>
             </a>
-            <a class="shortcut-card" href="/desperdicio.html">
+            <a class="shortcut-card" href="/admin-area.html?area=alimentacao&tab=desperdicio">
               <span class="shortcut-symbol" aria-hidden="true">♻</span>
               <span class="shortcut-copy"><strong>Desperdício</strong><small>Consultar registros e indicadores</small></span>
               <span class="shortcut-arrow" aria-hidden="true">↗</span>
             </a>
-            <a class="shortcut-card" href="/config.html">
+            <a class="shortcut-card" href="/admin-area.html?area=configuracoes">
               <span class="shortcut-symbol" aria-hidden="true">⚙</span>
               <span class="shortcut-copy"><strong>Configurações</strong><small>Preferências institucionais</small></span>
               <span class="shortcut-arrow" aria-hidden="true">↗</span>
@@ -364,7 +322,7 @@
               <h2 id="usuarios-recentes-title">Usuários cadastrados</h2>
             </div>
 
-            <a href="/usuarios.html" class="btn-secondary btn-sm">
+            <a href="/admin-area.html?area=pessoas&tab=usuarios" class="btn-secondary btn-sm">
               Ver todos
             </a>
           </header>

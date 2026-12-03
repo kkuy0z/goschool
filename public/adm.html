@@ -587,7 +587,7 @@
             carregarUsuariosRecentes(),
           ]);
 
-          if (status) status.textContent = "Usuários atualizados. Reservas e desperdício aguardam integração com a API.";
+          if (status) status.textContent = "As informações de usuários foram atualizadas. As áreas de reservas e desperdício ainda não estão disponíveis.";
         } finally {
           dashboardLoading = false;
 
@@ -603,7 +603,7 @@
         if (!response.ok) throw new Error("Falha ao consultar usuários");
         const data = await response.json();
         if (!data.sucesso || !Array.isArray(data.usuarios)) {
-          throw new Error("A API não retornou uma lista de usuários válida");
+          throw new Error("Não foi possível carregar a lista de usuários. Tente novamente.");
         }
         return data.usuarios;
       }

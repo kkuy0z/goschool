@@ -95,17 +95,10 @@ const authLimiter = rateLimit({
   },
 });
 
-const heavyWriteLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 15,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { sucesso: false, erro: "Limite atingido. Aguarde 1 minuto." },
-});
+
 
 app.use("/api/", generalLimiter);
 app.use("/auth/google/callback", authLimiter);
-app.use("/api/ded/importacoes", heavyWriteLimiter);
 
 const allowedDomains = new Set(["aluno.mg.gov.br", "educacao.mg.gov.br"]);
 

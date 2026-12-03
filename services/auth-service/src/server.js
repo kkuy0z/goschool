@@ -1089,6 +1089,12 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
       "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
       [usuarioId, "alergia", titulo, mensagem, chave],
     );
+    await pushNotifications.sendToUser(pool, usuarioId, {
+      title: titulo,
+      body: mensagem,
+      tag: chave,
+      url: "/aluno.html"
+    });
   }
   return resultado;
 }
@@ -3430,6 +3436,12 @@ app.post(
             eventKey,
           ],
         );
+        await pushNotifications.sendToUser(pool, alunoId, {
+          title: "Atenção: risco de recuperação",
+          body: "Sua nota ou frequência em " + disciplina + " está abaixo do limite de atenção. Consulte seu professor.",
+          tag: eventKey,
+          url: "/aluno.html"
+        });
       } else {
         // Remove o alerta ativo quando o lançamento deixa de indicar risco.
         await conn.execute(
@@ -3619,6 +3631,12 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
         "INSERT INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'aviso_docente',?,?,?,?)",
         [student.id, disciplina, titulo, mensagem, "aviso:" + created.insertId],
       );
+      await pushNotifications.sendToUser(pool, student.id, {
+        title: titulo,
+        body: mensagem,
+        tag: "aviso:" + created.insertId,
+        url: "/aluno.html"
+      });
     }
     await enqueueOutboxEvent(conn, {
       chaveEvento: "academico.aviso:" + created.insertId,

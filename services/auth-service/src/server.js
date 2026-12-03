@@ -12,10 +12,6 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const jwt = require("jsonwebtoken");
 const mysql = require("mysql2/promise");
-const multer = require("multer");
-const XLSX = require("xlsx");
-const amqp = require("amqplib");
-const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -420,65 +416,6 @@ app.post("/api/logout", (_req, res) => {
   });
 });
 
-async function requireAdmin(req, res, next) {
-  try {
-    if (!JWT_SECRET) {
-      return res.status(503).json({
-        erro: "Autenticação não configurada.",
-      });
-    }
-
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-
-    const [rows] = await pool.execute(
-      `SELECT id, tipo, ativo
-       FROM usuarios
-       WHERE id = ?
-       LIMIT 1`,
-      [claims.sub],
-    );
-
-    const user = rows[0];
-
-    if (!user || !user.ativo) {
-      return res.status(401).json({
-        erro: "Sessão inválida ou conta inativa.",
-      });
-    }
-
-    if (user.tipo !== "adm") {
-      return res.status(403).json({
-        erro: "Apenas a Coordenação pode cadastrar usuários.",
-      });
-    }
-
-    req.auth = claims;
-    return next();
-  } catch {
-    return res.status(401).json({
-      erro: "Faça login com uma conta administrativa.",
-    });
-  }
-}
-
-function diaAtualCardapio() {
-  const dia = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    timeZone: "America/Sao_Paulo",
-  })
-    .format(new Date())
-    .toLowerCase();
-  return {
-    monday: "segunda",
-    tuesday: "terca",
-    wednesday: "quarta",
-    thursday: "quinta",
-    friday: "sexta",
-    saturday: "sabado",
-  }[dia];
-}
 
 
 app.listen(PORT, () => {

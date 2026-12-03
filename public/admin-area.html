@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102a43">
+<title>GoSchool | Administração</title>
+<link rel="stylesheet" href="/global-theme.css?v=1">
+<link rel="stylesheet" href="/admin-sidebar.css?v=4">
+<script src="/theme.js"></script>
+<script src="/auth.js"></script>
+<script src="/api.js"></script>
+<script src="/pwa-register.js" defer></script>
+<style>
+:root{--area-blue:#087fae}
+body{margin:0;background:var(--gs-background,#f4f7fb);color:var(--gs-text-primary,#142033);font-family:system-ui,sans-serif}
+.admin-area-main{width:calc(100% - 256px);margin-left:256px;min-height:100vh;padding:30px;box-sizing:border-box}
+.area-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 22px}
+.area-heading h1{margin:0;font-size:clamp(1.5rem,2.5vw,2rem);letter-spacing:-.03em}
+.area-heading p{margin:7px 0 0;color:var(--gs-text-secondary,#64748b)}
+.area-tabs{display:flex;gap:7px;flex-wrap:wrap;padding:8px;margin:0 0 14px;background:var(--gs-surface,#fff);border:1px solid var(--gs-border,#dbe5ef);border-radius:13px}
+.area-tab{min-height:40px;padding:9px 15px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--gs-text-secondary,#52657a);font:inherit;font-size:.9rem;font-weight:650;cursor:pointer}
+.area-tab:hover{background:var(--gs-background,#f4f7fb)}
+.area-tab[aria-selected="true"]{background:#e5f4fb;border-color:#b9e2f4;color:#075985}
+html[data-theme="escuro"] .area-tab[aria-selected="true"]{background:#173b55;border-color:#285673;color:#b9e8ff}
+.area-frame-wrap{overflow:hidden;border:1px solid var(--gs-border,#dbe5ef);border-radius:15px;background:var(--gs-surface,#fff);box-shadow:0 8px 26px #102a4310}
+#moduleFrame{display:block;width:100%;height:calc(100vh - 190px);min-height:680px;border:0;background:var(--gs-background,#f4f7fb)}
+.area-loading{padding:16px 20px;color:var(--gs-text-secondary,#64748b);font-size:.9rem}
+@media(max-width:760px){.admin-area-main{width:100%;margin:0;padding:70px 12px 20px}.area-heading{padding-left:48px}.area-tabs{flex-wrap:nowrap;overflow-x:auto}.area-tab{white-space:nowrap}#moduleFrame{height:calc(100vh - 220px);min-height:620px}}
+</style>
+</head>
+<body class="admin-sidebar-enabled">
+<aside class="admin-shared-sidebar" id="sidebar" aria-label="Navegação principal">
+ <div class="logo"><a href="/adm.html" aria-label="GoSchool - início do painel"><img src="/logo-simplificada.png" alt="GoSchool"></a></div>
+ <nav class="menu">
+  <a href="/adm.html" class="menu-item"><span aria-hidden="true">▦</span><span>Visão geral</span></a>
+  <a href="/admin-area.html?area=pessoas" class="menu-item" data-area="pessoas"><span aria-hidden="true">♙</span><span>Gestão de pessoas</span></a>
+  <a href="/admin-area.html?area=academica" class="menu-item" data-area="academica"><span aria-hidden="true">▤</span><span>Gestão acadêmica</span></a>
+  <a href="/admin-area.html?area=alimentacao" class="menu-item" data-area="alimentacao"><span aria-hidden="true">☷</span><span>Alimentação e estoque</span></a>
+  <a href="/admin-area.html?area=reservas" class="menu-item" data-area="reservas"><span aria-hidden="true">▣</span><span>Reservas</span></a>
+  <a href="/admin-area.html?area=privacidade" class="menu-item" data-area="privacidade"><span aria-hidden="true">⚖</span><span>Privacidade e segurança</span></a>
+  <a href="/admin-area.html?area=configuracoes" class="menu-item" data-area="configuracoes"><span aria-hidden="true">⚙</span><span>Configurações</span></a>
+ </nav>
+ <div class="sidebar-bottom"><div class="usuario"><div class="usuario-icon" aria-hidden="true">♙</div><span id="adminAreaUser">Administrador</span></div><button class="sair" id="adminAreaLogout" type="button">↪ Sair</button></div>
+</aside>
+<div class="admin-sidebar-overlay" id="sidebarOverlay" hidden></div>
+<button class="admin-sidebar-toggle" id="hamburgerBtn" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">☰</button>
+<main class="admin-area-main">
+ <header class="area-heading"><div><h1 id="areaTitle">Gestão administrativa</h1><p id="areaDescription">Acesse as ferramentas relacionadas em uma única área.</p></div></header>
+ <nav class="area-tabs" id="areaTabs" role="tablist" aria-label="Seções da área"></nav>
+ <div class="area-frame-wrap"><div class="area-loading" id="areaLoading" role="status">Abrindo módulo…</div><iframe id="moduleFrame" title="Módulo administrativo" loading="eager"></iframe></div>
+</main>
+<script>
+"use strict";
+const AREAS={
+ pessoas:{title:"Gestão de pessoas",description:"Cadastros, consulta de usuários e controle de acesso.",tabs:[
+  {id:"usuarios",label:"Usuários",url:"/usuarios.html"},
+  {id:"cadastro",label:"Cadastro institucional",url:"/cadastro.html"}]},
+ academica:{title:"Gestão acadêmica",description:"Organização das turmas, dados do DED e configuração acadêmica.",tabs:[
+  {id:"turmas",label:"Turmas",url:"/turmas.html"},
+  {id:"ded",label:"Importar do DED",url:"/ded-importar.html"},
+  {id:"academico",label:"Configuração acadêmica",url:"/academico-admin.html"},
+  {id:"vinculos",label:"Vínculos acadêmicos",url:"/academico-vinculos.html"}]},
+ alimentacao:{title:"Alimentação e estoque",description:"Cardápio, ingredientes, movimentações e indicadores de desperdício.",tabs:[
+  {id:"cardapio",label:"Cardápio",url:"/cardapio.html"},
+  {id:"estoque",label:"Estoque",url:"/estoque.html"},
+  {id:"desperdicio",label:"Desperdício",url:"/desperdicio.html"}]},
+ reservas:{title:"Reservas",description:"Gerencie espaços, equipamentos e acompanhe a ocupação.",tabs:[
+  {id:"reservas",label:"Reservas",url:"/reservas.html"}]},
+ privacidade:{title:"Privacidade e segurança",description:"Atenda solicitações e gerencie as obrigações de proteção de dados.",tabs:[
+  {id:"lgpd",label:"Solicitações LGPD",url:"/privacidade-admin.html"}]},
+ configuracoes:{title:"Configurações",description:"Preferências e dados da conta administrativa.",tabs:[
+  {id:"config",label:"Configurações",url:"/config.html"}]}
+};
+const params=new URLSearchParams(location.search);
+const areaKey=AREAS[params.get("area")]?params.get("area"):"pessoas";
+const area=AREAS[areaKey];
+const tabs=document.getElementById("areaTabs");
+const frame=document.getElementById("moduleFrame");
+const loading=document.getElementById("areaLoading");
+document.getElementById("areaTitle").textContent=area.title;
+document.getElementById("areaDescription").textContent=area.description;
+document.querySelectorAll("[data-area]").forEach(a=>{if(a.dataset.area===areaKey){a.classList.add("active");a.setAttribute("aria-current","page")}});
+function openTab(id,updateUrl=true){
+ const tab=area.tabs.find(x=>x.id===id)||area.tabs[0];
+ tabs.querySelectorAll("button").forEach(b=>{const active=b.dataset.tab===tab.id;b.setAttribute("aria-selected",String(active));b.classList.toggle("active",active)});
+ loading.hidden=false;frame.title=tab.label;
+ frame.src=tab.url+"?embed=1";
+ if(updateUrl){const next=new URL(location.href);next.searchParams.set("tab",tab.id);history.replaceState(null,"",next)}
+}
+area.tabs.forEach(tab=>{const b=document.createElement("button");b.type="button";b.className="area-tab";b.role="tab";b.dataset.tab=tab.id;b.textContent=tab.label;b.addEventListener("click",()=>openTab(tab.id));tabs.append(b)});
+frame.addEventListener("load",()=>{
+ loading.hidden=true;
+ try{
+  const doc=frame.contentDocument;
+  if(!doc)return;
+  if(!doc.getElementById("admin-embed-layout")){
+   const style=doc.createElement("style");style.id="admin-embed-layout";
+   style.textContent=`
+    html,body{min-height:100%;margin:0!important}
+    body{display:block!important;padding:0!important}
+    .admin-shared-sidebar,.sidebar,.admin-sidebar-toggle,.admin-sidebar-overlay,#sidebarOverlay{display:none!important}
+    body.admin-sidebar-enabled>main,body.admin-sidebar-enabled>main.wrap,body.admin-sidebar-enabled main.main-content,body.admin-sidebar-page>main,main.main-content,main.wrap,main.enrollment-main,.privacy-main,.reserva-shell{width:100%!important;max-width:none!important;margin:0!important;left:auto!important}
+    .privacy-content{padding:20px!important}
+    .wrap{width:100%!important;max-width:none!important;box-sizing:border-box}
+    .wrap>header,.wrap>.top{margin:0 0 18px!important}
+    .reserva-body{max-width:none!important}
+    .admin-area-embed-hide{display:none!important}
+    `;
+   doc.head.append(style);
+  }
+ }catch(e){console.warn("Não foi possível ajustar a visualização incorporada.",e)}
+});
+async function init(){
+ const ok=await Auth.init({requireAuth:true,allowedRoles:["adm"]});
+ if(!ok)return;
+ try{const user=await Auth.verifySession();if(user?.nome)document.getElementById("adminAreaUser").textContent=user.nome}catch{}
+}
+document.getElementById("adminAreaLogout").addEventListener("click",()=>Auth.logout());
+const sidebar=document.getElementById("sidebar"),overlay=document.getElementById("sidebarOverlay"),toggle=document.getElementById("hamburgerBtn");
+function closeMenu(){sidebar.classList.remove("open");overlay.hidden=true;document.body.classList.remove("menu-open");toggle.setAttribute("aria-expanded","false")}
+toggle.addEventListener("click",()=>{const open=!sidebar.classList.contains("open");sidebar.classList.toggle("open",open);overlay.hidden=!open;document.body.classList.toggle("menu-open",open);toggle.setAttribute("aria-expanded",String(open))});
+overlay.addEventListener("click",closeMenu);
+init();
+openTab(params.get("tab"),false);
+</script>
+</body>
+</html>

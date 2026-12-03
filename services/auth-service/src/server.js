@@ -15,11 +15,11 @@ const mysql = require("mysql2/promise");
 const multer = require("multer");
 const XLSX = require("xlsx");
 const amqp = require("amqplib");
-const { enqueueOutboxEvent } = require("./outbox");
-const { startOutboxWorker } = require("./outbox-worker");
-const { startChamadaConsumer } = require("./chamada-consumer");
+const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
+const { startOutboxWorker } = require("./workers/outbox-worker");
+const { startChamadaConsumer } = require("./workers/chamada-consumer");
 const { OAuth2Client } = require("google-auth-library");
-const pushNotifications = require("./push-notifications");
+const pushNotifications = require("./notifications/push-notifications");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.AUTH_PORT || 4001);

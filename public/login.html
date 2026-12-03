@@ -145,6 +145,10 @@
               message: "Preparando seu ambiente escolar e carregando seu painel...",
               eyebrow: "AUTENTICAÇÃO CONCLUÍDA"
             });
+            // Aguarda o navegador desenhar a tela de carregamento antes de sair do login.
+            await new Promise((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(resolve));
+            });
             window.location.replace(data.destino || "/");
           } catch (error) {
             setStatus(

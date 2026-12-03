@@ -109,7 +109,7 @@
                         <strong>Atalhos rápidos</strong>
                         <button type="button" class="shortcut-button" data-auth-role="ALUNO,ADM" onclick="switchTab('restrictions')"><span aria-hidden="true">⚑</span> Restrições</button>
                         <a class="shortcut-button" id="shortcut-profile-allergies" href="/config.html?tab=alergias"><span aria-hidden="true">♙</span> Meu perfil — registrar alergias</a>
-                        <button type="button" class="shortcut-button" data-auth-role="adm" onclick="abrirGerenciarCardapio()"><span aria-hidden="true">⚙</span> Gerenciar cardápio</button>
+                        <button type="button" class="shortcut-button" data-auth-role="adm" onclick="abrirGerenciarCardapio()"><span aria-hidden="true">⚙</span> Editar cardápio</button>
                     </div>
                 </section>
             </section>
@@ -139,7 +139,7 @@
             </section>
 
             <!-- MODAL: GERENCIAR CARDÁPIO -->
-            <section id="tab-settings" class="modal-overlay admin-manage-modal" aria-labelledby="settings-title" hidden data-auth-role="adm"><div class="modal-box admin-manage-box" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div class="modal-header"><div><h2 class="modal-title" id="settings-title">Gerenciar Cardápio</h2><p class="modal-text">Cadastrar, editar e organizar refeições.</p></div><button type="button" class="modal-close" onclick="fecharGerenciarCardapio()" aria-label="Fechar gerenciamento">×</button></div>
+            <section id="tab-settings" class="modal-overlay admin-manage-modal" aria-labelledby="settings-title" hidden data-auth-role="adm"><div class="modal-box admin-manage-box" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div class="modal-header"><div><h2 class="modal-title" id="settings-title">Editar cardápio</h2><p class="modal-text">Cadastrar, editar e organizar refeições.</p></div><button type="button" class="modal-close" onclick="fecharGerenciarCardapio()" aria-label="Fechar gerenciamento">×</button></div>
                 <div id="adminCardapioContent" class="admin-content">
                     <!-- Formulário de criação/edição -->
                     <div class="card" id="mealFormContainer">
@@ -282,13 +282,13 @@
                     </div>
 
                     <div class="card">
-                        <div class="card-header"><h3 class="section-title">Histórico de importações</h3></div>
-                        <p class="section-description">Envie uma planilha .xlsx com as colunas nome, categoria e dia_semana obrigatórias. O processamento ocorre em segundo plano.</p><details class="import-guide"><summary>Como montar a planilha do cardápio</summary><p class="form-hint">A primeira aba do Excel deve ter uma linha por refeição. Use os nomes de coluna exatamente como abaixo. nome, categoria e dia_semana são obrigatórios.</p><div class="import-guide-table-wrap"><table class="import-guide-table"><thead><tr><th>nome</th><th>categoria</th><th>dia_semana</th><th>descricao (opcional)</th><th>horario (opcional)</th><th>alergicos (opcional)</th></tr></thead><tbody><tr><td>Arroz, feijão e frango</td><td>almoco</td><td>segunda</td><td>Frango assado com acompanhamentos</td><td>11:30</td><td>leite; trigo</td></tr></tbody></table></div><p class="form-hint"><strong>categoria:</strong> cafe_manha, almoco ou lanche. <strong>dia_semana:</strong> segunda, terca, quarta, quinta, sexta ou sabado. Use os valores em minúsculas e sem acentos. Alergênicos podem ser separados por vírgula ou ponto e vírgula.</p><p class="form-hint">Colunas opcionais adicionais: calorias, proteina, carboidrato, imagem e observacoes. Limite de 5 MB; formato .xlsx.</p></details>
+                        <div class="card-header"><h3 class="section-title">Planilhas enviadas</h3></div>
+                        <p class="section-description">Envie uma planilha .xlsx com as colunas nome, categoria e dia_semana obrigatórias. A conferência da planilha é feita automaticamente.</p><details class="import-guide"><summary>Como montar a planilha do cardápio</summary><p class="form-hint">A primeira aba do Excel deve ter uma linha por refeição. Use os nomes de coluna exatamente como abaixo. nome, categoria e dia_semana são obrigatórios.</p><div class="import-guide-table-wrap"><table class="import-guide-table"><thead><tr><th>nome</th><th>categoria</th><th>dia_semana</th><th>descricao (opcional)</th><th>horario (opcional)</th><th>alergicos (opcional)</th></tr></thead><tbody><tr><td>Arroz, feijão e frango</td><td>almoco</td><td>segunda</td><td>Frango assado com acompanhamentos</td><td>11:30</td><td>leite; trigo</td></tr></tbody></table></div><p class="form-hint"><strong>categoria:</strong> cafe_manha, almoco ou lanche. <strong>dia_semana:</strong> segunda, terca, quarta, quinta, sexta ou sabado. Use os valores em minúsculas e sem acentos. Alergênicos podem ser separados por vírgula ou ponto e vírgula.</p><p class="form-hint">Colunas opcionais adicionais: calorias, proteina, carboidrato, imagem e observacoes. Limite de 5 MB; formato .xlsx.</p></details>
                         <form id="menuImportForm" class="form-row">
                             <div class="form-group"><label class="form-label" for="menuImportFile">Planilha Excel (.xlsx)</label><input class="form-input" id="menuImportFile" name="arquivo" type="file" accept=".xlsx" required></div>
-                            <div class="form-group"><span class="form-label"> </span><button class="btn-primary" type="submit">Enviar para importação</button></div>
+                            <div class="form-group"><span class="form-label"> </span><button class="btn-primary" type="submit">Enviar planilha</button></div>
                         </form>
-                        <p class="form-hint">Limite: 5 MB. O sistema valida as linhas e só grava a importação completa se todas forem válidas.</p>
+                        <p class="form-hint">Limite: 5 MB. As informações são conferidas antes de serem adicionadas ao cardápio.</p>
                         <div class="meal-list" id="adminImportHistory"></div>
                     </div>
                 </div>
@@ -302,7 +302,7 @@
     <div id="mealModal" class="modal-overlay" hidden>
         <div class="modal-box modal-large" role="dialog" aria-modal="true" aria-labelledby="mealModalTitle">
             <div class="modal-header">
-                <h2 id="mealModalTitle">Detalhes da Refeição</h2>
+                <h2 id="mealModalTitle">Detalhes da refeição</h2>
                 <button class="modal-close" onclick="closeMealModal()" aria-label="Fechar modal">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>

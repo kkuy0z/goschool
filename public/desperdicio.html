@@ -229,18 +229,7 @@
                             <p class="kpi-label">Economia Estimada</p>
                         </div>
                     </article>
-                </div>
-
-                <!-- Demo badge -->
-                <div id="demoBadge" class="demo-badge" hidden>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                    </svg>
-                    Modo demonstração — dados simulados
-                </div>
-            </section>
+                </div></section>
 
             <!-- Charts Section -->
             <section class="charts-section" aria-labelledby="charts-title">
@@ -250,15 +239,7 @@
                     <article class="chart-card chart-card--large">
                         <header class="chart-header">
                             <h3 class="chart-title">Evolução do Desperdício</h3>
-                            <span id="badge-evolucao" class="demo-badge-inline" hidden>
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                                </svg>
-                                Demo
-                            </span>
-                        </header>
+                            </header>
                         <div class="chart-container">
                             <canvas id="chart-evolucao" height="300" aria-label="Gráfico de linha mostrando evolução do desperdício ao longo do tempo"></canvas>
                         </div>
@@ -268,15 +249,7 @@
                     <article class="chart-card">
                         <header class="chart-header">
                             <h3 class="chart-title">Distribuição por Refeição</h3>
-                            <span id="badge-distribuicao" class="demo-badge-inline" hidden>
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                                </svg>
-                                Demo
-                            </span>
-                        </header>
+                            </header>
                         <div class="chart-container">
                             <canvas id="chart-distribuicao" height="250" aria-label="Gráfico de rosca mostrando distribuição do desperdício por tipo de refeição"></canvas>
                         </div>
@@ -304,15 +277,7 @@
                     <article class="table-card">
                         <header class="table-header">
                             <h3 class="table-title">Ingredientes Mais Desperdiçados</h3>
-                            <span id="badge-ingredientes" class="demo-badge-inline" hidden>
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                                </svg>
-                                Demo
-                            </span>
-                        </header>
+                            </header>
                         <div class="table-responsive">
                             <table class="data-table" id="table-ingredientes">
                                 <thead>
@@ -401,10 +366,7 @@
         // Estado do dashboard
         let chartEvolucao = null;
         let chartDistribuicao = null;
-        let periodoAtual = 'semana';
-        let isDemoData = false;
-
-        // Inicialização da autenticação - apenas Admin
+        let periodoAtual = 'semana';// Inicialização da autenticação - apenas Admin
         document.addEventListener('DOMContentLoaded', async () => {
             const authenticated = await Auth.init({
                 requireAuth: true,
@@ -542,10 +504,7 @@
                 const data = await res.json();
                 if (!data.sucesso) {
                     throw new Error(data.erro || 'A API não conseguiu retornar os dados do dashboard.');
-                }
-
-                isDemoData = data.demo === true;
-                const kpis = data.kpis || {};
+                }const kpis = data.kpis || {};
                 const temRegistros = Number(kpis.refeicoesServidas || 0) > 0;
                 document.getElementById('dashboardContent').classList.toggle('dashboard-empty', !temRegistros);
                 document.getElementById('emptyState').hidden = temRegistros;
@@ -554,8 +513,7 @@
                 atualizarAlertas(temRegistros ? data.alertas : []);
                 atualizarTabelas(data.tabelas);
                 atualizarResumo(data.resumo);
-                atualizarBadgesDemo();
-            } catch (err) {
+} catch (err) {
                 const mensagem = err.name === 'AbortError'
                     ? 'A consulta demorou mais de 15 segundos. Verifique a conexão com o servidor e o banco de dados.'
                     : (err.message || 'Não foi possível carregar os dados do dashboard.');
@@ -565,8 +523,7 @@
                 atualizarAlertas([{ mensagem, nivel: 'erro' }]);
                 atualizarTabelas({ ingredientes: [] });
                 atualizarResumo({ maiorDesperdicio: '--', menorDesperdicio: '--' });
-                atualizarBadgesDemo();
-            } finally {
+} finally {
                 clearTimeout(timeoutId);
                 overlay.hidden = true;
             }
@@ -883,13 +840,6 @@
         function atualizarResumo(resumo) {
             document.getElementById('resumo-maior').textContent = resumo?.maiorDesperdicio || '--';
             document.getElementById('resumo-menor').textContent = resumo?.menorDesperdicio || '--';
-        }
-
-        function atualizarBadgesDemo() {
-            const badges = document.querySelectorAll('.demo-badge, .demo-badge-inline');
-            badges.forEach(badge => {
-                badge.hidden = !isDemoData;
-            });
         }
 
         function escapeHtml(valor) {

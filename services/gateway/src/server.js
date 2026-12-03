@@ -209,24 +209,65 @@ app.use(authProxy);
 // O frontend fica em uma única pasta (public). Estas rotas preservam os
 // endereços usados pelos menus e encaminham cada painel para seu HTML real.
 const pageAliases = new Map([
-  ["/Aluno", "/aluno.html"],
-  ["/Professor", "/professor.html"],
-  ["/Admin", "/adm.html"],
-  ["/Admin/usuarios", "/usuarios.html"],
-  ["/Cardapio", "/cardapio.html"],
-  ["/Reservas", "/reservas.html"],
-  ["/Configuracoes", "/config.html"],
-  ["/Desperdicio", "/desperdicio.html"],
-  ["/Cadastro", "/cadastro.html"],
-  ["/login", "/login.html"],
+  ["/Aluno", "/perfis/aluno/aluno.html"],
+  ["/aluno.html", "/perfis/aluno/aluno.html"],
+  ["/Professor", "/perfis/professor/professor.html"],
+  ["/professor.html", "/perfis/professor/professor.html"],
+  ["/academico-professor.html", "/perfis/professor/academico-professor.html"],
+  ["/ded-importar.html", "/perfis/professor/ded-importar.html"],
+  ["/Admin", "/perfis/administrador/adm.html"],
+  ["/adm.html", "/perfis/administrador/adm.html"],
+  ["/academico-admin.html", "/perfis/administrador/academico-admin.html"],
+  ["/academico-vinculos.html", "/perfis/administrador/academico-vinculos.html"],
+  ["/estoque.html", "/perfis/administrador/estoque.html"],
+  ["/privacidade-admin.html", "/perfis/administrador/privacidade-admin.html"],
+  ["/turmas.html", "/perfis/administrador/turmas.html"],
+  ["/usuarios.html", "/perfis/administrador/usuarios.html"],
+  ["/desperdicio.html", "/perfis/administrador/desperdicio.html"],
+  ["/Admin/usuarios", "/perfis/administrador/usuarios.html"],
+  ["/Cardapio", "/perfis/compartilhado/cardapio.html"],
+  ["/cardapio.html", "/perfis/compartilhado/cardapio.html"],
+  ["/Reservas", "/perfis/compartilhado/reservas.html"],
+  ["/reservas.html", "/perfis/compartilhado/reservas.html"],
+  ["/Configuracoes", "/perfis/compartilhado/config.html"],
+  ["/config.html", "/perfis/compartilhado/config.html"],
+  ["/Desperdicio", "/perfis/administrador/desperdicio.html"],
+  ["/Cadastro", "/perfis/compartilhado/cadastro.html"],
+  ["/cadastro.html", "/perfis/compartilhado/cadastro.html"],
+  ["/login", "/perfis/compartilhado/login.html"],
+  ["/login.html", "/perfis/compartilhado/login.html"],
+  ["/inicio.html", "/perfis/compartilhado/inicio.html"],
+  ["/privacy-policy.html", "/perfis/compartilhado/privacy-policy.html"],
 ]);
 
-// Redireciona URLs antigas para os arquivos reais de public.
-app.get([...pageAliases.keys()], (req, res) => {
-  const aliasPath = req.path.replace(/\/+$/, "") || "/";
-  const destination = pageAliases.get(aliasPath);
-  if (!destination) return res.status(404).end();
-  return res.redirect(308, destination + req.url.slice(req.path.length));
+// Arquivos estáticos legados continuam acessíveis pelos caminhos antigos.
+const staticFileAliases = new Map([
+  ["adm.css", "/perfis/administrador/css/adm.css"],
+  ["admin-nav-groups.css", "/perfis/administrador/css/admin-nav-groups.css"],
+  ["admin-nav-groups.js", "/perfis/administrador/js/admin-nav-groups.js"],
+  ["usuarios.css", "/perfis/administrador/css/usuarios.css"],
+  ["aluno.css", "/perfis/aluno/css/aluno.css"],
+  ["professor.css", "/perfis/professor/css/professor.css"],
+  ...["admin-sidebar.css","cadastro.css","cardapio.css","config.css","design-system.css","desperdicio.css","global-theme.css","inicio.css","login.css","navigation-loading.css","reservas.css","sidebar-theme.css"].map(name => [name, `/assets/css/${name}`]),
+  ...["admin-sidebar.js","api.js","auth.js","cadastro.js","cardapio.js","config.js","desperdicio.js","global-loading.js","navigation-loading.js","notifications-center.js","preferences.js","pwa-register.js","reservas.js","theme.js"].map(name => [name, `/assets/js/${name}`]),
+]);
+
+// Menus antigos e links relativos entre páginas são encaminhados para a nova estrutura.
+app.use((req, _res, next) => {
+  const pathname = req.path;
+  const basename = pathname.split("/").pop();
+  const target = staticFileAliases.get(basename);
+  if (target) {
+    req.url = target + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
+    return next();
+  }
+  if (pathname.endsWith(".html") && !pageAliases.has(pathname)) {
+    const destination = [...pageAliases.entries()].find(([oldPath]) => oldPath.endsWith(".html") && oldPath.slice(1) === basename)?.[1];
+    if (destination) {
+      req.url = destination + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
+    }
+  }
+  next();
 });
 
 // A antiga página individual de usuário não existe mais.
@@ -243,7 +284,7 @@ app.use(
 );
 
 app.get("/", (_req, res) => {
-  res.sendFile(path.resolve(__dirname, "../../../public/inicio.html"));
+  res.sendFile(path.resolve(__dirname, "../../../public/perfis/compartilhado/inicio.html"));
 });
 
 app.listen(PORT, "0.0.0.0", () => {

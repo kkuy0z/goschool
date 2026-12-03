@@ -18,6 +18,8 @@ const reservationsTarget = process.env.RESERVATIONS_SERVICE_URL || "http://127.0
 const settingsTarget = process.env.SETTINGS_SERVICE_URL || "http://127.0.0.1:4005";
 const mealsTarget = process.env.MEALS_SERVICE_URL || "http://127.0.0.1:4006";
 const academicTarget = process.env.ACADEMIC_SERVICE_URL || "http://127.0.0.1:4007";
+const operationsTarget = process.env.OPERATIONS_SERVICE_URL || "http://127.0.0.1:4008";
+const privacyTarget = process.env.PRIVACY_SERVICE_URL || "http://127.0.0.1:4009";
 
 app.disable("x-powered-by");
 
@@ -32,7 +34,6 @@ const authPaths = [
   "/api/auth",
   "/api/admin",
   "/api/configuracoes",
-  "/api/notificacoes",
   "/api/reservas",
   "/api/desperdicio",
   "/api/me",
@@ -135,6 +136,18 @@ const academicProxy = createProxyMiddleware({
   },
 });
 
+
+const operationsProxy = createProxyMiddleware({
+  target: operationsTarget, changeOrigin: true, ws: false,
+  pathFilter: (p) => { const x=p.split("?")[0]; return x==="/api/desperdicio"||x.startsWith("/api/desperdicio/")||x==="/api/admin/estoque"||x.startsWith("/api/admin/estoque/"); },
+  on:{error:(_e,_q,res)=>{if(res&&typeof res.status==="function")res.status(502).json({erro:"Serviço de operações indisponível."});}}
+});
+const privacyProxy = createProxyMiddleware({
+  target: privacyTarget, changeOrigin: true, ws: false,
+  pathFilter: (p) => { const x=p.split("?")[0]; return x==="/api/privacidade"||x.startsWith("/api/privacidade/")||x==="/api/admin/privacidade"||x.startsWith("/api/admin/privacidade/"); },
+  on:{error:(_e,_q,res)=>{if(res&&typeof res.status==="function")res.status(502).json({erro:"Serviço de privacidade indisponível."});}}
+});
+
 const authProxy = createProxyMiddleware({
   target: authTarget,
   changeOrigin: true,
@@ -166,7 +179,7 @@ const notificationsProxy = createProxyMiddleware({
   ws: false,
   pathFilter: (requestPath) => {
     const pathname = requestPath.split("?")[0];
-    return Boolean(process.env.NOTIFICATIONS_SERVICE_URL) && (pathname === "/api/notificacoes" || pathname.startsWith("/api/notificacoes/"));
+    return pathname === "/api/notificacoes" || pathname.startsWith("/api/notificacoes/");
   },
   on: {
     error: (_error, _req, res) => {
@@ -184,6 +197,8 @@ app.use(reservationsProxy);
 app.use(settingsProxy);
 app.use(mealsProxy);
 app.use(academicProxy);
+app.use(operationsProxy);
+app.use(privacyProxy);
 app.use(authProxy);
 
 // O frontend fica em uma única pasta (public). Estas rotas preservam os
@@ -235,4 +250,6 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`Settings Service target: ${settingsTarget}`);
   console.log(`Meals Service target: ${mealsTarget}`);
   console.log(`Academic Service target: ${academicTarget}`);
+  console.log(`Operations Service target: ${operationsTarget}`);
+  console.log(`Privacy Service target: ${privacyTarget}`);
 });

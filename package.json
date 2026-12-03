@@ -13,7 +13,8 @@
     "lint": "npx --yes eslint@9 .",
     "check:syntax": "node scripts/check-syntax.js",
     "format": "npx --yes prettier@3 --write \"services/**/*.js\" \"public/**/*.js\" \"scripts/**/*.js\"",
-    "format:check": "npx --yes prettier@3 --check eslint.config.js .prettierrc.json"
+    "format:check": "npx --yes prettier@3 --check eslint.config.js .prettierrc.json",
+    "check:pwa": "node scripts/check-pwa.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

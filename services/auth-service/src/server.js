@@ -1014,21 +1014,6 @@ function normalizarTermoAlergia(valor) {
 }
 
 async function registrarAlertasAlergia(usuarioId, refeicoes) {
-  const [preferenceRows] = await pool.execute(
-    "SELECT preferencias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
-    [usuarioId],
-  );
-  let preferencias = preferenceRows[0]?.preferencias || {};
-  try {
-    if (typeof preferencias === "string")
-      preferencias = JSON.parse(preferencias);
-  } catch {
-    preferencias = {};
-  }
-  if (preferencias.allergy_alert_enabled === false) {
-    return refeicoes.map((item) => ({ ...item, alertaAlergia: false }));
-  }
-
   const [restrictionRows] = await pool.execute(
     "SELECT r.id,r.nome FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1",
     [usuarioId],
@@ -3073,8 +3058,6 @@ const DEFAULT_USER_PREFERENCES = {
   highlight_restrictions: true,
   push_enabled: false,
   reminder_enabled: true,
-  allergy_alert_enabled: true,
-  weekly_summary_enabled: false,
 };
 /* Módulo acadêmico v2.4 — escopo por ID e turma, nunca por nome. */
 function requireAcademicStaff(req, res, next) {

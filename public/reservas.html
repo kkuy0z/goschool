@@ -537,7 +537,7 @@ function renderLiveCalendar(rows){
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   const lines=schedule.map(t=>'<div class="calendar-hour-line" style="top:'+((toMinutes(t)-first)*scale)+'px"></div>').join("");
-  const breaks=[["09:30","09:45"],["15:30","15:45"]].map(([start,end])=>'<div class="calendar-break" style="top:'+((toMinutes(start)-first)*scale)+'px;height:'+((toMinutes(end)-toMinutes(start))*scale)+'px"><span>Intervalo</span></div>').join("");
+  const breaks=[["09:30","09:45","Intervalo"],["11:25","13:00","Almoço"],["15:30","15:45","Intervalo"]].map(([start,end,name])=>'<div class="calendar-break" style="top:'+((toMinutes(start)-first)*scale)+'px;height:'+((toMinutes(end)-toMinutes(start))*scale)+'px"><span>'+name+'</span></div>').join("");
   return '<div class="calendar-day"><header><strong>'+dayName+'</strong><span>'+dateLabel+'</span></header><div class="calendar-track" style="height:'+totalHeight+'px">'+lines+breaks+events+'</div></div>';
  }).join("");
  const any=rows.some(x=>days.some(d=>dateKey(d)===dateKey(x.data_inicio)));

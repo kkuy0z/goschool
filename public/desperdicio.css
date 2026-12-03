@@ -730,17 +730,18 @@ body {
 }
 
 .chart-container {
+  position: relative;
   flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 100%;
+  height: 300px;
   min-height: 240px;
 }
 
 .chart-container canvas {
-  width: 100%;
+  display: block;
+  width: 100% !important;
   max-width: 100%;
-  height: auto;
+  height: 100% !important;
 }
 
 .alerts-container {

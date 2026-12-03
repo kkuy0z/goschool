@@ -10,7 +10,7 @@ A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes at
 
 ```text
 public/                         # PWA: páginas, estilos, scripts e assets
-  manifest.webmanifest
+  manifest.json
   sw.js
   pwa-register.js
 services/

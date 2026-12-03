@@ -473,19 +473,25 @@ function renderLiveCalendar(rows){
  const columns=days.map(day=>{
   const key=dateKey(day);
   const dayRows=rows.filter(x=>dateKey(x.data_inicio)===key).map(x=>({...x,_start:toMinutes(xTime(x.data_inicio)),_end:toMinutes(xTime(x.data_fim))})).filter(x=>x._end>first&&x._start<last).sort((a,b)=>a._start-b._start||a._end-b._end);
-  const lanes=[];
+  /* Reservas que coincidem no mesmo período compartilham um único bloco,
+     ocupando toda a largura da coluna, sem cartões sobrepostos. */
+  const groups=[];
   dayRows.forEach(item=>{
-   let lane=lanes.findIndex(items=>items.every(other=>other._end<=item._start||other._start>=item._end));
-   if(lane<0){lane=lanes.length;lanes.push([]);}
-   lanes[lane].push(item);item._lane=lane;
+   let group=groups.find(g=>item._start<g.end&&item._end>g.start);
+   if(!group){group={start:item._start,end:item._end,items:[item]};groups.push(group);}
+   else{
+    group.start=Math.min(group.start,item._start);
+    group.end=Math.max(group.end,item._end);
+    group.items.push(item);
+   }
   });
-  const laneCount=Math.max(1,lanes.length);
-  const events=dayRows.map(x=>{
-   const top=Math.max(0,(x._start-first)*scale),bottom=Math.min(totalHeight,(x._end-first)*scale);
-   const canCancel=(["PENDENTE","CONFIRMADA"].includes(x.status)&&(Number(x.usuario_id)===Number(user?.id)||user?.tipo==="adm"));
-   const left=(x._lane/laneCount)*100,width=100/laneCount;
-   const person=(x.usuario_nome||"Pessoa não identificada").trim();
-   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+top+'px;height:'+Math.max(28,bottom-top)+'px;left:calc('+left+'% + 3px);width:calc('+width+'% - 6px)" title="'+esc(person)+'"><strong>'+esc(person)+'</strong></article>';
+  const events=groups.map(group=>{
+   const top=Math.max(0,(group.start-first)*scale),bottom=Math.min(totalHeight,(group.end-first)*scale);
+   const names=[...new Set(group.items.map(x=>(x.usuario_nome||"Pessoa não identificada").trim()))];
+   const statuses=[...new Set(group.items.map(x=>String(x.status||"").toLowerCase()))];
+   const statusClass=statuses.length===1?statuses[0]:"confirmada";
+   const person=names.join(" · ");
+   return '<article class="calendar-event '+esc(statusClass)+'" style="top:'+top+'px;height:'+Math.max(1,bottom-top)+'px;left:0;width:100%;border-radius:0;padding:4px 8px" title="'+esc(person)+'"><strong>'+esc(person)+'</strong></article>';
   }).join("");
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});

@@ -34,7 +34,7 @@ try {
 }
 
 if (manifest) {
-  const startPage = path.join(root, "public", String(manifest.start_url || "").replace(/^\\//, ""));
+  const startPage = path.join(root, "public", String(manifest.start_url || "").replace(/^\//, ""));
   if (manifest.start_url && !fs.existsSync(startPage)) errors.push(`Página inicial do manifest não encontrada: ${manifest.start_url}`);
   for (const field of ["name", "short_name", "start_url", "scope", "display", "icons"]) {
     if (!manifest[field] || (Array.isArray(manifest[field]) && !manifest[field].length)) {

@@ -138,6 +138,11 @@
             }
 
             setStatus("Login realizado. Redirecionando…");
+            window.GoSchoolLoading?.show({
+              title: "Acesso confirmado",
+              message: "Preparando seu ambiente escolar e carregando seu painel...",
+              eyebrow: "AUTENTICAÇÃO CONCLUÍDA"
+            });
             window.location.replace(data.destino || "/");
           } catch (error) {
             setStatus(

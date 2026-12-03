@@ -12,6 +12,36 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: goschool_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      rabbitmq:
+        image: rabbitmq:4-management
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd="rabbitmq-diagnostics -q ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DATABASE: goschool_test
+      RABBITMQ_URL: amqp://guest:guest@127.0.0.1:5672
+      JWT_SECRET: goschool-ci-only-secret-change-me
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,6 +54,10 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Clean install all workspaces
         run: npm ci --no-audit --no-fund
+      - name: Test MySQL and RabbitMQ integration
+        run: npm run test:infrastructure
+      - name: Test microservice health and authorization
+        run: npm run test:authorization
       - name: Check JavaScript syntax
         run: npm run check:syntax
       - name: Check PWA requirements

@@ -1,74 +1,67 @@
-# Arquitetura GoSchool — migração gradual
+# Arquitetura GoSchool — microsserviços
 
-## Estado atual
+O backend é composto por dez serviços HTTP e três workers independentes. O Gateway é a única entrada HTTP pública e encaminha as rotas para o serviço responsável. A interface PWA permanece em `public/`.
 
-O repositório possui onze processos de backend/worker: `gateway`, `auth-service`, `notifications-service`, `users-service`, `reservations-service`, `settings-service`, `meals-service`, `academic-service`, `operations-service`, `privacy-service` e `events-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `users-service` já assumiu cadastro institucional, usuários e turmas. O `reservations-service` assumiu consulta, criação e cancelamento de reservas. O `settings-service` assumiu preferências e alergias do usuário. `meals-service` assumiu cardápio e restrições alimentares; `academic-service` assumiu DED, notas, frequência, avisos e chamadas; `operations-service` assumiu estoque e desperdício; `privacy-service` assumiu solicitações LGPD; `events-service` publica a Outbox no RabbitMQ. O `auth-service` ainda concentra cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque, além de identidade e sessão. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
+## Serviços HTTP
 
-A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes até que cada domínio esteja migrado e validado.
+| Serviço | Porta local | Responsabilidade |
+|---|---:|---|
+| `gateway` | 3000 | Entrada HTTP, arquivos PWA e roteamento |
+| `auth-service` | 4001 | Google OAuth, sessão JWT e perfil básico |
+| `notifications-service` | 4002 | Central de notificações e Web Push |
+| `users-service` | 4003 | Cadastro institucional, usuários e turmas |
+| `reservations-service` | 4004 | Recursos, reservas e conflitos de horário |
+| `settings-service` | 4005 | Preferências e alergias |
+| `meals-service` | 4006 | Cardápio, restrições e importações |
+| `academic-service` | 4007 | DED, notas, frequência, avisos e chamadas |
+| `operations-service` | 4008 | Estoque e desperdício |
+| `privacy-service` | 4009 | Exportação de dados e solicitações LGPD |
 
-## Estrutura-alvo
+## Workers
 
-```text
-public/                         # PWA: páginas, estilos, scripts e assets
-  manifest.json
-  sw.js
-  pwa-register.js
-services/
-  gateway/                      # entrada HTTP, roteamento e arquivos da PWA
-  auth-service/                 # identidade, sessão e rotas ainda não extraídas
-  notifications-service/        # central de notificações e Web Push
-  users-service/                # cadastro institucional, usuários e turmas
-  reservations-service/          # reservas de espaços e recursos
-  settings-service/              # preferências e alergias do usuário
-  meals-service/                 # cardápio e importação
-  academic-service/              # DED e módulos acadêmicos
-  operations-service/            # estoque e desperdício
-  privacy-service/               # LGPD e privacidade
-  events-service/                # publicação de eventos Outbox
-  users-service/                # usuários, perfis e turmas
-  academic-service/             # dados acadêmicos e importação DED
-  meals-service/                # cardápio e worker
-  reservations-service/         # reservas
-  notifications-service/        # notificações
-  settings-service/             # preferências do usuário
-  waste-service/                # desperdício e estoque
-database/
-  mysql/                        # schema e migrações versionadas
-docs/
-  architecture/                 # decisões e diagramas
-tests/                          # testes unitários e integração
-```
+| Worker | Entrada | Responsabilidade |
+|---|---|---|
+| Outbox Publisher | `services/events-service/src/worker.js` | Publicar eventos confirmados no RabbitMQ |
+| Cardápio Import Worker | `services/meals-service/src/workers/cardapio-worker.js` | Consumir importações de planilhas do cardápio |
+| Chamada Consumer | `services/academic-service/src/workers/chamada-worker.js` | Consumir eventos acadêmicos e registrar notificações de falta |
 
-## Regras de extração
+## Comunicação e persistência
 
-1. Cada serviço deve ter seu próprio `package.json`, configuração, testes e responsabilidade de domínio.
-2. O gateway encaminha rotas por serviço; não contém regras de negócio nem acesso direto ao banco.
-3. O serviço de autenticação é a autoridade de identidade. Serviços validam tokens e autorização; não confiam em cabeçalhos de usuário enviados pelo cliente.
-4. A extração de um domínio inclui rotas, validação, consultas e migrações necessárias. Não duplicar tabelas ou lógica em dois serviços.
-5. Manter contratos HTTP atuais durante a migração. Alterações incompatíveis exigem versão de API.
-6. Segredos ficam em variáveis de ambiente; nunca versionar `.env` ou credenciais.
-7. A PWA não armazena respostas de API, sessão, dados de alunos ou outros dados pessoais no cache offline.
+- O Auth Service autentica por Google OAuth institucional e emite o cookie de sessão JWT.
+- Cada serviço valida o JWT, consulta o usuário no MySQL e aplica as permissões do próprio domínio. Rotas de escrita também validam CSRF.
+- O MySQL permanece como fonte de verdade para usuários, reservas, notas, frequência, estoque e demais registros.
+- A tabela `outbox_eventos` registra eventos na mesma transação dos dados de origem.
+- O Outbox Publisher publica eventos confirmados no RabbitMQ. Consumidores processam as mensagens com confirmação e reentrega em falhas.
+- O Gateway preserva os caminhos HTTP usados pela PWA e encaminha cada domínio ao serviço correspondente.
 
-## Etapas
+## Rotas do Gateway
 
-- [x] Criar manifesto, ícone e service worker inicial para o shell público.
-- [ ] Registrar o service worker em todas as páginas HTML servidas.
-- [x] Organizar workers, infraestrutura de mensageria e notificações em módulos internos do auth-service.
-- [x] Extrair central de notificações e Web Push para processo independente.
-- [x] Configurar roteamento do Gateway para notifications-service.
-- [x] Extrair usuários/turmas para users-service e remover suas rotas do auth-service.
-- [x] Configurar roteamento do Gateway para users-service.
-- [x] Extrair reservas para reservations-service e remover suas rotas do auth-service.
-- [x] Configurar roteamento do Gateway para reservations-service.
-- [x] Extrair configurações para settings-service e remover suas rotas do auth-service.
-- [x] Configurar roteamento do Gateway para settings-service.
-- [x] Extrair acadêmico/DED, cardápio, desperdício e estoque.
-- [x] Extrair privacidade/LGPD.
-- [x] Separar publisher Outbox e consumidores por domínio.
-- [ ] Executar testes integrados com MySQL e RabbitMQ.
-- [ ] Adicionar testes de contrato, saúde e integração.
-- [ ] Validar instalação, atualização e funcionamento offline em Edge e Firefox.
+- `/auth/*`, `/api/auth/*`, `/api/me`, `/api/perfil`, `/api/logout` → Auth.
+- `/api/notificacoes/*` → Notifications.
+- `/api/admin/usuarios/*`, `/api/admin/turmas/*` → Users.
+- `/api/reservas/*` → Reservations.
+- `/api/configuracoes/*` → Settings.
+- `/api/cardapio/*` → Meals.
+- `/api/academico/*`, `/api/ded/*`, `/api/professor/dashboard`, `/api/admin/academico/*`, `/api/usuario/alergias` → Academic.
+- `/api/admin/estoque/*`, `/api/desperdicio/*` → Operations.
+- `/api/privacidade/*`, `/api/admin/privacidade/*` → Privacy.
 
-## Segurança offline
+## Validação automatizada
 
-O service worker mantém apenas recursos estáticos públicos. Requisições `/api/` e `/auth/` não são armazenadas. O fallback offline é a página inicial pública; autenticação e dados escolares continuam exigindo conexão.
+O workflow `.github/workflows/quality.yml` executa instalação limpa com `npm ci`, aplica as migrações reais em MySQL 8.4 isolado, testa MySQL e RabbitMQ, inicia os serviços e workers, valida autorização e executa fluxos E2E por meio do Gateway.
+
+Comandos disponíveis na raiz:
+
+- `npm run test:db:bootstrap`
+- `npm run test:infrastructure`
+- `npm run test:authorization`
+- `npm run test:e2e`
+
+A suíte E2E cobre os principais fluxos de Auth/sessão, usuários e consentimento, configurações, cardápio e importação por worker, reservas, DED, chamadas, Outbox, notificações, estoque, importação de desperdício e privacidade.
+
+## Limites e próximas etapas
+
+- Os dez serviços HTTP ainda compartilham o mesmo banco MySQL. A separação física de bancos por domínio não foi realizada; a integridade transacional atual continua centralizada.
+- Os testes E2E são testes de API pelo Gateway, não automação visual de navegador. O login Google real depende de credenciais externas e não é executado no CI.
+- A instalação offline e atualização da PWA em navegadores/dispositivos reais ainda exigem validação manual.
+- O Render ainda não foi alterado. A implantação deve ser feita depois de configurar os dez Web Services e três Background Workers, mantendo o Gateway como única entrada pública.

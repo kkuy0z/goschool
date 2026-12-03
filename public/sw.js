@@ -58,3 +58,31 @@ self.addEventListener("fetch", (event) => {
     }).catch(() => caches.match(request))
   );
 });
+
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {}
+  const title = data.title || "GoSchool";
+  const options = {
+    body: data.body || "Você tem um novo aviso.",
+    icon: data.icon || "/logo-simplificada.png",
+    badge: data.badge || "/logo-simplificada.png",
+    tag: data.tag || "goschool-notification",
+    data: { url: data.url || "/aluno.html" },
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/aluno.html", self.location.origin).href;
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clientsList) {
+      if (client.url === target && "focus" in client) return client.focus();
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  })());
+});

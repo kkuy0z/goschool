@@ -9,7 +9,7 @@ Este inventário foi levantado a partir das rotas atualmente registradas em `ser
 | Cardápio e worker | `/api/cardapio/*` | `meals-service` |
 | Reservas | `/api/reservas/*` | `reservations-service` (extraído) |
 | Notificações | `/api/notificacoes/*` | `notifications-service` |
-| Preferências | `/api/configuracoes/*` | `settings-service` |
+| Preferências | `/api/configuracoes/*` | `settings-service` (extraído) |
 | Desperdício e estoque | `/api/desperdicio/*`, `/api/admin/estoque/*` | `operations-service` |
 | Importação DED e exportação XLSX | `/api/ded/*` | `academic-service` |
 

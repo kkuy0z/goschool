@@ -18,7 +18,7 @@
 .card{min-width:0;margin:0;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 2px 8px rgb(23 43 67 / 4%)}.card h2{margin:0 0 16px;font:700 19px/1.2 var(--display)}.card h3{margin:18px 0 10px;font:700 15px var(--display);color:var(--blue-dark)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#attendanceForm .grid:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}#attendanceList{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
 label{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:700;color:var(--ink)}input,select,textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font:13px var(--font)}textarea{min-height:90px;resize:vertical}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgb(14 143 199 / 12%)}
-.muted{color:var(--muted);font-size:12px}.check{display:flex;align-items:center;gap:9px;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:12px;font-weight:600}.check input[type=checkbox]{width:16px;height:16px;min-height:16px;margin:0;accent-color:var(--blue)}#noticeForm>label{margin-top:12px}
+.muted{color:var(--muted);font-size:12px}.check{display:flex;align-items:center;gap:9px;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:12px;font-weight:600}.check input[type=checkbox]{width:16px;height:16px;min-height:16px;margin:0;accent-color:var(--blue)}#noticeForm>label{margin-top:12px}#noticeStudentField[hidden]{display:none!important}
 button[type=submit]{min-height:40px;margin-top:14px;padding:0 18px;border:0;border-radius:8px;background:var(--blue-dark);color:#fff;font:700 13px var(--font);cursor:pointer}button[type=submit]:hover{background:var(--blue)}button:disabled{opacity:.55;cursor:not-allowed}
 [role=status]{min-height:1.3em;margin:10px 0 0;color:var(--blue-dark);font-size:12px;font-weight:600}[role=status]:empty{display:none}.optional{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}.optional summary{color:var(--blue-dark);font-size:12px;font-weight:700;cursor:pointer}.optional[open] summary{margin-bottom:12px}.optional .grid{margin-top:10px}
 html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{background:#0b1220;color:#f8fafc}html[data-theme="escuro"] .card{background:#172033;color:#f8fafc;border-color:#334155}html[data-theme="escuro"] .wrap>header h1,html[data-theme="escuro"] .card h2,html[data-theme="escuro"] label{color:#f8fafc}html[data-theme="escuro"] .wrap>header p,html[data-theme="escuro"] .muted{color:#aab8ca}html[data-theme="escuro"] .wrap>header a,html[data-theme="escuro"] .card h3,html[data-theme="escuro"] .optional summary{color:#7dd3fc}html[data-theme="escuro"] input,html[data-theme="escuro"] select,html[data-theme="escuro"] textarea{background:#0f172a;color:#f8fafc;border-color:#475569}html[data-theme="escuro"] .check{background:#0f172a;color:#f8fafc;border-color:#475569}html[data-theme="escuro"] [role=status]{color:#7dd3fc}
@@ -244,11 +244,14 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
           $("loadMsg").textContent = e.message;
         }
       });
-      $("noticeTarget").addEventListener("change", () => {
+      function syncNoticeStudentField() {
         const individual = $("noticeTarget").value === "aluno";
         $("noticeStudentField").hidden = !individual;
         $("noticeAluno").required = individual;
-      });
+        if (!individual) $("noticeAluno").value = "";
+      }
+      $("noticeTarget").addEventListener("change", syncNoticeStudentField);
+      syncNoticeStudentField();
       $("markAll").addEventListener("change", () => {
         document.querySelectorAll('input[name="presenca"]').forEach((el) => { el.checked = $("markAll").checked; });
       });
@@ -329,6 +332,7 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
           $("noticeMsg").textContent =
             d.mensagem + " Destinatários: " + d.destinatarios + ".";
           e.target.reset();
+          syncNoticeStudentField();
         } catch (x) {
           $("noticeMsg").textContent = x.message;
         }

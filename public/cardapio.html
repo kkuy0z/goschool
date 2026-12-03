@@ -45,9 +45,7 @@
         <nav class="menu cardapio-menu" aria-label="Navegação do cardápio">
             <a href="#" class="menu-item active" id="nav-dashboard" onclick="switchTab('dashboard'); return false;">Hoje</a>
             <a href="#" class="menu-item" id="nav-weekly" onclick="switchTab('weekly'); return false;">Semanal</a>
-            <a href="#" class="menu-item" id="nav-nutrition" onclick="switchTab('nutrition'); return false;">Nutrição</a>
-            <a href="#" class="menu-item" id="nav-restrictions" onclick="switchTab('restrictions'); return false;">Restrições</a>
-            <a href="#" class="menu-item" id="nav-history" onclick="switchTab('history'); return false;">Histórico</a>
+            <a href="#" class="menu-item" id="nav-restrictions" data-auth-role="ALUNO,ADM" onclick="switchTab('restrictions'); return false;">Restrições</a>
             <a href="#" class="menu-item" id="nav-settings" onclick="switchTab('settings'); return false;" data-auth-role="adm">Adicionar cardápio</a>
         </nav>
         <div class="cardapio-nav-user">
@@ -109,9 +107,7 @@
                 <section class="cardapio-shortcuts" aria-label="Acessos rápidos">
                     <div class="shortcut-bar">
                         <strong>Atalhos rápidos</strong>
-                        <button type="button" class="shortcut-button" onclick="switchTab('nutrition')"><span aria-hidden="true">▧</span> Nutrição</button>
-                        <button type="button" class="shortcut-button" onclick="switchTab('restrictions')"><span aria-hidden="true">⚑</span> Restrições</button>
-                        <button type="button" class="shortcut-button" onclick="switchTab('history')"><span aria-hidden="true">◷</span> Histórico</button>
+                        <button type="button" class="shortcut-button" data-auth-role="ALUNO,ADM" onclick="switchTab('restrictions')"><span aria-hidden="true">⚑</span> Restrições</button>
                         <button type="button" class="shortcut-button" data-auth-role="adm" onclick="abrirGerenciarCardapio()"><span aria-hidden="true">⚙</span> Gerenciar cardápio</button>
                     </div>
                 </section>
@@ -127,56 +123,6 @@
                 <!-- Weekly Grid Container -->
                 <div class="weekly-container" id="weeklyMenuContainer">
                     <!-- Cards por dia inseridos via JS -->
-                </div>
-            </section>
-
-            <!-- TAB 3: NUTRIÇÃO -->
-            <section id="tab-nutrition" class="tab-panel" aria-labelledby="nutrition-title" hidden>
-                <div class="tab-header">
-                    <h1 class="tab-title" id="nutrition-title">Informações Nutricionais</h1>
-                    <p class="tab-subtitle">Detalhes nutricionais das refeições</p>
-                </div>
-
-                <div class="card" id="nutritionPlaceholder">
-                    <div class="placeholder-content">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                            <line x1="16" y1="13" x2="8" y2="13"></line>
-                            <line x1="16" y1="17" x2="8" y2="17"></line>
-                        </svg>
-                        <p>Selecione uma refeição no cardápio para ver detalhes nutricionais completos.</p>
-                    </div>
-                </div>
-            </section>
-
-            <!-- TAB 4: RESTRIÇÕES -->
-            <section id="tab-restrictions" class="tab-panel" aria-labelledby="restrictions-title" hidden>
-                <div class="tab-header">
-                    <h1 class="tab-title" id="restrictions-title">Restrições Alimentares</h1>
-                    <p class="tab-subtitle">Gerencie alergênicos e restrições dietéticas</p>
-                </div>
-
-                <div id="restrictionsContent" class="restrictions-content">
-                    <!-- Conteúdo dinâmico baseado no perfil -->
-                </div>
-            </section>
-
-            <!-- TAB 5: HISTÓRICO -->
-            <section id="tab-history" class="tab-panel" aria-labelledby="history-title" hidden>
-                <div class="tab-header">
-                    <h1 class="tab-title" id="history-title">Histórico de Cardápios</h1>
-                    <p class="tab-subtitle">Cardápios de semanas anteriores</p>
-                </div>
-
-                <div class="card" id="historyPlaceholder">
-                    <div class="placeholder-content">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                        <p>Histórico de cardápios será implementado em breve.</p>
-                    </div>
                 </div>
             </section>
 

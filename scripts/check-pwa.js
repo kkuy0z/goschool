@@ -3,10 +3,10 @@ const path = require("node:path");
 
 const root = process.cwd();
 const requiredFiles = [
-  "public/manifest.webmanifest",
+  "public/manifest.json",
   "public/sw.js",
   "public/pwa-register.js",
-  "public/icons/goschool.svg",
+  "public/icons/pwa.svg",
 ];
 const requiredPages = [
   "public/inicio.html",
@@ -28,7 +28,7 @@ for (const file of requiredFiles) {
 
 let manifest;
 try {
-  manifest = JSON.parse(fs.readFileSync(path.join(root, "public/manifest.webmanifest"), "utf8"));
+  manifest = JSON.parse(fs.readFileSync(path.join(root, "public/manifest.json"), "utf8"));
 } catch (error) {
   errors.push(`Manifest inválido: ${error.message}`);
 }
@@ -77,7 +77,7 @@ for (const page of requiredPages) {
   const content = fs.existsSync(path.join(root, page))
     ? fs.readFileSync(path.join(root, page), "utf8")
     : "";
-  if (!content.includes('rel="manifest"') || !content.includes("/manifest.webmanifest")) {
+  if (!content.includes('rel="manifest"') || !content.includes("/manifest.json")) {
     errors.push(`Página sem referência ao manifest: ${page}`);
   }
   if (!content.includes("/pwa-register.js")) {

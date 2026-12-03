@@ -11,15 +11,20 @@ const { createProxyMiddleware } = require("http-proxy-middleware");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.GATEWAY_PORT || 3000);
-const authTarget = process.env.AUTH_SERVICE_URL || "http://127.0.0.1:4001";
-const notificationsTarget = process.env.NOTIFICATIONS_SERVICE_URL || "http://127.0.0.1:4002";
-const usersTarget = process.env.USERS_SERVICE_URL || "http://127.0.0.1:4003";
-const reservationsTarget = process.env.RESERVATIONS_SERVICE_URL || "http://127.0.0.1:4004";
-const settingsTarget = process.env.SETTINGS_SERVICE_URL || "http://127.0.0.1:4005";
-const mealsTarget = process.env.MEALS_SERVICE_URL || "http://127.0.0.1:4006";
-const academicTarget = process.env.ACADEMIC_SERVICE_URL || "http://127.0.0.1:4007";
-const operationsTarget = process.env.OPERATIONS_SERVICE_URL || "http://127.0.0.1:4008";
-const privacyTarget = process.env.PRIVACY_SERVICE_URL || "http://127.0.0.1:4009";
+// Render fornece host:porta pela rede privada. Em desenvolvimento, mantém os alvos locais.
+const serviceTarget = (urlKey, hostportKey, fallback) =>
+  process.env[urlKey] ||
+  (process.env[hostportKey] ? `http://${process.env[hostportKey]}` : fallback);
+
+const authTarget = serviceTarget("AUTH_SERVICE_URL", "AUTH_SERVICE_HOSTPORT", "http://127.0.0.1:4001");
+const notificationsTarget = serviceTarget("NOTIFICATIONS_SERVICE_URL", "NOTIFICATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4002");
+const usersTarget = serviceTarget("USERS_SERVICE_URL", "USERS_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
+const reservationsTarget = serviceTarget("RESERVATIONS_SERVICE_URL", "RESERVATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4004");
+const settingsTarget = serviceTarget("SETTINGS_SERVICE_URL", "SETTINGS_SERVICE_HOSTPORT", "http://127.0.0.1:4005");
+const mealsTarget = serviceTarget("MEALS_SERVICE_URL", "MEALS_SERVICE_HOSTPORT", "http://127.0.0.1:4006");
+const academicTarget = serviceTarget("ACADEMIC_SERVICE_URL", "ACADEMIC_SERVICE_HOSTPORT", "http://127.0.0.1:4007");
+const operationsTarget = serviceTarget("OPERATIONS_SERVICE_URL", "OPERATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4008");
+const privacyTarget = serviceTarget("PRIVACY_SERVICE_URL", "PRIVACY_SERVICE_HOSTPORT", "http://127.0.0.1:4009");
 
 app.disable("x-powered-by");
 

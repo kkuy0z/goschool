@@ -14,15 +14,28 @@ function configure() {
   }
   return true;
 }
+
 function getPublicKey() {
   return configure() ? process.env.VAPID_PUBLIC_KEY : null;
 }
+
 async function sendToUser(pool, userId, payload) {
-  if (!configure()) return;
+  if (!configure()) {
+    return { configured: false, total: 0, sent: 0, failed: 0 };
+  }
+
   const [rows] = await pool.execute(
     "SELECT id, endpoint, p256dh, auth FROM notificacoes_push_dispositivos WHERE usuario_id=? AND ativo=1",
     [userId],
   );
+
+  const result = {
+    configured: true,
+    total: rows.length,
+    sent: 0,
+    failed: 0,
+  };
+
   for (const row of rows) {
     try {
       await webpush.sendNotification(
@@ -30,13 +43,21 @@ async function sendToUser(pool, userId, payload) {
         JSON.stringify(payload),
         { TTL: 60 * 60 },
       );
+      result.sent += 1;
     } catch (error) {
+      result.failed += 1;
       if (error.statusCode === 404 || error.statusCode === 410) {
-        await pool.execute("UPDATE notificacoes_push_dispositivos SET ativo=0 WHERE id=?", [row.id]);
+        await pool.execute(
+          "UPDATE notificacoes_push_dispositivos SET ativo=0 WHERE id=?",
+          [row.id],
+        );
       } else {
         console.error("[push] Falha no envio:", error.statusCode || error.message);
       }
     }
   }
+
+  return result;
 }
+
 module.exports = { configure, getPublicKey, sendToUser };

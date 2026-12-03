@@ -485,7 +485,7 @@ function renderLiveCalendar(rows){
    const canCancel=(["PENDENTE","CONFIRMADA"].includes(x.status)&&(Number(x.usuario_id)===Number(user?.id)||user?.tipo==="adm"));
    const left=(x._lane/laneCount)*100,width=100/laneCount;
    const person=(x.usuario_nome||"Pessoa não identificada").trim();
-   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+top+'px;height:'+Math.max(28,bottom-top)+'px;left:calc('+left+'% + 3px);width:calc('+width+'% - 6px)" title="'+esc(person)+'"><strong>'+esc(person)+'</strong>'+(canCancel?'<button type="button" data-cancel="'+esc(x.id)+'" aria-label="Cancelar reserva">Cancelar</button>':"")+'</article>';
+   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+top+'px;height:'+Math.max(28,bottom-top)+'px;left:calc('+left+'% + 3px);width:calc('+width+'% - 6px)" title="'+esc(person)+'"><strong>'+esc(person)+'</strong></article>';
   }).join("");
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});

@@ -10,6 +10,13 @@
   <script src="/auth.js"></script>
   <script src="/api.js"></script>
   <style>
+    .privacy-modal{width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;margin:auto;padding:0;border:1px solid var(--gs-blue-border,#cbe8f8);border-radius:16px;background:var(--gs-surface,#fff);color:var(--gs-text-primary);box-shadow:0 24px 80px rgba(0,0,0,.28)}
+    .privacy-modal::backdrop{background:rgba(8,18,32,.68);backdrop-filter:blur(3px)}
+    .privacy-modal-inner{padding:24px}
+    .privacy-modal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+    .privacy-modal-header h2{margin:0;font-size:1.25rem}
+    .privacy-modal-close{width:38px;height:38px;flex:0 0 38px;border:1px solid var(--gs-blue-border);border-radius:10px;background:transparent;color:var(--gs-text-primary);font-size:22px;cursor:pointer}
+    .privacy-modal-close:hover{background:var(--gs-bg)}
     .privacy-main{width:calc(100% - 256px);margin-left:256px;min-width:0}
     .privacy-content{padding:28px;max-width:1500px;margin:auto}
     .privacy-panel{background:var(--gs-surface,#fff);border:1px solid var(--gs-blue-border,#cbe8f8);border-radius:14px;padding:20px;margin:18px 0;box-shadow:var(--gs-shadow-sm)}
@@ -33,6 +40,7 @@
     .privacy-status{min-height:24px;margin:10px 0;color:var(--gs-text-secondary)}
     .privacy-empty{text-align:center;padding:28px;color:var(--gs-text-secondary)}
     @media(max-width:820px){.privacy-main{width:100%;margin-left:0}.privacy-content{padding:18px 14px}.privacy-toolbar label{flex:1}}
+    @media(max-width:600px){.privacy-modal{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:13px}.privacy-modal-inner{padding:18px}.privacy-modal-header h2{font-size:1.1rem}.privacy-actions button{flex:1}}
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <script src="/pwa-register.js" defer></script>
@@ -84,8 +92,12 @@
           </table>
         </div>
       </section>
-      <section class="privacy-panel" id="detailPanel" hidden>
-        <h2>Analisar solicitação <span id="detailId"></span></h2>
+      <dialog class="privacy-modal" id="detailPanel" aria-labelledby="detailTitle">
+        <div class="privacy-modal-inner">
+        <header class="privacy-modal-header">
+          <h2 id="detailTitle">Analisar solicitação <span id="detailId"></span></h2>
+          <button class="privacy-modal-close" id="btnCloseDetailTop" type="button" aria-label="Fechar">×</button>
+        </header>
         <div class="privacy-detail">
           <div><strong>Titular</strong><p id="detailUser">—</p></div>
           <div><strong>Pedido</strong><div class="privacy-description" id="detailDescription"></div></div>
@@ -101,7 +113,8 @@
             <div class="privacy-actions"><button class="btn-primary" id="btnSaveReview" type="submit">Salvar análise</button><button class="btn-secondary" id="btnCloseDetail" type="button">Fechar</button></div>
           </form>
         </div>
-      </section>
+        </div>
+      </dialog>
     </div>
   </main>
   <script>
@@ -149,7 +162,7 @@
       finally {$("btnRefresh").disabled=false;}
     }
     function openDetail(item) {
-      selectedRequest=item;$("detailPanel").hidden=false;
+      selectedRequest=item;
       $("detailId").textContent="#"+item.id;
       $("detailUser").textContent=(item.usuario_nome||"Titular não identificado")+" · "+(item.usuario_email||"E-mail indisponível")+" · "+types[item.tipo];
       $("detailDescription").textContent=item.descricao||"Sem descrição.";
@@ -159,7 +172,7 @@
       const finalized=["atendida","indeferida"].includes(item.status);
       $("reviewStatus").disabled=finalized;$("reviewResponse").disabled=finalized;$("btnSaveReview").hidden=finalized;
       $("reviewStatusMessage").textContent=finalized?"Solicitação finalizada por "+(item.analisador_nome||"administrador")+" em "+date(item.analisado_em)+".": "Ao concluir ou indeferir, informe uma resposta para o titular.";
-      $("detailPanel").scrollIntoView({behavior:"smooth",block:"start"});
+      if (!$("detailPanel").open) $("detailPanel").showModal();
     }
     $("reviewForm").addEventListener("submit",async(event)=>{
       event.preventDefault();if(!selectedRequest)return;
@@ -170,14 +183,18 @@
         $("reviewStatusMessage").textContent="Análise registrada com sucesso.";
         await loadRequests();
         const updated=requests.find((item)=>String(item.id)===String(selectedRequest.id));
-        if(updated)openDetail(updated);else $("detailPanel").hidden=true;
+        if(updated)openDetail(updated);else closeDetail();
       } catch(error) {$("reviewStatusMessage").textContent=error.message||"Não foi possível salvar.";}
       finally {button.disabled=false;}
     });
     $("btnRefresh").addEventListener("click",loadRequests);
     $("filterTipo").addEventListener("change",loadRequests);
     $("filterStatus").addEventListener("change",loadRequests);
-    $("btnCloseDetail").addEventListener("click",()=>{$("detailPanel").hidden=true;selectedRequest=null;});
+    function closeDetail(){if($("detailPanel").open)$("detailPanel").close();selectedRequest=null;}
+    $("btnCloseDetail").addEventListener("click",closeDetail);
+    $("btnCloseDetailTop").addEventListener("click",closeDetail);
+    $("detailPanel").addEventListener("click",(event)=>{if(event.target===$("detailPanel"))closeDetail();});
+    $("detailPanel").addEventListener("close",()=>{selectedRequest=null;});
     $("btnLogout").addEventListener("click",()=>Auth.logout());
     document.addEventListener("DOMContentLoaded",async()=>{
       if(!await Auth.init({requireAuth:true,allowedRoles:["adm"]}))return;

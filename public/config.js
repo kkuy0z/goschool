@@ -382,31 +382,7 @@
   }
 
   function initNotifications() {
-    document.querySelectorAll("#panel-notificacoes .toggle-switch input").forEach((input) => {
-      input.addEventListener("change", async () => {
-        const key = input.closest(".toggle-switch")?.dataset.pref;
-        if (!key) return;
-
-        if (key === "push_enabled" && input.checked) {
-          const activated = await activatePushNotifications();
-          if (!activated) {
-            input.checked = false;
-            preferences.push_enabled = false;
-            savePreferences();
-            return;
-          }
-        }
-        if (key === "push_enabled" && !input.checked) {
-          await deactivatePushNotifications();
-        }
-        preferences[key] = input.checked;
-        savePreferences();
-      });
-    });
-
-    document.getElementById("btnTestNotification")?.addEventListener("click", sendTestNotification);
     carregarNotificacoes();
-    updateNotificationPermissionStatus();
   }
 
   async function carregarNotificacoes() {
@@ -416,24 +392,49 @@
       const response = await Auth.apiCall("/api/notificacoes", { headers: { Accept: "application/json" } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível carregar as notificações.");
-      if (!Array.isArray(data.notificacoes) || !data.notificacoes.length) {
+
+      const items = Array.isArray(data.notificacoes) ? [...data.notificacoes] : [];
+      if (String(currentUser?.tipo || "") === "aluno") {
+        const academicResponse = await Auth.apiCall("/api/academico/painel-aluno", { headers: { Accept: "application/json" } });
+        if (academicResponse.ok) {
+          const academicData = await academicResponse.json().catch(() => ({}));
+          const academicItems = Array.isArray(academicData.notificacoes) ? academicData.notificacoes : [];
+          items.push(...academicItems.map((item) => ({
+            ...item,
+            origem: "academico",
+            mensagem: [item.disciplina, item.mensagem, item.professor].filter(Boolean).join(" • ")
+          })));
+        }
+      }
+
+      items.sort((a, b) => new Date(b.criado_em || 0) - new Date(a.criado_em || 0));
+      if (!items.length) {
         container.innerHTML = '<p class="config-section-desc">Você não tem notificações por enquanto.</p>';
         return;
       }
-      container.innerHTML = data.notificacoes.map((item) => {
+
+      container.innerHTML = items.map((item) => {
         const dataTexto = item.criado_em ? new Date(item.criado_em).toLocaleString("pt-BR") : "";
-        const acao = !item.lida_em
-          ? '<button type="button" class="btn-secondary" data-notification-read="' + Number(item.id) + '">Marcar como lida</button>'
+        const id = Number(item.id);
+        const endpoint = item.origem === "academico"
+          ? "/api/academico/notificacoes/" + id + "/lida"
+          : "/api/notificacoes/" + id + "/lida";
+        const action = !item.lida_em
+          ? '<button type="button" class="btn-secondary" data-notification-read="' + id + '" data-notification-endpoint="' + endpoint + '">Marcar como lida</button>'
           : '<span>✓ Lida</span>';
         return '<article class="config-option" style="display:block;margin:12px 0;padding:16px;border-radius:12px">' +
-          '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><strong>' + escapeHtml(item.titulo) + '</strong>' + acao + '</div>' +
+          '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><strong>' + escapeHtml(item.titulo) + '</strong>' + action + '</div>' +
           '<p>' + escapeHtml(item.mensagem) + '</p><small>' + escapeHtml(dataTexto) + '</small></article>';
       }).join("");
+
       container.querySelectorAll("[data-notification-read]").forEach((button) => {
         button.addEventListener("click", async () => {
           button.disabled = true;
           try {
-            const result = await Auth.apiCall("/api/notificacoes/" + Number(button.dataset.notificationRead) + "/lida", { method: "PATCH", headers: { Accept: "application/json" } });
+            const result = await Auth.apiCall(button.dataset.notificationEndpoint, {
+              method: "PATCH",
+              headers: { Accept: "application/json" }
+            });
             const body = await result.json().catch(() => ({}));
             if (!result.ok || body.sucesso !== true) throw new Error(body.erro || "Não foi possível atualizar.");
             await carregarNotificacoes();
@@ -444,7 +445,7 @@
         });
       });
     } catch (error) {
-      container.innerHTML = '<p class="config-section-desc">Não foi possível carregar as notificações. Confira se a migração do banco foi executada.</p>';
+      container.innerHTML = '<p class="config-section-desc">Não foi possível carregar as notificações. Tente novamente.</p>';
       console.error("[Config] Falha ao carregar notificações.", error);
     }
   }

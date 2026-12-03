@@ -3933,7 +3933,6 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
     const limit = Number(limits[0]?.limite_taxa_percentual ?? 10);
     return res.json({
       sucesso: true,
-      demo: false,
       kpis: {
         totalDesperdicio: Number(discarded.toFixed(3)),
         refeicoesServidas: rows.length,

@@ -1,0 +1,2973 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GoSchool API",
+    "version": "2.4.0",
+    "description": "Inventário dos endpoints REST implementados no serviço Node.js/Express. Os contratos de payload específicos continuam definidos pelas validações de cada rota; exemplos genéricos não substituem as regras de negócio."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Mesmo domínio do Gateway GoSchool"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Sistema"
+    },
+    {
+      "name": "auth"
+    },
+    {
+      "name": "me"
+    },
+    {
+      "name": "perfil"
+    },
+    {
+      "name": "logout"
+    },
+    {
+      "name": "admin"
+    },
+    {
+      "name": "cardapio"
+    },
+    {
+      "name": "ded"
+    },
+    {
+      "name": "academico"
+    },
+    {
+      "name": "professor"
+    },
+    {
+      "name": "usuario"
+    },
+    {
+      "name": "reservas"
+    },
+    {
+      "name": "notificacoes"
+    },
+    {
+      "name": "privacidade"
+    },
+    {
+      "name": "configuracoes"
+    },
+    {
+      "name": "desperdicio"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "goschool_session",
+        "description": "Cookie de sessão HttpOnly. Requisições de escrita também exigem o cabeçalho X-CSRF-Token correspondente ao cookie goschool_csrf."
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "GET /health",
+        "operationId": "get_health",
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/auth/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "GET /api/auth/config",
+        "operationId": "get_api_auth_config",
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/auth/google/callback": {
+      "post": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "POST /auth/google/callback",
+        "operationId": "post_auth_google_callback",
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "GET /api/me",
+        "operationId": "get_api_me",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/perfil": {
+      "put": {
+        "tags": [
+          "perfil"
+        ],
+        "summary": "PUT /api/perfil",
+        "operationId": "put_api_perfil",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "tags": [
+          "logout"
+        ],
+        "summary": "POST /api/logout",
+        "operationId": "post_api_logout",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/turmas": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/turmas",
+        "operationId": "get_api_admin_turmas",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "POST /api/admin/turmas",
+        "operationId": "post_api_admin_turmas",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/turmas/{id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "PATCH /api/admin/turmas/{id}",
+        "operationId": "patch_api_admin_turmas_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/usuarios": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/usuarios",
+        "operationId": "get_api_admin_usuarios",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "POST /api/admin/usuarios",
+        "operationId": "post_api_admin_usuarios",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/usuarios/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/usuarios/{id}",
+        "operationId": "get_api_admin_usuarios_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "PATCH /api/admin/usuarios/{id}",
+        "operationId": "patch_api_admin_usuarios_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "DELETE /api/admin/usuarios/{id}",
+        "operationId": "delete_api_admin_usuarios_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/categorias": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/categorias",
+        "operationId": "get_api_cardapio_categorias",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/alergenicos": {
+      "post": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "POST /api/cardapio/admin/alergenicos",
+        "operationId": "post_api_cardapio_admin_alergenicos",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/hoje": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/hoje",
+        "operationId": "get_api_cardapio_hoje",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/semana": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/semana",
+        "operationId": "get_api_cardapio_semana",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/{id}": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/{id}",
+        "operationId": "get_api_cardapio_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "PUT /api/cardapio/{id}",
+        "operationId": "put_api_cardapio_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "DELETE /api/cardapio/{id}",
+        "operationId": "delete_api_cardapio_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio": {
+      "post": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "POST /api/cardapio",
+        "operationId": "post_api_cardapio",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/importar-excel": {
+      "post": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "POST /api/cardapio/admin/importar-excel",
+        "operationId": "post_api_cardapio_admin_importarexcel",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/importacoes": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/admin/importacoes",
+        "operationId": "get_api_cardapio_admin_importacoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/ingredientes": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/admin/ingredientes",
+        "operationId": "get_api_cardapio_admin_ingredientes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "POST /api/cardapio/admin/ingredientes",
+        "operationId": "post_api_cardapio_admin_ingredientes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/minhas-restricoes": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/minhas-restricoes",
+        "operationId": "get_api_cardapio_minhasrestricoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "PUT /api/cardapio/minhas-restricoes",
+        "operationId": "put_api_cardapio_minhasrestricoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/restricoes": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/restricoes",
+        "operationId": "get_api_cardapio_restricoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/restricoes": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/admin/restricoes",
+        "operationId": "get_api_cardapio_admin_restricoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "POST /api/cardapio/admin/restricoes",
+        "operationId": "post_api_cardapio_admin_restricoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/alunos": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/admin/alunos",
+        "operationId": "get_api_cardapio_admin_alunos",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/alunos/{id}/restricoes": {
+      "get": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "GET /api/cardapio/admin/alunos/{id}/restricoes",
+        "operationId": "get_api_cardapio_admin_alunos_id_restricoes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "PUT /api/cardapio/admin/alunos/{id}/restricoes",
+        "operationId": "put_api_cardapio_admin_alunos_id_restricoes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cardapio/admin/ingredientes/{id}/restricoes": {
+      "put": {
+        "tags": [
+          "cardapio"
+        ],
+        "summary": "PUT /api/cardapio/admin/ingredientes/{id}/restricoes",
+        "operationId": "put_api_cardapio_admin_ingredientes_id_restricoes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ded/importacoes": {
+      "post": {
+        "tags": [
+          "ded"
+        ],
+        "summary": "POST /api/ded/importacoes",
+        "operationId": "post_api_ded_importacoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ded/importacoes/{id}/excel": {
+      "get": {
+        "tags": [
+          "ded"
+        ],
+        "summary": "GET /api/ded/importacoes/{id}/excel",
+        "operationId": "get_api_ded_importacoes_id_excel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/academico/configuracao": {
+      "get": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "GET /api/academico/configuracao",
+        "operationId": "get_api_academico_configuracao",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "PUT /api/academico/configuracao",
+        "operationId": "put_api_academico_configuracao",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/academico/registros": {
+      "post": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "POST /api/academico/registros",
+        "operationId": "post_api_academico_registros",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/academico/meus-dados": {
+      "get": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "GET /api/academico/meus-dados",
+        "operationId": "get_api_academico_meusdados",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/professor/dashboard": {
+      "get": {
+        "tags": [
+          "professor"
+        ],
+        "summary": "GET /api/professor/dashboard",
+        "operationId": "get_api_professor_dashboard",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/usuario/alergias": {
+      "get": {
+        "tags": [
+          "usuario"
+        ],
+        "summary": "GET /api/usuario/alergias",
+        "operationId": "get_api_usuario_alergias",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/reservas/recursos": {
+      "get": {
+        "tags": [
+          "reservas"
+        ],
+        "summary": "GET /api/reservas/recursos",
+        "operationId": "get_api_reservas_recursos",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/reservas": {
+      "get": {
+        "tags": [
+          "reservas"
+        ],
+        "summary": "GET /api/reservas",
+        "operationId": "get_api_reservas",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reservas"
+        ],
+        "summary": "POST /api/reservas",
+        "operationId": "post_api_reservas",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reservas/{id}": {
+      "delete": {
+        "tags": [
+          "reservas"
+        ],
+        "summary": "DELETE /api/reservas/{id}",
+        "operationId": "delete_api_reservas_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/academico/turmas": {
+      "get": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "GET /api/academico/turmas",
+        "operationId": "get_api_academico_turmas",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/academico/turmas/{id}/alunos": {
+      "get": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "GET /api/academico/turmas/{id}/alunos",
+        "operationId": "get_api_academico_turmas_id_alunos",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/admin/academico/professores": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/academico/professores",
+        "operationId": "get_api_admin_academico_professores",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/admin/academico/turmas/{id}/professores": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/academico/turmas/{id}/professores",
+        "operationId": "get_api_admin_academico_turmas_id_professores",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "PUT /api/admin/academico/turmas/{id}/professores",
+        "operationId": "put_api_admin_academico_turmas_id_professores",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/academico/lancamentos": {
+      "post": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "POST /api/academico/lancamentos",
+        "operationId": "post_api_academico_lancamentos",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/academico/painel-aluno": {
+      "get": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "GET /api/academico/painel-aluno",
+        "operationId": "get_api_academico_painelaluno",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/academico/avisos": {
+      "post": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "POST /api/academico/avisos",
+        "operationId": "post_api_academico_avisos",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/academico/notificacoes/{id}/lida": {
+      "patch": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "PATCH /api/academico/notificacoes/{id}/lida",
+        "operationId": "patch_api_academico_notificacoes_id_lida",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notificacoes/push/public-key": {
+      "get": {
+        "tags": [
+          "notificacoes"
+        ],
+        "summary": "GET /api/notificacoes/push/public-key",
+        "operationId": "get_api_notificacoes_push_publickey",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/notificacoes/push/subscribe": {
+      "post": {
+        "tags": [
+          "notificacoes"
+        ],
+        "summary": "POST /api/notificacoes/push/subscribe",
+        "operationId": "post_api_notificacoes_push_subscribe",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "notificacoes"
+        ],
+        "summary": "DELETE /api/notificacoes/push/subscribe",
+        "operationId": "delete_api_notificacoes_push_subscribe",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/notificacoes/push/test": {
+      "post": {
+        "tags": [
+          "notificacoes"
+        ],
+        "summary": "POST /api/notificacoes/push/test",
+        "operationId": "post_api_notificacoes_push_test",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notificacoes": {
+      "get": {
+        "tags": [
+          "notificacoes"
+        ],
+        "summary": "GET /api/notificacoes",
+        "operationId": "get_api_notificacoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/notificacoes/{id}/lida": {
+      "patch": {
+        "tags": [
+          "notificacoes"
+        ],
+        "summary": "PATCH /api/notificacoes/{id}/lida",
+        "operationId": "patch_api_notificacoes_id_lida",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/privacidade/dados": {
+      "get": {
+        "tags": [
+          "privacidade"
+        ],
+        "summary": "GET /api/privacidade/dados",
+        "operationId": "get_api_privacidade_dados",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/privacidade/solicitacoes": {
+      "get": {
+        "tags": [
+          "privacidade"
+        ],
+        "summary": "GET /api/privacidade/solicitacoes",
+        "operationId": "get_api_privacidade_solicitacoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "privacidade"
+        ],
+        "summary": "POST /api/privacidade/solicitacoes",
+        "operationId": "post_api_privacidade_solicitacoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/privacidade/solicitacoes": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/privacidade/solicitacoes",
+        "operationId": "get_api_admin_privacidade_solicitacoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/admin/privacidade/solicitacoes/{id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "PATCH /api/admin/privacidade/solicitacoes/{id}",
+        "operationId": "patch_api_admin_privacidade_solicitacoes_id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/configuracoes": {
+      "get": {
+        "tags": [
+          "configuracoes"
+        ],
+        "summary": "GET /api/configuracoes",
+        "operationId": "get_api_configuracoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "configuracoes"
+        ],
+        "summary": "PUT /api/configuracoes",
+        "operationId": "put_api_configuracoes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/estoque": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/estoque",
+        "operationId": "get_api_admin_estoque",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/admin/estoque/itens": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "POST /api/admin/estoque/itens",
+        "operationId": "post_api_admin_estoque_itens",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/estoque/movimentos": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "POST /api/admin/estoque/movimentos",
+        "operationId": "post_api_admin_estoque_movimentos",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/desperdicio/dashboard": {
+      "get": {
+        "tags": [
+          "desperdicio"
+        ],
+        "summary": "GET /api/desperdicio/dashboard",
+        "operationId": "get_api_desperdicio_dashboard",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/desperdicio/importar-excel": {
+      "post": {
+        "tags": [
+          "desperdicio"
+        ],
+        "summary": "POST /api/desperdicio/importar-excel",
+        "operationId": "post_api_desperdicio_importarexcel",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/academico/turmas/{id}/notas": {
+      "get": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "GET /api/academico/turmas/{id}/notas",
+        "operationId": "get_api_academico_turmas_id_notas",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        }
+      }
+    },
+    "/api/academico/chamada": {
+      "post": {
+        "tags": [
+          "academico"
+        ],
+        "summary": "POST /api/academico/chamada",
+        "operationId": "post_api_academico_chamada",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "400": {
+            "description": "Dados inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "500": {
+            "description": "Falha interna."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

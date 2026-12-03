@@ -406,7 +406,43 @@ html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .c
 .calendar-event{min-height:24px!important}
 html[data-theme="escuro"] .calendar-track{background:#151b23!important}
 html[data-theme="escuro"] .calendar-hour-line{border-top-color:#303b49}
-</style></head><body class="admin-sidebar-page">
+</style>
+<style id="calendar-name-only-refinement">
+/* Agenda: identificação simples e blocos sem conteúdo sobreposto */
+.reserva-live-card{padding:18px!important;border-radius:16px!important}
+.live-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.live-heading h2{margin:0!important;font-size:1.08rem!important}
+.live-heading p{margin:4px 0 0;color:#718399;font-size:.82rem}
+.calendar-scroll{overflow-x:auto;padding:2px 1px 8px}
+.calendar-grid{display:grid;grid-template-columns:54px repeat(5,minmax(145px,1fr));min-width:790px;gap:0}
+.calendar-day>header{height:42px;display:flex;align-items:center;justify-content:center;gap:7px;background:#f2f7fb;border:1px solid #e1eaf1;border-bottom:0;border-right:0;border-radius:0;font-size:.78rem;color:#526b80}
+.calendar-day>header strong{color:#25445e;text-transform:capitalize}
+.calendar-day>header span{color:#8092a3}
+.calendar-time-rail .calendar-day-spacer{height:42px;border-bottom:1px solid #e1eaf1}
+.calendar-time-rail .calendar-axis{position:relative}
+.calendar-time-rail .calendar-time{position:absolute;right:5px;transform:translateY(-8px);font-size:.65rem;color:#8092a3;line-height:16px}
+.calendar-track{position:relative;overflow:hidden;border:1px solid #e1eaf1;border-top:0;border-left:0;background-color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 35px,#edf2f6 35px,#edf2f6 36px)}
+.calendar-hour-line{position:absolute;left:0;right:0;border-top:1px solid #e7edf2;height:0;pointer-events:none}
+.calendar-event{position:absolute;z-index:1;box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;padding:4px 6px;border:1px solid #b9d9eb;border-left:3px solid #2996c4;border-radius:7px;background:#eaf6fc;color:#24516b;text-align:center;box-shadow:0 1px 3px #173b5510}
+.calendar-event strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.73rem;font-weight:750;line-height:1.2}
+.calendar-event button{position:absolute;right:3px;bottom:2px;padding:1px 4px;border:0;border-radius:4px;background:#fff;color:#a33;font-size:.58rem}
+.calendar-event.confirmada{background:#e8f7ef;border-color:#b9e6cd;border-left-color:#239765;color:#176344}
+.calendar-event.pendente{background:#fff6e5;border-color:#f3dfb4;border-left-color:#d69a27;color:#805b17}
+.calendar-event.rejeitada,.calendar-event.cancelada,.calendar-event.erro{background:#f1f3f5;border-color:#d9dfe5;border-left-color:#8b98a5;color:#5e6b78}
+.calendar-empty{margin:14px 0 0;padding:18px;text-align:center;border:1px dashed #d5e2eb;border-radius:10px;color:#73869a;font-size:.84rem}
+html[data-theme="escuro"] .live-heading p{color:#aebccc}
+html[data-theme="escuro"] .calendar-day>header{background:#202a36;border-color:#303b49;color:#dce5ef}
+html[data-theme="escuro"] .calendar-day>header strong{color:#eaf2fa}
+html[data-theme="escuro"] .calendar-day>header span,html[data-theme="escuro"] .calendar-time-rail .calendar-time{color:#aebccc}
+html[data-theme="escuro"] .calendar-time-rail .calendar-day-spacer,html[data-theme="escuro"] .calendar-track{border-color:#303b49}
+html[data-theme="escuro"] .calendar-track{background-color:#151b23;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 35px,#303b49 35px,#303b49 36px)}
+html[data-theme="escuro"] .calendar-event{background:#183449;border-color:#31516e;border-left-color:#49a9d8;color:#d7efff}
+html[data-theme="escuro"] .calendar-event.confirmada{background:#153629;border-color:#285b45;border-left-color:#42bd85;color:#c8f4dc}
+html[data-theme="escuro"] .calendar-event.pendente{background:#3a2e16;border-color:#6b5429;border-left-color:#d8a63d;color:#ffe2a0}
+html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .calendar-event.cancelada,html[data-theme="escuro"] .calendar-event.erro{background:#29323d;border-color:#455363;border-left-color:#8292a3;color:#d4dde7}
+@media(max-width:700px){.reserva-live-card{padding:12px!important}.calendar-grid{grid-template-columns:46px repeat(5,minmax(138px,1fr));min-width:736px}.live-heading{align-items:flex-start;flex-direction:column}}
+</style>
+</head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
 <main class="reserva-body"><div class="reserva-toolbar-compact"><span id="hello">Suas reservas</span><div class="reserva-filter-tools"><label for="filterResource">Espaço</label><select class="form-select" id="filterResource"><option value="">Todos os espaços</option></select><button class="btn-secondary" id="refresh" type="button">↻ Atualizar</button></div></div><nav class="reserva-tabs" role="tablist" aria-label="Abas de reservas"><button class="reserva-tab active" id="tabMine" type="button" role="tab" aria-selected="true" aria-controls="panelMine">Minhas reservas</button><button class="reserva-tab" id="tabLive" type="button" role="tab" aria-selected="false" aria-controls="panelLive">Reservas Ao Vivo <span class="live-dot"></span></button></nav><div class="reserva-sections"><section id="panelMine" class="reserva-panel" role="tabpanel" aria-labelledby="tabMine"><section class="reserva-table-card"><h2>Minhas próximas solicitações</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="mineRows"><tr><td colspan="6" class="table-empty">Carregando…</td></tr></tbody></table></div></section></section><section id="panelLive" class="reserva-panel" role="tabpanel" aria-labelledby="tabLive" hidden><section class="reserva-table-card reserva-live-card"><div class="live-heading"><div><h2>Reservas Ao Vivo</h2><p>Visualize a ocupação dos espaços ao longo dos próximos dias.</p></div><span class="live-indicator"><i></i> Atualização automática</span></div><div id="liveCalendar" class="live-calendar"><div class="calendar-loading">Carregando agenda…</div></div></section><p class="live-note"><span></span> A agenda é atualizada automaticamente.</p></section></div>
@@ -430,19 +466,26 @@ function renderLiveCalendar(rows){
  const root=$("liveCalendar");if(!root)return;
  const days=[];const cursor=new Date();cursor.setHours(0,0,0,0);
  while(days.length<5){if(cursor.getDay()!==0&&cursor.getDay()!==6)days.push(new Date(cursor));cursor.setDate(cursor.getDate()+1);}
- // Horários oficiais: manhã e tarde, com os intervalos entre as aulas.
  const schedule=["07:00","07:50","08:40","09:45","10:35","11:25","13:00","13:50","14:40","15:45","16:35","17:25"];
  const toMinutes=t=>{const p=String(t).split(":").map(Number);return p[0]*60+p[1];};
  const first=toMinutes("07:00"),last=toMinutes("17:25"),scale=.72,totalHeight=(last-first)*scale;
  const axis=schedule.slice(0,-1).map(t=>'<div class="calendar-time" style="top:'+((toMinutes(t)-first)*scale)+'px">'+t+'</div>').join("");
  const columns=days.map(day=>{
-  const key=dateKey(day);const dayRows=rows.filter(x=>dateKey(x.data_inicio)===key).sort((a,b)=>String(xTime(a.data_inicio)).localeCompare(String(xTime(b.data_inicio))));
+  const key=dateKey(day);
+  const dayRows=rows.filter(x=>dateKey(x.data_inicio)===key).map(x=>({...x,_start:toMinutes(xTime(x.data_inicio)),_end:toMinutes(xTime(x.data_fim))})).filter(x=>x._end>first&&x._start<last).sort((a,b)=>a._start-b._start||a._end-b._end);
+  const lanes=[];
+  dayRows.forEach(item=>{
+   let lane=lanes.findIndex(items=>items.every(other=>other._end<=item._start||other._start>=item._end));
+   if(lane<0){lane=lanes.length;lanes.push([]);}
+   lanes[lane].push(item);item._lane=lane;
+  });
+  const laneCount=Math.max(1,lanes.length);
   const events=dayRows.map(x=>{
-   const start=xTime(x.data_inicio),end=xTime(x.data_fim),a=toMinutes(start),b=toMinutes(end);
-   const top=Math.max(0,(a-first)*scale),bottom=Math.min(totalHeight,(b-first)*scale);
-   if(bottom<=0||top>=totalHeight||bottom<=top)return "";
+   const top=Math.max(0,(x._start-first)*scale),bottom=Math.min(totalHeight,(x._end-first)*scale);
    const canCancel=(["PENDENTE","CONFIRMADA"].includes(x.status)&&(Number(x.usuario_id)===Number(user?.id)||user?.tipo==="adm"));
-   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+top+'px;height:'+Math.max(24,bottom-top)+'px" title="'+esc(x.titulo)+'"><strong>'+esc(x.recurso_nome)+'</strong><span>'+esc(start)+'–'+esc(end)+'</span><small>'+esc(x.titulo)+'</small><small class="calendar-owner">'+esc(x.usuario_nome||"")+'</small>'+(canCancel?'<button type="button" data-cancel="'+esc(x.id)+'" aria-label="Cancelar reserva">Cancelar</button>':"")+'</article>';
+   const left=(x._lane/laneCount)*100,width=100/laneCount;
+   const person=(x.usuario_nome||"Pessoa não identificada").trim();
+   return '<article class="calendar-event '+esc(String(x.status||"").toLowerCase())+'" style="top:'+top+'px;height:'+Math.max(28,bottom-top)+'px;left:calc('+left+'% + 3px);width:calc('+width+'% - 6px)" title="'+esc(person)+'"><strong>'+esc(person)+'</strong>'+(canCancel?'<button type="button" data-cancel="'+esc(x.id)+'" aria-label="Cancelar reserva">Cancelar</button>':"")+'</article>';
   }).join("");
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});

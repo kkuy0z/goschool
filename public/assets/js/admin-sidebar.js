@@ -1,22 +1,30 @@
 (() => {
   "use strict";
   const links = [
-    ["/adm.html","▦","Dashboard"],
-    ["/usuarios.html","♙","Usuários"],
-    ["/cadastro.html","＋","Cadastro institucional"],
-    ["/cardapio.html","☷","Cardápio"],
-    ["/reservas.html","▣","Reservas"],
-    ["/desperdicio.html","♻","Desperdício"],
-    ["/turmas.html","▤","Turmas"],
-    ["/estoque.html","▣","Estoque"],
-    ["/ded-importar.html","⇧","Importar do DED"],
-    ["/config.html","⚙","Configurações"]
+    ["/perfis/administrador/adm.html","▦","Dashboard"],
+    ["/perfis/administrador/usuarios.html","♙","Usuários"],
+    ["/perfis/compartilhado/cadastro.html","＋","Cadastro institucional"],
+    ["/perfis/compartilhado/cardapio.html","☷","Cardápio"],
+    ["/perfis/compartilhado/reservas.html","▣","Reservas"],
+    ["/perfis/administrador/desperdicio.html","♻","Desperdício"],
+    ["/perfis/administrador/turmas.html","▤","Turmas"],
+    ["/perfis/administrador/estoque.html","▣","Estoque"],
+    ["/perfis/professor/ded-importar.html","⇧","Importar do DED"],
+    ["/perfis/compartilhado/config.html","⚙","Configurações"]
   ];
   const path = location.pathname;
   // A sidebar compartilhada só é permitida nas três páginas do painel.
-  const paginasComSidebar = ["/adm.html", "/usuarios.html", "/desperdicio.html", "/turmas.html", "/ded-importar.html"];
+  const paginasComSidebar = [
+    "/perfis/administrador/adm.html",
+    "/perfis/administrador/usuarios.html",
+    "/perfis/administrador/desperdicio.html",
+    "/perfis/administrador/turmas.html",
+    "/perfis/administrador/estoque.html",
+    "/perfis/administrador/academico-admin.html",
+    "/perfis/compartilhado/reservas.html"
+  ];
   if (!paginasComSidebar.includes(path)) return;
-  const isReservations = path === "/reservas.html";
+  const isReservations = path === "/perfis/compartilhado/reservas.html";
   const mount = () => {
     if (document.querySelector(".admin-shared-sidebar")) return;
     document.body.classList.add("admin-sidebar-enabled");
@@ -25,7 +33,7 @@
     sidebar.className = "admin-shared-sidebar";
     sidebar.id = "sidebar";
     sidebar.setAttribute("aria-label","Navegação principal");
-    sidebar.innerHTML = '<div class="logo"><a href="/adm.html" aria-label="GoSchool - início do painel"><img src="/logo-simplificada.png" alt="GoSchool"></a></div><nav class="menu">' +
+    sidebar.innerHTML = '<div class="logo"><a href="/perfis/administrador/adm.html" aria-label="GoSchool - início do painel"><img src="/logo-simplificada.png" alt="GoSchool"></a></div><nav class="menu">' +
       links.map(([href,icon,label]) => '<a href="'+href+'" class="menu-item'+(href===active?' active':'')+'"'+(href===active?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span><span>'+label+'</span></a>').join("") +
       '</nav><div class="sidebar-bottom"><div class="usuario"><div class="usuario-icon" aria-hidden="true">♙</div><span id="adminSidebarUser">Administrador</span></div><button id="adminSidebarLogout" class="sair" type="button"><span aria-hidden="true">↪</span><span>Sair</span></button></div>';
     document.body.prepend(sidebar);
@@ -36,7 +44,7 @@
     toggle.addEventListener("click",()=>{const open=!sidebar.classList.contains("open");sidebar.classList.toggle("open",open);overlay.hidden=!open;document.body.classList.toggle("menu-open",open);toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Fechar menu":"Abrir menu");});
     overlay.addEventListener("click",close);
     sidebar.querySelectorAll(".menu-item").forEach(a=>a.addEventListener("click",()=>{if(innerWidth<=760)close();}));
-    document.getElementById("adminSidebarLogout").addEventListener("click",()=>{if(window.Auth?.logout)Auth.logout();else location.href="/login.html";});
+    document.getElementById("adminSidebarLogout").addEventListener("click",()=>{if(window.Auth?.logout)Auth.logout();else location.href="/perfis/compartilhado/login.html";});
     if(window.Auth?.verifySession){Auth.verifySession().then(user=>{const el=document.getElementById("adminSidebarUser");if(el&&user?.nome)el.textContent=user.nome;}).catch(()=>{});}
     window.addEventListener("resize",()=>{if(innerWidth>760)close();});
   };

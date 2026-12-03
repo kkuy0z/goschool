@@ -4,7 +4,7 @@
   "short_name": "GoSchool",
   "description": "Plataforma escolar GoSchool",
   "lang": "pt-BR",
-  "start_url": "/inicio.html",
+  "start_url": "/perfis/compartilhado/inicio.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",

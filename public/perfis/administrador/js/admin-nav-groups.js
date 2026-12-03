@@ -3,28 +3,28 @@
 
   const currentPath = window.location.pathname;
   const pages = new Set([
-    "/adm.html",
-    "/usuarios.html",
-    "/desperdicio.html",
-    "/privacidade-admin.html"
+    "/perfis/administrador/adm.html",
+    "/perfis/administrador/usuarios.html",
+    "/perfis/administrador/desperdicio.html",
+    "/perfis/administrador/privacidade-admin.html"
   ]);
 
   if (!pages.has(currentPath)) return;
 
   const items = [
-    { href: "/adm.html", icon: "▦", label: "Dashboard", group: null },
-    { href: "/usuarios.html", icon: "♙", label: "Usuários", group: "Pessoas" },
-    { href: "/cadastro.html", icon: "＋", label: "Cadastro institucional", group: "Pessoas" },
-    { href: "/turmas.html", icon: "▤", label: "Turmas", group: "Acadêmico" },
-    { href: "/academico-admin.html", icon: "▥", label: "Configuração acadêmica", group: "Acadêmico" },
-    { href: "/academico-vinculos.html", icon: "⇄", label: "Vínculos de professores", group: "Acadêmico" },
-    { href: "/ded-importar.html", icon: "⇧", label: "Importar do DED", group: "Acadêmico" },
-    { href: "/cardapio.html", icon: "☷", label: "Cardápio", group: "Alimentação" },
-    { href: "/estoque.html", icon: "▣", label: "Estoque", group: "Alimentação" },
-    { href: "/desperdicio.html", icon: "♻", label: "Desperdício", group: "Alimentação" },
-    { href: "/reservas.html", icon: "▣", label: "Reservas", group: "Espaços" },
-    { href: "/privacidade-admin.html", icon: "⚖", label: "Privacidade e LGPD", group: "Administração" },
-    { href: "/config.html", icon: "⚙", label: "Configurações", group: "Administração" }
+    { href: "/perfis/administrador/adm.html", icon: "▦", label: "Dashboard", group: null },
+    { href: "/perfis/administrador/usuarios.html", icon: "♙", label: "Usuários", group: "Pessoas" },
+    { href: "/perfis/compartilhado/cadastro.html", icon: "＋", label: "Cadastro institucional", group: "Pessoas" },
+    { href: "/perfis/administrador/turmas.html", icon: "▤", label: "Turmas", group: "Acadêmico" },
+    { href: "/perfis/administrador/academico-admin.html", icon: "▥", label: "Configuração acadêmica", group: "Acadêmico" },
+    { href: "/perfis/administrador/academico-vinculos.html", icon: "⇄", label: "Vínculos de professores", group: "Acadêmico" },
+    { href: "/perfis/professor/ded-importar.html", icon: "⇧", label: "Importar do DED", group: "Acadêmico" },
+    { href: "/perfis/compartilhado/cardapio.html", icon: "☷", label: "Cardápio", group: "Alimentação" },
+    { href: "/perfis/administrador/estoque.html", icon: "▣", label: "Estoque", group: "Alimentação" },
+    { href: "/perfis/administrador/desperdicio.html", icon: "♻", label: "Desperdício", group: "Alimentação" },
+    { href: "/perfis/compartilhado/reservas.html", icon: "▣", label: "Reservas", group: "Espaços" },
+    { href: "/perfis/administrador/privacidade-admin.html", icon: "⚖", label: "Privacidade e LGPD", group: "Administração" },
+    { href: "/perfis/compartilhado/config.html", icon: "⚙", label: "Configurações", group: "Administração" }
   ];
 
   const makeLink = item => {

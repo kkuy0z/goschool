@@ -1,17 +1,17 @@
-const CACHE_NAME = "goschool-shell-v4";
+const CACHE_NAME = "goschool-shell-v5";
 const APP_SHELL = [
   "/",
-  "/inicio.html",
-  "/login.html",
+  "/perfis/compartilhado/inicio.html",
+  "/perfis/compartilhado/login.html",
   "/manifest.json",
   "/icons/goschool.svg",
   "/icons/pwa.svg",
   "/logo-simplificada.png",
-  "/design-system.css",
-  "/global-theme.css",
-  "/auth.js",
-  "/theme.js",
-  "/preferences.js"
+  "/assets/css/design-system.css",
+  "/assets/css/global-theme.css",
+  "/assets/js/auth.js",
+  "/assets/js/theme.js",
+  "/assets/js/preferences.js"
 ];
 
 self.addEventListener("install", (event) => {
@@ -71,7 +71,7 @@ self.addEventListener("push", (event) => {
     icon: data.icon || "/logo-simplificada.png",
     badge: data.badge || "/logo-simplificada.png",
     tag: data.tag || "goschool-notification",
-    data: { url: data.url || "/aluno.html" },
+    data: { url: data.url || "/perfis/aluno/aluno.html" },
     renotify: true
   };
   event.waitUntil(self.registration.showNotification(title, options));
@@ -79,7 +79,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/aluno.html", self.location.origin).href;
+  const target = new URL(event.notification.data?.url || "/perfis/aluno/aluno.html", self.location.origin).href;
   event.waitUntil((async () => {
     const clientsList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of clientsList) {

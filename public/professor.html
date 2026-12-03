@@ -277,14 +277,6 @@
                 logoutBtn.addEventListener('click', () => Auth.logout());
             }
 
-            // Configurar botão Notificações
-            const btnNotificacao = document.getElementById('notificationsBtn');
-            if (btnNotificacao) {
-                btnNotificacao.addEventListener('click', () => {
-                    alert('Não há notificações novas no momento.');
-                });
-            }
-
             // Carregar dados do dashboard
             await carregarDashboard();
             window.setInterval(() => {

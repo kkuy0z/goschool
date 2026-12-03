@@ -54,10 +54,14 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Clean install all workspaces
         run: npm ci --no-audit --no-fund
+      - name: Apply real migrations to isolated MySQL database
+        run: npm run test:db:bootstrap
       - name: Test MySQL and RabbitMQ integration
         run: npm run test:infrastructure
       - name: Test microservice health and authorization
         run: npm run test:authorization
+      - name: Run module end-to-end tests through Gateway
+        run: npm run test:e2e
       - name: Check JavaScript syntax
         run: npm run check:syntax
       - name: Check PWA requirements

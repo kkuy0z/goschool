@@ -524,7 +524,7 @@
       try {
         const response = await Auth.apiCall("/api/privacidade/dados", { headers: { Accept: "application/json" } });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Falha ao consultar os dados.");
+        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível preparar seus dados. Tente novamente.");
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -534,7 +534,7 @@
         link.click();
         link.remove();
         URL.revokeObjectURL(url);
-        say("Arquivo com os dados disponíveis neste serviço gerado.");
+        say("Seu arquivo com os dados disponíveis foi preparado.");
       } catch (error) { say(error.message || "Não foi possível exportar os dados."); }
       finally { exportButton.disabled = false; }
     });
@@ -544,7 +544,7 @@
       try {
         const response = await Auth.apiCall("/api/privacidade/solicitacoes", { headers: { Accept: "application/json" } });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Falha ao consultar solicitações.");
+        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível carregar suas solicitações. Tente novamente.");
         if (!Array.isArray(data.solicitacoes) || !data.solicitacoes.length) {
           history.textContent = "Você ainda não possui solicitações de privacidade.";
           return;
@@ -777,7 +777,7 @@
     }
     if (phone) {
       phone.readOnly = true;
-      phone.title = "O telefone ainda não é armazenado pelo sistema.";
+      phone.title = "A edição do telefone ainda não está disponível.";
     }
     if (turma) {
       turma.disabled = true;

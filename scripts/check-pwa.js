@@ -59,6 +59,10 @@ if (fs.existsSync(swPath)) {
   if (!sw.includes('"/api/"') || !sw.includes('"/auth/"')) {
     errors.push("O Service Worker deve manter APIs e autenticação fora do cache offline.");
   }
+  const canonicalStartPage = "/perfis/compartilhado/inicio.html";
+  if (!sw.includes(canonicalStartPage) || !sw.includes(`caches.match("${canonicalStartPage}")`)) {
+    errors.push("O fallback offline deve apontar para a página inicial canônica presente no app shell.");
+  }
   if (!sw.includes('addEventListener("push"') || !sw.includes('addEventListener("notificationclick"')) {
     errors.push("O Service Worker precisa tratar recebimento e clique de notificações push.");
   }
@@ -84,6 +88,14 @@ for (const page of requiredPages) {
   }
   if (!content.includes("/pwa-register.js")) {
     errors.push(`Página sem registro da PWA: ${page}`);
+  }
+}
+
+const gatewayPath = path.join(root, "services/gateway/src/server.js");
+if (fs.existsSync(gatewayPath)) {
+  const gateway = fs.readFileSync(gatewayPath, "utf8");
+  if (!gateway.includes('!pathname.toLowerCase().endsWith(".html")')) {
+    errors.push("O Gateway não pode reescrever os caminhos das páginas HTML canônicas da PWA.");
   }
 }
 

@@ -764,7 +764,6 @@
     const form = document.getElementById("formPerfil");
     const name = document.getElementById("perfilNome");
     const email = document.getElementById("perfilEmail");
-    const phone = document.getElementById("perfilTelefone");
     const role = document.getElementById("perfilRole");
     const turma = document.getElementById("perfilTurma");
     const saveButton = document.getElementById("btnSalvarPerfil");
@@ -774,10 +773,6 @@
       email.value = currentUser?.email || "";
       email.readOnly = true;
       email.title = "E-mail institucional usado no login; alteração somente pela administração.";
-    }
-    if (phone) {
-      phone.readOnly = true;
-      phone.title = "A edição do telefone ainda não está disponível.";
     }
     if (turma) {
       turma.disabled = true;

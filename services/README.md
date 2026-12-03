@@ -47,6 +47,22 @@ O frontend continua usando os mesmos endereços. O Gateway encaminha:
 
 O comando inicia os dez processos HTTP e os três workers. Todos os serviços devem compartilhar o mesmo `JWT_SECRET`, as mesmas credenciais MySQL e a configuração de ambiente compatível. Os serviços HTTP expõem `/health`.
 
+## Testes automatizados
+
+O workflow do GitHub Actions executa os testes em containers descartáveis de MySQL 8.4 e RabbitMQ 4. O banco de testes é goschool_test; nenhum banco de produção é utilizado.
+
+Na raiz do repositório:
+
+- npm ci — instalação limpa de todos os workspaces.
+- npm run test:db:bootstrap — aplica o schema base e as migrações reais no banco isolado.
+- npm run test:infrastructure — verifica conexão, transação MySQL, publicação e consumo RabbitMQ.
+- npm run test:authorization — verifica sessão obrigatória e bloqueios por perfil no acesso direto aos serviços e pelo Gateway.
+- npm run test:e2e — inicia os dez serviços HTTP e os três workers e executa fluxos de API pelo Gateway.
+
+A suíte E2E cobre cadastro institucional com consentimento, turmas, configurações e alergias, cardápio, importação do cardápio por worker, reservas e conflito de horário, DED, notas e frequência, Outbox, notificações, estoque, importação de desperdício e privacidade/LGPD. As fixtures são removidas ao final.
+
+A validação é de integração/API. Google OAuth real, automação visual de navegador, instalação offline em dispositivos e deploy no Render não são simulados por essa suíte.
+
 ## Implantação no Render (etapa posterior)
 
 Crie um Web Service para cada serviço HTTP acima, usando o repositório e a branch principal:
@@ -69,6 +85,7 @@ Todos precisam de `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `M
 
 ## Limites atuais
 
-- Os domínios já possuem processos HTTP próprios, mas ainda compartilham o mesmo banco MySQL; isso preserva a autoridade transacional atual e não representa bancos isolados por serviço.
+- Os domínios possuem processos HTTP próprios, mas ainda compartilham o mesmo banco MySQL; isso preserva a autoridade transacional e não representa bancos isolados por serviço.
 - A autenticação valida o mesmo JWT em cada serviço, com consulta ao usuário ativo no banco.
-- A migração de código e roteamento foi feita; testes de integração reais com MySQL/RabbitMQ, testes de ponta a ponta e validação de deploy ainda precisam ser executados.
+- A suíte automatizada de integração e E2E está ativa no GitHub Actions. Ela valida os fluxos de API cobertos, mas não substitui testes exploratórios de todas as telas e regras de negócio.
+- O Render ainda não foi alterado. A implantação deve ocorrer depois de configurar e verificar os dez serviços HTTP e três workers, com Gateway como única entrada pública.

@@ -87,6 +87,7 @@
 
         let googleInitialized = false;
         let googleWaitTimer = null;
+        let authRedirectTimer = null;
 
         function setStatus(message, isError = false) {
           status.textContent = message;
@@ -146,9 +147,12 @@
               message: "Preparando seu ambiente escolar e carregando seu painel...",
               eyebrow: "AUTENTICAÇÃO CONCLUÍDA"
             });
-            // Mantém a animação visível por cerca de 5 segundos, sem ultrapassar 6.
-            await new Promise((resolve) => window.setTimeout(resolve, 5200));
-            window.location.replace(data.destino || "/");
+            // A transição é breve; não deixar um temporizador pendente ao voltar
+            // para esta página pelo histórico do navegador.
+            authRedirectTimer = window.setTimeout(() => {
+              authRedirectTimer = null;
+              window.location.replace(data.destino || "/");
+            }, 650);
           } catch (error) {
             setStatus(
               error.message || "Falha de comunicação. Tente novamente.",
@@ -158,6 +162,21 @@
             setSigninBusy(false);
           }
         }
+
+        // Ao restaurar o login pelo botão Voltar, remover qualquer estado
+        // visual ou redirecionamento que tenha ficado pendente.
+        function resetLoginTransition() {
+          if (authRedirectTimer !== null) {
+            window.clearTimeout(authRedirectTimer);
+            authRedirectTimer = null;
+          }
+          window.GoSchoolLoading?.hide();
+          setSigninBusy(false);
+        }
+
+        window.addEventListener("pagehide", resetLoginTransition);
+        window.addEventListener("pageshow", resetLoginTransition);
+        window.addEventListener("popstate", resetLoginTransition);
 
         function initializeGoogleButton(clientId) {
           if (googleInitialized) return true;

@@ -262,8 +262,17 @@
           const title = document.createElement('strong');
           title.textContent = (item.tipo === 'risco_recuperacao' ? '⚠ ' : '📣 ') + item.titulo;
           const body = document.createElement('p');
-          body.textContent = [item.disciplina, item.mensagem, item.professor, item.criado_em].filter(Boolean).join(' • ');
-          row.append(title, body);
+          body.textContent = item.mensagem || '';
+          const metadata = document.createElement('small');
+          const dataPublicacao = item.criado_em
+            ? new Date(item.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+            : '';
+          metadata.textContent = [
+            item.professor ? 'Professor: ' + item.professor : '',
+            item.disciplina ? 'Disciplina: ' + item.disciplina : '',
+            dataPublicacao ? 'Publicado em ' + dataPublicacao : ''
+          ].filter(Boolean).join(' • ');
+          row.append(title, body, metadata);
           if (!item.lida_em) {
             const button = document.createElement('button');
             button.type = 'button';

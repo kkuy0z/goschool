@@ -1,0 +1,222 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+const mysql = require("mysql2/promise");
+const jwt = require("jsonwebtoken");
+
+const ROOT = path.resolve(__dirname, "../../../..");
+const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
+const HOST = "127.0.0.1";
+
+const services = [
+  { name: "gateway", directory: "gateway", port: 3000, env: "GATEWAY_PORT" },
+  { name: "auth-service", directory: "auth-service", port: 4001, env: "AUTH_PORT" },
+  { name: "notifications-service", directory: "notifications-service", port: 4002, env: "NOTIFICATIONS_PORT" },
+  { name: "users-service", directory: "users-service", port: 4003, env: "USERS_PORT" },
+  { name: "reservations-service", directory: "reservations-service", port: 4004, env: "RESERVATIONS_PORT" },
+  { name: "settings-service", directory: "settings-service", port: 4005, env: "SETTINGS_PORT" },
+  { name: "meals-service", directory: "meals-service", port: 4006, env: "MEALS_PORT" },
+  { name: "academic-service", directory: "academic-service", port: 4007, env: "ACADEMIC_PORT" },
+  { name: "operations-service", directory: "operations-service", port: 4008, env: "OPERATIONS_PORT" },
+  { name: "privacy-service", directory: "privacy-service", port: 4009, env: "PRIVACY_PORT" },
+];
+
+const protectedRoutes = [
+  { service: "users-service", port: 4003, path: "/api/admin/turmas" },
+  { service: "reservations-service", port: 4004, path: "/api/reservas" },
+  { service: "academic-service", port: 4007, path: "/api/admin/academico/professores" },
+  { service: "operations-service", port: 4008, path: "/api/admin/estoque" },
+  { service: "privacy-service", port: 4009, path: "/api/admin/privacidade/solicitacoes" },
+];
+
+const children = [];
+let db;
+
+function tokenFor(userId) {
+  return jwt.sign({}, SECRET, {
+    issuer: "goschool-auth",
+    subject: String(userId),
+    expiresIn: "5m",
+  });
+}
+
+function serviceEnvironment(service) {
+  const port = service.port;
+  const env = {
+    ...process.env,
+    PORT: "",
+    [service.env]: String(port),
+    JWT_SECRET: SECRET,
+    MYSQL_HOST: process.env.MYSQL_HOST || HOST,
+    MYSQL_PORT: process.env.MYSQL_PORT || "3306",
+    MYSQL_USER: process.env.MYSQL_USER || "root",
+    MYSQL_PASSWORD: process.env.MYSQL_PASSWORD || "root",
+    MYSQL_DATABASE: process.env.MYSQL_DATABASE || "goschool_test",
+    RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
+    NODE_ENV: "test",
+  };
+
+  if (service.name === "gateway") {
+    for (const item of services.filter((entry) => entry.name !== "gateway")) {
+      const key = item.name
+        .replace("-service", "")
+        .replace(/^auth$/, "AUTH")
+        .replace(/^notifications$/, "NOTIFICATIONS")
+        .replace(/^users$/, "USERS")
+        .replace(/^reservations$/, "RESERVATIONS")
+        .replace(/^settings$/, "SETTINGS")
+        .replace(/^meals$/, "MEALS")
+        .replace(/^academic$/, "ACADEMIC")
+        .replace(/^operations$/, "OPERATIONS")
+        .replace(/^privacy$/, "PRIVACY")
+        .toUpperCase();
+      env[`${key}_SERVICE_URL`] = `http://${HOST}:${item.port}`;
+    }
+  }
+  return env;
+}
+
+function startServices() {
+  for (const service of services) {
+    const entry = path.join(ROOT, "services", service.directory, "src", "server.js");
+    const child = spawn(process.execPath, [entry], {
+      cwd: ROOT,
+      env: serviceEnvironment(service),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.output = "";
+    child.stdout.on("data", (chunk) => {
+      child.output += chunk.toString();
+      child.output = child.output.slice(-4000);
+    });
+    child.stderr.on("data", (chunk) => {
+      child.output += chunk.toString();
+      child.output = child.output.slice(-4000);
+    });
+    children.push({ service, child });
+  }
+}
+
+async function waitForHealth(service) {
+  const url = `http://${HOST}:${service.port}/health`;
+  let lastError;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+      if (response.ok) return;
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  const child = children.find((entry) => entry.service.name === service.name)?.child;
+  throw new Error(
+    `Serviço ${service.name} não ficou saudável: ${lastError?.message || "sem resposta"}\n${child?.output || ""}`,
+  );
+}
+
+async function seedUsers() {
+  db = await mysql.createConnection({
+    host: process.env.MYSQL_HOST || HOST,
+    port: Number(process.env.MYSQL_PORT || 3306),
+    user: process.env.MYSQL_USER || "root",
+    password: process.env.MYSQL_PASSWORD || "root",
+    database: process.env.MYSQL_DATABASE || "goschool_test",
+    connectTimeout: 10000,
+  });
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS usuarios (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      nome VARCHAR(120) NOT NULL,
+      email VARCHAR(254) NOT NULL,
+      tipo ENUM('aluno','professor','adm') NOT NULL,
+      ativo BOOLEAN NOT NULL DEFAULT TRUE,
+      criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_usuarios_email (email)
+    )
+  `);
+  const users = {};
+  for (const [role, email] of [
+    ["aluno", "ci-aluno@goschool.test"],
+    ["professor", "ci-professor@goschool.test"],
+    ["adm", "ci-adm@goschool.test"],
+  ]) {
+    await db.execute(
+      "INSERT INTO usuarios (nome,email,tipo,ativo) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE tipo=VALUES(tipo),ativo=1",
+      [`Teste ${role}`, email, role],
+    );
+    const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=?", [email]);
+    users[role] = Number(rows[0].id);
+  }
+  return users;
+}
+
+async function request(url, token) {
+  const headers = {};
+  if (token) headers.Cookie = `goschool_session=${token}`;
+  return fetch(url, { headers, signal: AbortSignal.timeout(5000) });
+}
+
+async function testAuthorization(users) {
+  const studentToken = tokenFor(users.aluno);
+  const teacherToken = tokenFor(users.professor);
+
+  for (const route of protectedRoutes) {
+    const direct = `http://${HOST}:${route.port}${route.path}`;
+    const anonymous = await request(direct);
+    assert.equal(anonymous.status, 401, `${route.service} deve negar sessão ausente`);
+
+    const student = await request(direct, studentToken);
+    assert.equal(student.status, 403, `${route.service} deve negar aluno em rota administrativa`);
+
+    if (route.service !== "reservations-service") {
+      const teacher = await request(direct, teacherToken);
+      assert.equal(teacher.status, 403, `${route.service} deve negar professor em rota exclusiva da Coordenação`);
+    }
+
+    const throughGateway = `http://${HOST}:3000${route.path}`;
+    const gatewayAnonymous = await request(throughGateway);
+    assert.equal(gatewayAnonymous.status, 401, `Gateway deve preservar 401 em ${route.path}`);
+    const gatewayStudent = await request(throughGateway, studentToken);
+    assert.equal(gatewayStudent.status, 403, `Gateway deve preservar 403 em ${route.path}`);
+
+    process.stdout.write(`[PASS] ${route.service}: acesso direto e Gateway protegidos\n`);
+  }
+}
+
+(async () => {
+  try {
+    const users = await seedUsers();
+    startServices();
+    await Promise.all(services.map(waitForHealth));
+    process.stdout.write("[PASS] Saúde dos 10 serviços HTTP\n");
+    await testAuthorization(users);
+    process.stdout.write("[PASS] Autorização entre serviços concluída\n");
+  } finally {
+    if (db) await db.end().catch(() => {});
+    for (const entry of children) entry.child.kill("SIGTERM");
+    await Promise.all(
+      children.map(
+        ({ child }) =>
+          new Promise((resolve) => {
+            if (child.exitCode !== null) return resolve();
+            const timeout = setTimeout(() => {
+              child.kill("SIGKILL");
+              resolve();
+            }, 3000);
+            child.once("exit", () => {
+              clearTimeout(timeout);
+              resolve();
+            });
+          }),
+      ),
+    );
+  }
+})().catch((error) => {
+  console.error("[FAIL] Teste de autorização dos microsserviços:", error);
+  process.exitCode = 1;
+});

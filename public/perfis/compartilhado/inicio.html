@@ -216,11 +216,17 @@
             const enterButton = document.querySelector(".button-primary");
 
             if (user && enterButton) {
+              const painelPorPerfil = {
+                aluno: "/perfis/aluno/aluno.html",
+                professor: "/perfis/professor/professor.html",
+                adm: "/perfis/administrador/adm.html"
+              };
+              const destino = painelPorPerfil[user.tipo] || "/perfis/compartilhado/login.html";
               enterButton.textContent = `Olá, ${user.nome}`;
-              enterButton.href = "/aluno.html";
+              enterButton.href = destino;
               enterButton.setAttribute(
                 "aria-label",
-                `Acessar área do aluno, usuário ${user.nome}`,
+                `Acessar painel, usuário ${user.nome}`,
               );
             }
           }

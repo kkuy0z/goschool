@@ -474,7 +474,7 @@
     if (!("Notification" in window)) {
       status.textContent = "Seu navegador não oferece suporte a notificações push.";
     } else if (Notification.permission === "granted") {
-      status.textContent = "Permissão concedida pelo navegador. O envio de alertas reais ainda depende do serviço de notificações do sistema.";
+      status.textContent = "Este navegador autorizou as notificações. Os avisos automáticos ainda não estão disponíveis.";
     } else if (Notification.permission === "denied") {
       status.textContent = "Permissão bloqueada no navegador. Libere-a nas configurações do site para receber notificações.";
     } else {

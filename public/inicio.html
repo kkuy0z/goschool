@@ -23,19 +23,6 @@
   </head>
 
   <body>
-    <!-- Introdução animada -->
-    <div class="intro" id="intro" aria-hidden="true">
-      <video
-        id="intro-video"
-        class="intro-video"
-        src="logo-animated.mp4"
-        autoplay
-        muted
-        playsinline
-        preload="auto"
-      ></video>
-
-    </div>
 
     <header class="site-header">
       <div class="header-container"><nav aria-label="Navegação principal">
@@ -221,35 +208,6 @@
 <script src="/api.js"></script>
     <script>
       document.addEventListener("DOMContentLoaded", async () => {
-        const intro = document.getElementById("intro");
-        const introVideo = document.getElementById("intro-video");
-        const reducedMotion = window.matchMedia(
-          "(prefers-reduced-motion: reduce)",
-        ).matches;
-
-        function closeIntro() {
-          if (!intro || intro.classList.contains("is-hidden")) return;
-
-          intro.classList.add("is-hidden");
-          intro.setAttribute("aria-hidden", "true");
-
-          window.setTimeout(() => intro.remove(), 700);
-        }
-
-        if (intro && introVideo) {
-          if (reducedMotion) {
-            closeIntro();
-          } else {
-            introVideo.addEventListener("ended", closeIntro, { once: true });
-            introVideo.addEventListener("error", closeIntro, { once: true });
-
-            // Evita que uma falha no vídeo bloqueie a página.
-            window.setTimeout(closeIntro, 5000);
-
-            introVideo.play().catch(closeIntro);
-          }
-        }
-
         // Atualiza o botão de entrada se já existir uma sessão.
         try {
           if (window.Auth?.getCurrentUser) {

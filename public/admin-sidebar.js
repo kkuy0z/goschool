@@ -1,20 +1,22 @@
 (() => {
   "use strict";
   const links = [
-    ["/adm.html","▦","Visão geral"],
-    ["/admin-area.html?area=pessoas","♙","Gestão de pessoas"],
-    ["/admin-area.html?area=academica","▤","Gestão acadêmica"],
-    ["/admin-area.html?area=alimentacao","☷","Alimentação e estoque"],
-    ["/admin-area.html?area=reservas","▣","Reservas"],
-    ["/admin-area.html?area=privacidade","⚖","Privacidade e segurança"],
-    ["/admin-area.html?area=configuracoes","⚙","Configurações"]
+    ["/adm.html","▦","Dashboard"],
+    ["/usuarios.html","♙","Usuários"],
+    ["/cadastro.html","＋","Cadastro institucional"],
+    ["/cardapio.html","☷","Cardápio"],
+    ["/reservas.html","▣","Reservas"],
+    ["/desperdicio.html","♻","Desperdício"],
+    ["/turmas.html","▤","Turmas"],
+    ["/estoque.html","▣","Estoque"],
+    ["/ded-importar.html","⇧","Importar do DED"],
+    ["/config.html","⚙","Configurações"]
   ];
-  const pathname = location.pathname;
-  const path = pathname + location.search;
+  const path = location.pathname;
   // A sidebar compartilhada só é permitida nas três páginas do painel.
-  const paginasComSidebar = ["/adm.html", "/usuarios.html", "/desperdicio.html", "/turmas.html", "/ded-importar.html", "/admin-area.html"];
-  if (!paginasComSidebar.includes(pathname)) return;
-  const isReservations = path === "/admin-area.html?area=reservas";
+  const paginasComSidebar = ["/adm.html", "/usuarios.html", "/desperdicio.html", "/turmas.html", "/ded-importar.html"];
+  if (!paginasComSidebar.includes(path)) return;
+  const isReservations = path === "/reservas.html";
   const mount = () => {
     if (document.querySelector(".admin-shared-sidebar")) return;
     document.body.classList.add("admin-sidebar-enabled");

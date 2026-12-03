@@ -245,11 +245,71 @@ html[data-theme="escuro"] .reserva-body>div:first-child{
 }
 html[data-theme="escuro"] .reserva-body>div:first-child label{color:#aebccc!important}
 
+
+/* Refinamento do cabeçalho de conteúdo e dos controles */
+.reserva-body .reserva-toolbar-compact{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:18px!important;min-height:68px!important;margin:0!important;padding:12px 18px!important;
+  background:#fff!important;border:1px solid #dbe7ef!important;border-radius:12px!important;
+  box-shadow:0 2px 8px rgba(24,59,91,.035)!important;
+}
+.reserva-toolbar-compact #hello{
+  margin:0!important;font-family:inherit!important;font-size:.96rem!important;
+  font-weight:700!important;line-height:1.3!important;color:#24445f!important;
+}
+.reserva-filter-tools{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+  flex-wrap:nowrap!important;gap:9px!important;min-width:0!important;
+}
+.reserva-filter-tools label{
+  margin:0!important;font-size:.8rem!important;font-weight:650!important;
+  color:#647b8e!important;white-space:nowrap!important;
+}
+.reserva-filter-tools #filterResource{
+  width:230px!important;min-width:180px!important;max-width:34vw!important;
+  height:38px!important;padding:7px 34px 7px 11px!important;
+}
+.reserva-filter-tools #refresh{
+  height:38px!important;min-height:38px!important;padding:7px 12px!important;
+  white-space:nowrap!important;
+}
+.reserva-tabs{
+  align-self:flex-start!important;width:auto!important;max-width:100%!important;
+  margin:0!important;padding:4px!important;gap:3px!important;
+  background:#f5f8fb!important;border:1px solid #e1e9f0!important;
+  border-radius:10px!important;box-shadow:none!important;
+}
+.reserva-tab{
+  padding:8px 14px!important;min-height:35px!important;border-radius:7px!important;
+  font-size:.82rem!important;font-weight:650!important;
+}
+.reserva-table-card{
+  padding:16px 18px!important;border-color:#dce7ef!important;
+  box-shadow:0 2px 9px rgba(24,59,91,.035)!important;
+}
+.reserva-table-card h2{font-size:1rem!important;margin-bottom:12px!important}
+.reservas-table th{letter-spacing:.025em!important}
+html[data-theme="escuro"] .reserva-body .reserva-toolbar-compact{
+  background:#151b23!important;border-color:#303b49!important;
+}
+html[data-theme="escuro"] .reserva-toolbar-compact #hello{color:#e5edf5!important}
+html[data-theme="escuro"] .reserva-filter-tools label{color:#aebccc!important}
+html[data-theme="escuro"] .reserva-tabs{background:#111923!important;border-color:#303b49!important}
+@media(max-width:700px){
+ .reserva-body .reserva-toolbar-compact{align-items:stretch!important;flex-direction:column!important;gap:10px!important;padding:12px!important}
+ .reserva-filter-tools{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;gap:7px!important;width:100%!important}
+ .reserva-filter-tools #filterResource{width:100%!important;min-width:0!important;max-width:none!important}
+}
+@media(max-width:430px){
+ .reserva-filter-tools{grid-template-columns:1fr auto!important}
+ .reserva-filter-tools label{grid-column:1/-1}
+}
+
 </style>
 </head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
-<main class="reserva-body"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><span id="hello">Suas reservas</span><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label for="filterResource">Filtrar por espaço</label><select class="form-select" id="filterResource" style="min-width:210px;max-width:100%"><option value="">Todos os espaços</option></select><button class="btn-secondary" id="refresh" type="button">↻ Atualizar</button></div></div><nav class="reserva-tabs" role="tablist" aria-label="Abas de reservas"><button class="reserva-tab active" id="tabMine" type="button" role="tab" aria-selected="true" aria-controls="panelMine">Minhas reservas</button><button class="reserva-tab" id="tabLive" type="button" role="tab" aria-selected="false" aria-controls="panelLive">Agenda da escola <span class="live-dot"></span></button></nav><div class="reserva-sections"><section id="panelMine" class="reserva-panel" role="tabpanel" aria-labelledby="tabMine"><section class="reserva-table-card"><h2>Minhas próximas solicitações</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="mineRows"><tr><td colspan="6" class="table-empty">Carregando…</td></tr></tbody></table></div></section></section><section id="panelLive" class="reserva-panel" role="tabpanel" aria-labelledby="tabLive" hidden><section class="reserva-table-card"><h2>Próximas reservas da escola</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="weekRows"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></section><p class="live-note"><span></span> A agenda é atualizada automaticamente.</p></section></div>
+<main class="reserva-body"><div class="reserva-toolbar-compact"><span id="hello">Suas reservas</span><div class="reserva-filter-tools"><label for="filterResource">Espaço</label><select class="form-select" id="filterResource"><option value="">Todos os espaços</option></select><button class="btn-secondary" id="refresh" type="button">↻ Atualizar</button></div></div><nav class="reserva-tabs" role="tablist" aria-label="Abas de reservas"><button class="reserva-tab active" id="tabMine" type="button" role="tab" aria-selected="true" aria-controls="panelMine">Minhas reservas</button><button class="reserva-tab" id="tabLive" type="button" role="tab" aria-selected="false" aria-controls="panelLive">Agenda da escola <span class="live-dot"></span></button></nav><div class="reserva-sections"><section id="panelMine" class="reserva-panel" role="tabpanel" aria-labelledby="tabMine"><section class="reserva-table-card"><h2>Minhas próximas solicitações</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="mineRows"><tr><td colspan="6" class="table-empty">Carregando…</td></tr></tbody></table></div></section></section><section id="panelLive" class="reserva-panel" role="tabpanel" aria-labelledby="tabLive" hidden><section class="reserva-table-card"><h2>Próximas reservas da escola</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="weekRows"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></section><p class="live-note"><span></span> A agenda é atualizada automaticamente.</p></section></div>
 
 </main></section>
 <div class="reserva-modal" id="modal" hidden><section class="reserva-modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><header class="reserva-modal-head"><h2 id="modalTitle">Pedir um espaço</h2><button class="modal-close" id="close" type="button" aria-label="Fechar">×</button></header><form id="form"><div class="reserva-form"><label class="wide">Espaço *<select class="form-select" id="resource" required><option value="">Selecione</option></select></label><label class="wide">Para que será usado? *<input class="form-input" id="titleInput" required maxlength="180"></label><label>Data da reserva *<input class="form-input" id="reserveDate" type="date" required></label><label>Turno *<select class="form-select" id="shift" required><option value="">Selecione</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label><div class="wide"><strong>Horários escolares *</strong><p id="periodHelp" class="slot-hint">Clique nos cards para selecionar um ou mais horários.</p></div><div class="wide" id="slotBoard" aria-live="polite"></div><label class="wide">Detalhes (opcional)<textarea class="form-input" id="purpose" rows="3" maxlength="4000"></textarea></label><div class="wide" id="message" role="alert"></div></div><footer class="reserva-modal-foot"><button class="btn-secondary" id="dismiss" type="button">Fechar</button><button class="btn-primary" id="submit" type="submit">Enviar pedido</button></footer></form></section></div>

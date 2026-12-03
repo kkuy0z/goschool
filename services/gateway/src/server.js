@@ -206,8 +206,8 @@ app.use(operationsProxy);
 app.use(privacyProxy);
 app.use(authProxy);
 
-// O frontend fica em uma única pasta (public). Estas rotas preservam os
-// endereços usados pelos menus e encaminham cada painel para seu HTML real.
+// O frontend é organizado por perfil dentro de public/perfis. Estas rotas
+// preservam os endereços antigos usados pelos menus e encaminham cada painel.
 const pageAliases = new Map([
   ["/Aluno", "/perfis/aluno/aluno.html"],
   ["/aluno.html", "/perfis/aluno/aluno.html"],

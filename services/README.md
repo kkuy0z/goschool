@@ -9,6 +9,7 @@ Cada pasta em `services/` representa um processo executável e implantável de f
 | `gateway` | 3000 | PWA, aliases e roteamento HTTP | Ativo |
 | `auth-service` | 4001 | Google OAuth, sessão, identidade e rotas ainda não extraídas | Ativo |
 | `notifications-service` | 4002 | Central de notificações, leitura e Web Push | Implementado; requer novo serviço no Render |
+| `users-service` | 4003 | Cadastro institucional, usuários e turmas | Extraído; requer novo serviço no Render |
 
 ## Estrutura atual
 
@@ -34,6 +35,7 @@ services/
 ## Rotas
 
 - `/api/notificacoes` e subrotas são encaminhadas ao `notifications-service`.
+- `/api/admin/usuarios` e `/api/admin/turmas` são encaminhadas ao `users-service`; as rotas correspondentes foram removidas do `auth-service`.
 - As demais rotas ainda não extraídas continuam no `auth-service`.
 - Os caminhos públicos foram preservados para não exigir alterações na PWA.
 
@@ -46,7 +48,7 @@ GATEWAY_PORT=3000
 AUTH_PORT=4001
 AUTH_SERVICE_URL=http://127.0.0.1:4001
 NOTIFICATIONS_PORT=4002
-NOTIFICATIONS_SERVICE_URL=http://127.0.0.1:4002
+NOTIFICATIONS_SERVICE_URL=http://127.0.0.1:4002\nUSERS_PORT=4003\nUSERS_SERVICE_URL=http://127.0.0.1:4003
 JWT_SECRET=mesmo-segredo-forte-usado-pelo-auth-service
 MYSQL_HOST=127.0.0.1
 MYSQL_PORT=3306
@@ -62,8 +64,8 @@ Instale dependências na raiz com `npm install` e execute `npm run dev` para ini
 
 ## Render
 
-O Gateway precisa da variável `NOTIFICATIONS_SERVICE_URL` apontando para a URL interna/privada do novo Web Service `notifications-service`. O novo serviço deve usar Root Directory `services/notifications-service`, Build Command `npm install` e Start Command `npm start`. Configure nele as variáveis MySQL, `JWT_SECRET`, `NODE_ENV=production` e as três variáveis VAPID. Não exponha o serviço diretamente ao público; o tráfego deve passar pelo Gateway.
+O Gateway precisa das variáveis `NOTIFICATIONS_SERVICE_URL` e `USERS_SERVICE_URL` apontando para as URLs internas/privadas dos Web Services correspondentes. Crie os serviços com Root Directory `services/notifications-service` e `services/users-service`, Build Command `npm install` e Start Command `npm start`. Ambos precisam das variáveis MySQL, `JWT_SECRET` e `NODE_ENV=production`; notificações também precisa das variáveis VAPID. Não exponha o serviço diretamente ao público; o tráfego deve passar pelo Gateway.
 
 ## Próximas extrações
 
-Ainda permanecem no Auth Service: usuários/turmas, acadêmico/DED, cardápio, reservas, configurações, desperdício e estoque. Cada domínio deve ser migrado com autorização, validação, testes e roteamento antes de ser considerado um microsserviço ativo. Não encaminhar tráfego para serviços que ainda não estejam implementados.
+Ainda permanecem no Auth Service: acadêmico/DED, cardápio, reservas, configurações, desperdício e estoque. Identidade e sessão também permanecem nele. Cada domínio deve ser migrado com autorização, validação, testes e roteamento antes de ser considerado um microsserviço ativo. Não encaminhar tráfego para serviços que ainda não estejam implementados.

@@ -167,7 +167,7 @@ function renderDailyMenu(cardapio) {
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    SEM ALERGÊNICOS DECLARADOS
+                    NENHUM ALERGÊNICO DECLARADO
                 </span>
             `;
         }
@@ -411,7 +411,7 @@ function formatNutriente(value) {
 // Formatar categoria para exibição
 function formatCategoria(cat) {
     const labels = {
-        'cafe_manha': 'Manhã',
+        'cafe_manha': 'Café da manhã',
         'almoco': 'Almoço',
         'lanche': 'Lanche da tarde',
     };
@@ -769,7 +769,7 @@ async function carregarListaRefeicoesAdmin() {
                                 ${escapeHtml(a)}
                             </span>
                         `).join('')}
-                        ${(!meal.alergicos || meal.alergicos.length === 0) ? '<span class="tag tag-green" style="font-size: var(--gs-font-size-xs);">Sem alergênicos</span>' : ''}
+                        ${(!meal.alergicos || meal.alergicos.length === 0) ? '<span class="tag tag-green" style="font-size: var(--gs-font-size-xs);">Nenhum alergênico declarado</span>' : ''}
                     </div>
                 </div>
                 <div class="meal-list-actions">

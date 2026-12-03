@@ -21,7 +21,6 @@
     "/perfis/administrador/turmas.html",
     "/perfis/administrador/estoque.html",
     "/perfis/administrador/academico-admin.html",
-    "/perfis/professor/ded-importar.html",
     "/perfis/compartilhado/reservas.html"
   ];
   if (!paginasComSidebar.includes(path)) return;

@@ -1451,6 +1451,167 @@ app.patch("/api/academico/notificacoes/:id/lida", async (req, res) => {
 
 /* Inscrição de dispositivos para receber avisos mesmo com o site fechado. */
 
+app.get(
+  "/api/academico/turmas/:id/notas",
+  requireAcademicTeacher,
+  async (req, res) => {
+    const turmaId = Number(req.params.id),
+      disciplina = String(req.query.disciplina || "").trim(),
+      periodo = String(req.query.periodo || "").trim();
+    if (
+      !Number.isSafeInteger(turmaId) ||
+      turmaId <= 0 ||
+      !disciplina ||
+      disciplina.length > 80 ||
+      !periodo ||
+      periodo.length > 20
+    )
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Informe turma, disciplina e período válidos.",
+      });
+    try {
+      const [access] = await pool.execute(
+        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
+        [turmaId, req.sessionUser.id],
+      );
+      if (!access.length)
+        return res
+          .status(403)
+          .json({ sucesso: false, erro: "Turma fora dos seus vínculos." });
+      const [rows] = await pool.execute(
+        "SELECT u.nome,d.nota,d.media_minima,d.frequencia_percentual,(SELECT COUNT(*) FROM academico_avaliacoes a WHERE a.aluno_id=u.id AND a.disciplina=d.disciplina AND a.periodo_letivo=d.periodo_letivo) AS avaliacoes FROM usuarios u JOIN desempenho_academico d ON d.aluno_id=u.id AND d.disciplina=? AND d.periodo_letivo=? WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? UNION ALL SELECT u.nome,NULL,NULL,NULL,(SELECT COUNT(*) FROM academico_avaliacoes a WHERE a.aluno_id=u.id AND a.disciplina=? AND a.periodo_letivo=?) AS avaliacoes FROM usuarios u WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? AND EXISTS(SELECT 1 FROM academico_avaliacoes a WHERE a.aluno_id=u.id AND a.disciplina=? AND a.periodo_letivo=?) AND NOT EXISTS(SELECT 1 FROM desempenho_academico d WHERE d.aluno_id=u.id AND d.disciplina=? AND d.periodo_letivo=?) ORDER BY nome",
+        [
+          disciplina,
+          periodo,
+          turmaId,
+          disciplina,
+          periodo,
+          turmaId,
+          disciplina,
+          periodo,
+          disciplina,
+          periodo,
+        ],
+      );
+      return res.json({
+        sucesso: true,
+        notas: rows.map((r) => ({
+          aluno: r.nome,
+          nota: r.nota,
+          media_minima: r.media_minima,
+          frequencia_percentual: r.frequencia_percentual,
+          avaliacoes: Number(r.avaliacoes),
+        })),
+      });
+    } catch (e) {
+      console.error("[academico] notas turma:", e.message);
+      return res
+        .status(500)
+        .json({ sucesso: false, erro: "Não foi possível consultar as notas." });
+    }
+  },
+);
+app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
+  const turmaId = Number(req.body?.turmaId),
+    disciplina = String(req.body?.disciplina || "").trim(),
+    periodo = String(req.body?.periodoLetivo || "").trim(),
+    data = String(req.body?.data || ""),
+    presencas = req.body?.presencas;
+  if (
+    !Number.isSafeInteger(turmaId) ||
+    turmaId <= 0 ||
+    !disciplina ||
+    disciplina.length > 80 ||
+    !periodo ||
+    periodo.length > 20 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(data) ||
+    !Array.isArray(presencas) ||
+    !presencas.length ||
+    presencas.length > 250 ||
+    presencas.some(
+      (p) =>
+        !Number.isSafeInteger(Number(p?.alunoId)) ||
+        Number(p.alunoId) <= 0 ||
+        typeof p.presente !== "boolean",
+    ) ||
+    new Set(presencas.map((p) => Number(p.alunoId))).size !== presencas.length
+  )
+    return res
+      .status(400)
+      .json({ sucesso: false, erro: "Dados da chamada inválidos." });
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [access] = await conn.execute(
+      "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
+      [turmaId, req.sessionUser.id],
+    );
+    if (!access.length) {
+      await conn.rollback();
+      return res
+        .status(403)
+        .json({ sucesso: false, erro: "Turma fora dos seus vínculos." });
+    }
+    const ids = presencas.map((p) => Number(p.alunoId));
+    const [students] = await conn.execute(
+      "SELECT id FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? AND id IN (" +
+        ids.map(() => "?").join(",") +
+        ")",
+      [turmaId, ...ids],
+    );
+    if (students.length !== ids.length) {
+      await conn.rollback();
+      return res.status(400).json({
+        sucesso: false,
+        erro: "A lista contém aluno que não pertence à turma.",
+      });
+    }
+    for (const p of presencas)
+      await conn.execute(
+        "INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,data_aula,presente) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),presente=VALUES(presente)",
+        [
+          Number(p.alunoId),
+          req.sessionUser.id,
+          disciplina,
+          periodo,
+          data,
+          p.presente,
+        ],
+      );
+    await enqueueOutboxEvent(conn, {
+      chaveEvento: "academico.chamada:" + crypto.randomUUID(),
+      tipoEvento: "academico.chamada.registrada",
+      payload: {
+        turmaId,
+        professorId: Number(req.sessionUser.id),
+        disciplina,
+        periodoLetivo: periodo,
+        data,
+        alunosAusentes: presencas
+          .filter((p) => !p.presente)
+          .map((p) => Number(p.alunoId)),
+        totalRegistros: presencas.length,
+      },
+    });
+    await conn.commit();
+    return res.json({
+      sucesso: true,
+      mensagem: "Chamada salva para " + presencas.length + " aluno(s).",
+      quantidade: presencas.length,
+    });
+  } catch (e) {
+    await conn.rollback();
+    console.error("[academico] chamada:", e.message);
+    return res
+      .status(500)
+      .json({ sucesso: false, erro: "Não foi possível salvar a chamada." });
+  } finally {
+    conn.release();
+  }
+});
+
+
 const server=app.listen(PORT,"0.0.0.0",()=>console.log(`Academic Service listening on :${PORT}`));
 async function shutdown(){server.close(async()=>{await pool.end();process.exit(0);});}
 process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);

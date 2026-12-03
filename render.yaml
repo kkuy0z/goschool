@@ -1,0 +1,570 @@
+# GoSchool Render Blueprint
+# MySQL externo no Railway; RabbitMQ externo no CloudAMQP.
+# Somente o Gateway recebe tráfego público.
+
+services:
+  - type: web
+    name: goschool-gateway
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=gateway
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: AUTH_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          property: hostport
+      - key: NOTIFICATIONS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-notifications-service
+          property: hostport
+      - key: USERS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-users-service
+          property: hostport
+      - key: RESERVATIONS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-reservations-service
+          property: hostport
+      - key: SETTINGS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-settings-service
+          property: hostport
+      - key: MEALS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-meals-service
+          property: hostport
+      - key: ACADEMIC_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-academic-service
+          property: hostport
+      - key: OPERATIONS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-operations-service
+          property: hostport
+      - key: PRIVACY_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: goschool-privacy-service
+          property: hostport
+
+  - type: pserv
+    name: goschool-auth-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=auth-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        sync: false
+      - key: MYSQL_PORT
+        sync: false
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_DATABASE
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+
+  - type: pserv
+    name: goschool-notifications-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=notifications-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+      - key: VAPID_PUBLIC_KEY
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: VAPID_PUBLIC_KEY
+      - key: VAPID_PRIVATE_KEY
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: VAPID_PRIVATE_KEY
+      - key: VAPID_SUBJECT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: VAPID_SUBJECT
+
+  - type: pserv
+    name: goschool-users-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=users-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+
+  - type: pserv
+    name: goschool-reservations-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=reservations-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+
+  - type: pserv
+    name: goschool-settings-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=settings-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+
+  - type: pserv
+    name: goschool-meals-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=meals-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+      - key: RABBITMQ_URL
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: RABBITMQ_URL
+
+  - type: pserv
+    name: goschool-academic-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=academic-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+      - key: RABBITMQ_URL
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: RABBITMQ_URL
+
+  - type: pserv
+    name: goschool-operations-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=operations-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+
+  - type: pserv
+    name: goschool-privacy-service
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=privacy-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: JWT_SECRET
+
+  - type: worker
+    name: goschool-events-worker
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=start --workspace=events-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: RABBITMQ_URL
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: RABBITMQ_URL
+
+  - type: worker
+    name: goschool-meals-worker
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run worker:cardapio --workspace=meals-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: RABBITMQ_URL
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: RABBITMQ_URL
+
+  - type: worker
+    name: goschool-academic-worker
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm run worker:chamada --workspace=academic-service
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: PORT
+        value: "10000"
+      - key: MYSQL_HOST
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: MYSQL_DATABASE
+      - key: RABBITMQ_URL
+        fromService:
+          type: pserv
+          name: goschool-auth-service
+          envVarKey: RABBITMQ_URL

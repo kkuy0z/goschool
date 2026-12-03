@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O repositório possui cinco processos de backend: `gateway`, `auth-service`, `notifications-service`, `users-service` e `reservations-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `users-service` já assumiu cadastro institucional, usuários e turmas. O `reservations-service` assumiu consulta, criação e cancelamento de reservas. O `auth-service` ainda concentra cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque, além de identidade e sessão. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
+O repositório possui seis processos de backend: `gateway`, `auth-service`, `notifications-service`, `users-service`, `reservations-service` e `settings-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `users-service` já assumiu cadastro institucional, usuários e turmas. O `reservations-service` assumiu consulta, criação e cancelamento de reservas. O `settings-service` assumiu preferências e alergias do usuário. O `auth-service` ainda concentra cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque, além de identidade e sessão. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
 
 A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes até que cada domínio esteja migrado e validado.
 
@@ -19,6 +19,7 @@ services/
   notifications-service/        # central de notificações e Web Push
   users-service/                # cadastro institucional, usuários e turmas
   reservations-service/          # reservas de espaços e recursos
+  settings-service/              # preferências e alergias do usuário
   users-service/                # usuários, perfis e turmas
   academic-service/             # dados acadêmicos e importação DED
   meals-service/                # cardápio e worker
@@ -54,7 +55,9 @@ tests/                          # testes unitários e integração
 - [x] Configurar roteamento do Gateway para users-service.
 - [x] Extrair reservas para reservations-service e remover suas rotas do auth-service.
 - [x] Configurar roteamento do Gateway para reservations-service.
-- [ ] Extrair acadêmico/DED, cardápio, configurações, desperdício e estoque.
+- [x] Extrair configurações para settings-service e remover suas rotas do auth-service.
+- [x] Configurar roteamento do Gateway para settings-service.
+- [ ] Extrair acadêmico/DED, cardápio, desperdício e estoque.
 - [ ] Adicionar testes de contrato, saúde e integração.
 - [ ] Validar instalação, atualização e funcionamento offline em Edge e Firefox.
 

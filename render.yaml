@@ -450,7 +450,7 @@ services:
     name: goschool-events-worker
     runtime: node
     buildCommand: npm ci
-    startCommand: npm run start --workspace=start --workspace=events-service
+    startCommand: npm run start --workspace=events-service
     envVars:
       - key: NODE_ENV
         value: "production"

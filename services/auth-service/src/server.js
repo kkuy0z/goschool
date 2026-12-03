@@ -1085,16 +1085,33 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
       "' contém ingrediente incompatível com uma restrição alimentar registrada. Confira os ingredientes antes de consumir.";
     const chave =
       "cardapio:" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia");
-    await pool.execute(
-      "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
-      [usuarioId, "alergia", titulo, mensagem, chave],
-    );
-    await pushNotifications.sendToUser(pool, usuarioId, {
-      title: titulo,
-      body: mensagem,
-      tag: chave,
-      url: "/aluno.html"
-    });
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [created] = await conn.execute(
+        "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
+        [usuarioId, "alergia", titulo, mensagem, chave],
+      );
+      if (created.affectedRows) {
+        await enqueueOutboxEvent(conn, {
+          chaveEvento: "push:alergia:" + usuarioId + ":" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia"),
+          tipoEvento: "notificacao.push.solicitada",
+          payload: {
+            usuarioId: Number(usuarioId),
+            titulo,
+            mensagem,
+            tag: chave,
+            url: "/aluno.html",
+          },
+        });
+      }
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
   }
   return resultado;
 }
@@ -3424,24 +3441,28 @@ app.post(
         ":" +
         periodo;
       if (risco) {
-        await conn.execute(
-          "INSERT INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'risco_recuperacao',?,?,?,?) ON DUPLICATE KEY UPDATE mensagem=VALUES(mensagem),criado_em=CURRENT_TIMESTAMP",
-          [
-            alunoId,
-            disciplina,
-            "Atenção: risco de recuperação",
-            "Sua nota ou frequência em " +
-              disciplina +
-              " está abaixo do limite de atenção. Consulte seu professor.",
-            eventKey,
-          ],
+        const tituloRisco = "Atenção: risco de recuperação";
+        const mensagemRisco =
+          "Sua nota ou frequência em " +
+          disciplina +
+          " está abaixo do limite de atenção. Consulte seu professor.";
+        const [createdRisk] = await conn.execute(
+          "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'risco_recuperacao',?,?,?,?)",
+          [alunoId, disciplina, tituloRisco, mensagemRisco, eventKey],
         );
-        await pushNotifications.sendToUser(pool, alunoId, {
-          title: "Atenção: risco de recuperação",
-          body: "Sua nota ou frequência em " + disciplina + " está abaixo do limite de atenção. Consulte seu professor.",
-          tag: eventKey,
-          url: "/aluno.html"
-        });
+        if (createdRisk.affectedRows) {
+          await enqueueOutboxEvent(conn, {
+            chaveEvento: "push:" + eventKey,
+            tipoEvento: "notificacao.push.solicitada",
+            payload: {
+              usuarioId: Number(alunoId),
+              titulo: tituloRisco,
+              mensagem: mensagemRisco,
+              tag: eventKey,
+              url: "/aluno.html",
+            },
+          });
+        }
       } else {
         // Remove o alerta ativo quando o lançamento deixa de indicar risco.
         await conn.execute(
@@ -3627,16 +3648,24 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
       [req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
     );
     for (const student of students) {
-      await conn.execute(
-        "INSERT INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'aviso_docente',?,?,?,?)",
-        [student.id, disciplina, titulo, mensagem, "aviso:" + created.insertId],
+      const avisoChave = "aviso:" + created.insertId;
+      const [createdNotification] = await conn.execute(
+        "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'aviso_docente',?,?,?,?)",
+        [student.id, disciplina, titulo, mensagem, avisoChave],
       );
-      await pushNotifications.sendToUser(pool, student.id, {
-        title: titulo,
-        body: mensagem,
-        tag: "aviso:" + created.insertId,
-        url: "/aluno.html"
-      });
+      if (createdNotification.affectedRows) {
+        await enqueueOutboxEvent(conn, {
+          chaveEvento: "push:aviso:" + created.insertId + ":" + student.id,
+          tipoEvento: "notificacao.push.solicitada",
+          payload: {
+            usuarioId: Number(student.id),
+            titulo,
+            mensagem,
+            tag: avisoChave,
+            url: "/aluno.html",
+          },
+        });
+      }
     }
     await enqueueOutboxEvent(conn, {
       chaveEvento: "academico.aviso:" + created.insertId,

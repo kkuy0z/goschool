@@ -105,7 +105,7 @@
       selectedAllergens = Array.isArray(data.alergias) ? data.alergias : [];
     } catch (error) {
       console.error("[Config] Falha ao carregar configurações do servidor.", error);
-      showStatus(error.message || "Erro ao carregar configurações do banco.", "error");
+      showStatus(error.message || "Não foi possível carregar suas configurações. Tente novamente.", "error");
     }
 
     if (preferences.theme && window.GoSchoolTheme) window.GoSchoolTheme.set(preferences.theme);
@@ -322,7 +322,7 @@
     });
   }
 
-  async function savePreferences(successMessage = "Preferências salvas no banco de dados.") {
+  async function savePreferences(successMessage = "Preferências salvas.") {
     try {
       const response = await Auth.apiCall("/api/configuracoes", {
         method: "PUT",
@@ -335,7 +335,7 @@
       return true;
     } catch (error) {
       console.error("[Config] Falha ao salvar configurações.", error);
-      showStatus(error.message || "Erro ao salvar no banco de dados.", "error");
+      showStatus(error.message || "Não foi possível salvar suas preferências. Tente novamente.", "error");
       return false;
     }
   }

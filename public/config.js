@@ -543,12 +543,43 @@
         data.solicitacoes.forEach((item) => {
           const li = document.createElement("li");
           const date = item.criado_em ? new Date(item.criado_em).toLocaleString("pt-BR") : "Data indisponível";
-          li.textContent = (item.tipo === "correcao" ? "Correção" : "Exclusão/anonimização") + " — " + item.status + " — " + date;
+          const tipoLabel = item.tipo === "correcao" ? "Correção de dados" : "Encerramento da conta";
+          const statusLabel = ({ recebida: "Recebida", em_analise: "Em análise", atendida: "Atendida", indeferida: "Indeferida" })[item.status] || item.status;
+          li.className = "privacy-history-item";
+          li.textContent = tipoLabel + " — " + statusLabel + " — " + date;
           list.appendChild(li);
         });
         history.appendChild(list);
       } catch (error) { history.textContent = error.message || "Não foi possível carregar o histórico."; }
     }
+
+    const closeAccountButton = document.getElementById("btnExcluirConta");
+    closeAccountButton?.addEventListener("click", async () => {
+      const confirmed = window.confirm(
+        "Deseja registrar uma solicitação de encerramento da conta? A instituição analisará o pedido. Seus dados não serão apagados automaticamente."
+      );
+      if (!confirmed) return;
+      closeAccountButton.disabled = true;
+      say("Registrando solicitação de encerramento...");
+      try {
+        const response = await Auth.apiCall("/api/privacidade/solicitacoes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            tipo: "exclusao",
+            descricao: "Solicito o encerramento da minha conta e a exclusão ou anonimização dos dados pessoais que não precisem ser mantidos por obrigação legal."
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível registrar a solicitação.");
+        say(data.mensagem || "Solicitação de encerramento registrada.");
+        await loadRequests();
+      } catch (error) {
+        say(error.message || "Erro ao solicitar encerramento da conta.");
+      } finally {
+        closeAccountButton.disabled = false;
+      }
+    });
 
     form?.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -559,7 +590,6 @@
         say("Descreva o pedido em pelo menos 10 caracteres.");
         return;
       }
-      if (tipo === "exclusao" && !window.confirm("A solicitação será analisada pela instituição. Os dados não serão apagados automaticamente. Deseja continuar?")) return;
       if (button) button.disabled = true;
       try {
         const response = await Auth.apiCall("/api/privacidade/solicitacoes", {

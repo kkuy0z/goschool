@@ -524,38 +524,51 @@
         }
 
         async function carregarDashboard() {
-            // Mostrar loading
-            document.getElementById('loadingOverlay').hidden = false;
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.hidden = false;
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
 
             try {
-                const res = await Auth.apiCall(`/api/desperdicio/dashboard?periodo=${periodoAtual}`);
-                if (!res.ok) throw new Error('Erro ao carregar dashboard');
+                const res = await Auth.apiCall(
+                    `/api/desperdicio/dashboard?periodo=${periodoAtual}`,
+                    { signal: controller.signal }
+                );
+                if (!res.ok) {
+                    throw new Error(`Erro HTTP ${res.status} ao carregar o dashboard.`);
+                }
 
                 const data = await res.json();
-                if (data.sucesso) {
-                    isDemoData = data.demo === true;
-                    const kpis = data.kpis || {};
-                    const temRegistros = Number(kpis.refeicoesServidas || 0) > 0;
-                    document.getElementById('dashboardContent').classList.toggle('dashboard-empty', !temRegistros);
-                    document.getElementById('emptyState').hidden = temRegistros;
-                    atualizarKPIs(kpis);
-                    atualizarGraficos(data.graficos);
-                    atualizarAlertas(temRegistros ? data.alertas : []);
-                    atualizarTabelas(data.tabelas);
-                    atualizarResumo(data.resumo);
-                    atualizarBadgesDemo();
+                if (!data.sucesso) {
+                    throw new Error(data.erro || 'A API não conseguiu retornar os dados do dashboard.');
                 }
+
+                isDemoData = data.demo === true;
+                const kpis = data.kpis || {};
+                const temRegistros = Number(kpis.refeicoesServidas || 0) > 0;
+                document.getElementById('dashboardContent').classList.toggle('dashboard-empty', !temRegistros);
+                document.getElementById('emptyState').hidden = temRegistros;
+                atualizarKPIs(kpis);
+                atualizarGraficos(data.graficos);
+                atualizarAlertas(temRegistros ? data.alertas : []);
+                atualizarTabelas(data.tabelas);
+                atualizarResumo(data.resumo);
+                atualizarBadgesDemo();
             } catch (err) {
+                const mensagem = err.name === 'AbortError'
+                    ? 'A consulta demorou mais de 15 segundos. Verifique a conexão com o servidor e o banco de dados.'
+                    : (err.message || 'Não foi possível carregar os dados do dashboard.');
                 console.error('[Desperdício] Erro ao carregar dashboard:', err);
-                // Exibe estado de erro/vazio
                 atualizarKPIs({ totalDesperdicio: 0, refeicoesServidas: 0, taxaDesperdicio: 0, economiaEstimada: 0 });
                 atualizarGraficos({ evolucao: { labels: [], data: [] }, distribuicao: { labels: [], data: [] } });
-                atualizarAlertas([{ mensagem: 'Não foi possível carregar os dados do dashboard. Tente novamente mais tarde.', nivel: 'erro' }]);
+                atualizarAlertas([{ mensagem, nivel: 'erro' }]);
                 atualizarTabelas({ ingredientes: [] });
                 atualizarResumo({ maiorDesperdicio: '--', menorDesperdicio: '--' });
                 atualizarBadgesDemo();
             } finally {
-                document.getElementById('loadingOverlay').hidden = true;
+                clearTimeout(timeoutId);
+                overlay.hidden = true;
             }
         }
 

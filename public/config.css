@@ -1623,3 +1623,8 @@ html[data-theme="escuro"] #panel-perfil .config-section-danger {
     #panel-perfil #privacidadeHistorico ul { grid-template-columns: 1fr; }
     #panel-perfil #btnExcluirConta { width: 100%; }
 }
+
+/* Centraliza a navegação das seções de configurações. */
+.config-tabs {
+  justify-content: center;
+}

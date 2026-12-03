@@ -256,8 +256,8 @@ const staticFileAliases = new Map([
   ["usuarios.css", "/perfis/administrador/css/usuarios.css"],
   ["aluno.css", "/perfis/aluno/css/aluno.css"],
   ["professor.css", "/perfis/professor/css/professor.css"],
-  ...["admin-sidebar.css","cadastro.css","cardapio.css","config.css","design-system.css","desperdicio.css","global-theme.css","inicio.css","login.css","navigation-loading.css","reservas.css","sidebar-theme.css"].map(name => [name, `/assets/css/${name}`]),
-  ...["admin-sidebar.js","api.js","auth.js","cadastro.js","cardapio.js","config.js","desperdicio.js","global-loading.js","navigation-loading.js","notifications-center.js","preferences.js","pwa-register.js","reservas.js","theme.js"].map(name => [name, `/assets/js/${name}`]),
+  ...["admin-sidebar.css","cadastro.css","cardapio.css","config.css","design-system.css","global-theme.css","inicio.css","login.css","navigation-loading.css","reservas.css","sidebar-theme.css"].map(name => [name, `/assets/css/${name}`]),
+  ...["admin-sidebar.js","api.js","auth.js","cadastro.js","cardapio.js","config.js","global-loading.js","navigation-loading.js","notifications-center.js","preferences.js","pwa-register.js","reservas.js","theme.js"].map(name => [name, `/assets/js/${name}`]),
 ]);
 
 // Menus antigos e links relativos entre páginas são encaminhados para a nova estrutura.

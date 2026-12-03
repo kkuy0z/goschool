@@ -16,7 +16,6 @@ const multer = require("multer");
 const XLSX = require("xlsx");
 const amqp = require("amqplib");
 const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
-const { startOutboxWorker } = require("./workers/outbox-worker");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -486,5 +485,4 @@ app.listen(PORT, () => {
   console.log(`Auth Service listening on :${PORT}`);
   console.log(`GOOGLE_CLIENT_ID carregado: ${Boolean(CLIENT_ID)}`);
   console.log(`JWT_SECRET carregado: ${Boolean(JWT_SECRET)}`);
-  startOutboxWorker(pool);
 });

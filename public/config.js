@@ -136,6 +136,7 @@
     initAllergens();
     initNotifications();
     initSecurity();
+    initPrivacy();
     initProfileFallback();
     initAdminSettings();
     applyPreferences();
@@ -494,6 +495,87 @@
       console.error("[Config] Falha ao exibir notificação.", error);
       showStatus("Não foi possível exibir a notificação.", "error");
     }
+  }
+
+  function initPrivacy() {
+    const status = document.getElementById("privacidadeStatus");
+    const history = document.getElementById("privacidadeHistorico");
+    const exportButton = document.getElementById("btnExportarDados");
+    const form = document.getElementById("formPrivacidade");
+    const say = (message) => { if (status) status.textContent = message; };
+
+    exportButton?.addEventListener("click", async () => {
+      exportButton.disabled = true;
+      say("Preparando seus dados...");
+      try {
+        const response = await Auth.apiCall("/api/privacidade/dados", { headers: { Accept: "application/json" } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Falha ao consultar os dados.");
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "goschool-meus-dados.json";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        say("Arquivo com os dados disponíveis neste serviço gerado.");
+      } catch (error) { say(error.message || "Não foi possível exportar os dados."); }
+      finally { exportButton.disabled = false; }
+    });
+
+    async function loadRequests() {
+      if (!history) return;
+      try {
+        const response = await Auth.apiCall("/api/privacidade/solicitacoes", { headers: { Accept: "application/json" } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Falha ao consultar solicitações.");
+        if (!Array.isArray(data.solicitacoes) || !data.solicitacoes.length) {
+          history.textContent = "Você ainda não possui solicitações de privacidade.";
+          return;
+        }
+        history.replaceChildren();
+        const title = document.createElement("h3");
+        title.textContent = "Minhas solicitações";
+        history.appendChild(title);
+        const list = document.createElement("ul");
+        data.solicitacoes.forEach((item) => {
+          const li = document.createElement("li");
+          const date = item.criado_em ? new Date(item.criado_em).toLocaleString("pt-BR") : "Data indisponível";
+          li.textContent = (item.tipo === "correcao" ? "Correção" : "Exclusão/anonimização") + " — " + item.status + " — " + date;
+          list.appendChild(li);
+        });
+        history.appendChild(list);
+      } catch (error) { history.textContent = error.message || "Não foi possível carregar o histórico."; }
+    }
+
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = document.getElementById("btnEnviarPrivacidade");
+      const tipo = document.getElementById("privacidadeTipo")?.value;
+      const descricao = document.getElementById("privacidadeDescricao")?.value.trim() || "";
+      if (descricao.length < 10 || descricao.length > 2000) {
+        say("Descreva o pedido em pelo menos 10 caracteres.");
+        return;
+      }
+      if (tipo === "exclusao" && !window.confirm("A solicitação será analisada pela instituição. Os dados não serão apagados automaticamente. Deseja continuar?")) return;
+      if (button) button.disabled = true;
+      try {
+        const response = await Auth.apiCall("/api/privacidade/solicitacoes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ tipo, descricao })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível registrar o pedido.");
+        form.reset();
+        say(data.mensagem || "Solicitação registrada.");
+        await loadRequests();
+      } catch (error) { say(error.message || "Erro ao registrar solicitação."); }
+      finally { if (button) button.disabled = false; }
+    });
+    loadRequests();
   }
 
   function initSecurity() {

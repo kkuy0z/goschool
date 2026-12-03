@@ -35,18 +35,18 @@ function collectHtmlFiles(directory) {
 const profileHtmlFiles = collectHtmlFiles(path.join(root, "public/perfis"));
 for (const file of profileHtmlFiles) {
   const html = fs.readFileSync(file, "utf8");
-  const relativeFile = path.relative(root, file).replace(/\\/g, "/");
-  if (!/<html\\b[^>]*\\blang=["']pt-BR["']/i.test(html)) {
+  const relativeFile = path.relative(root, file).split(path.sep).join("/");
+  const titleMatch = html.match(new RegExp("<title[^>]*>([^<]+)</title>", "i"));
+  if (!html.toLowerCase().includes('lang="pt-br"')) {
     errors.push(`Página sem idioma pt-BR declarado: ${relativeFile}`);
   }
-  if (!/<title\\b[^>]*>\\s*[^<]+\\s*<\\/title>/i.test(html)) {
+  if (!titleMatch || !titleMatch[1].trim()) {
     errors.push(`Página sem título HTML válido: ${relativeFile}`);
   }
-  if (/<title\\b[^>]*>\\s*GOSchool/i.test(html)) {
+  if (titleMatch && titleMatch[1].trim().startsWith("GOSchool")) {
     errors.push(`Padronize a marca no título para GoSchool: ${relativeFile}`);
   }
 }
-
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(root, file))) errors.push(`Arquivo obrigatório ausente: ${file}`);
 }

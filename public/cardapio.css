@@ -2501,21 +2501,25 @@ html[data-theme="escuro"] .cardapio-welcome .welcome-mark {
 }
 
 
-/* Atalhos rápidos: manter a faixa visível e os links acessíveis */
+/* Atalhos rápidos: preservar a visibilidade controlada pelas permissões */
 .cardapio-shortcuts {
-  display: block !important;
-  visibility: visible !important;
+  display: block;
+  visibility: visible;
 }
 .cardapio-shortcuts .shortcut-bar {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
+  display: flex;
+  visibility: visible;
+  opacity: 1;
 }
 .cardapio-shortcuts .shortcut-button {
-  display: inline-flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
+  display: inline-flex;
+  visibility: visible;
+  opacity: 1;
   text-decoration: none;
+}
+/* O atributo hidden aplicado pela autenticação sempre deve prevalecer. */
+.cardapio-shortcuts .shortcut-button[hidden] {
+  display: none !important;
 }
 #shortcut-profile-allergies {
   border-color: var(--gs-blue-border, #dce7f0);

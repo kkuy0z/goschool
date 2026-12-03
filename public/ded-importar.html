@@ -81,7 +81,7 @@ a{color:var(--rv-blue)}
 @media(max-width:760px){body.admin-sidebar-enabled>main.wrap{padding:0 12px 28px!important}.wrap>header,.wrap>.top{margin:8px 0 16px!important;padding:14px!important}.panel,.card{padding:16px!important}.wrap>header,.wrap>.top{display:block}.wrap>header a:last-child,.wrap>.top a:last-child{display:inline-block;margin-top:8px}form,.grid{grid-template-columns:1fr!important}form{display:grid}table{min-width:560px}}
 </style></head>
 <body class="admin-sidebar-enabled"><main class="wrap">
-<header><a href="/professor.html">← Painel do professor</a><h1>Importar dados do DED</h1><p class="muted">Selecione o JSON exportado pela extensão, revise os dados e confirme para armazenar no GoSchool e gerar o Excel.</p></header>
+<header><a href="/professor.html">← Painel do professor</a><h1>Importar dados do DED</h1><p class="muted">Selecione o arquivo exportado pela extensão, confira as informações e confirme para importar os dados e gerar a planilha.</p></header>
 <section class="panel"><h2>1. Dados da importação</h2>
 <div class="grid">
 <label>Turma <select id="turma" required><option value="">Carregando turmas…</option></select></label>
@@ -100,7 +100,7 @@ a{color:var(--rv-blue)}
 <select id="bimestre" required><option value="1º bimestre">1º bimestre</option><option value="2º bimestre">2º bimestre</option><option value="3º bimestre">3º bimestre</option><option value="4º bimestre">4º bimestre</option></select>
 </label>
 </div>
-<p><label>Arquivo JSON da extensão <input id="arquivo" type="file" accept=".json,application/json" required></label></p>
+<p><label>Arquivo exportado pela extensão <input id="arquivo" type="file" accept=".json,application/json" required></label></p>
 <p id="status" class="status" role="status"></p>
 </section>
 <section class="panel"><h2>2. Conferir antes de importar</h2><p id="resumo" class="muted">Nenhum arquivo selecionado.</p><div class="table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
@@ -146,7 +146,7 @@ a{color:var(--rv-blue)}
   const file=$("arquivo").files[0];if(!file){$("resumo").textContent="Nenhum arquivo selecionado.";return}
   try{
    const data=JSON.parse(await file.text());
-   if(data.schema!=="goschool-ded-v1"||!Array.isArray(data.cabecalhos)||!Array.isArray(data.registros)||!data.registros.length)throw Error("JSON inválido ou sem registros reconhecíveis.");
+   if(data.schema!=="goschool-ded-v1"||!Array.isArray(data.cabecalhos)||!Array.isArray(data.registros)||!data.registros.length)throw Error("Este arquivo não parece ser uma exportação válida ou não contém informações para importar.");
    if(data.registros.length>3000)throw Error("O arquivo excede 3.000 linhas. Divida a importação.");
    payload=data;$("resumo").textContent=data.registros.length+" registros · "+data.cabecalhos.length+" colunas · origem: "+(data.titulo_pagina||"DED");
    const head=document.createElement("tr");data.cabecalhos.forEach(h=>textCell(head,h,"th"));$("previewHead").append(head);
@@ -157,11 +157,11 @@ a{color:var(--rv-blue)}
  });
  $("importar").addEventListener("click",async()=>{
   if(!payload)return;const turma=$("turma").value;const disciplina=$("disciplina").value==="Outra matéria…"?$("disciplinaOutra").value.trim():$("disciplina").value;if(!turma){say("Selecione a turma.",true);$("turma").focus();return}if(!disciplina){say("Selecione ou informe a matéria.",true);$("disciplina").focus();return}
-  $("importar").disabled=true;say("Enviando para o GoSchool…");
+  $("importar").disabled=true;say("Importando informações…");
   try{
    const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina,ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina})});
-   const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Falha na importação.");
-   say("Importação "+data.importacaoId+" salva no GoSchool. Excel gerado.");
+   const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível concluir a importação. Tente novamente.");
+   say("Importação concluída! As informações foram adicionadas ao GoSchool e a planilha está pronta.");
    $("resultado").textContent="Linhas no arquivo: "+data.total_registros+"; notas importadas: "+(data.notas_importadas||0)+"; totais de faltas registrados: "+(data.totais_faltas_importados||0)+"; alunos sem correspondência: "+(Array.isArray(data.alunos_nao_encontrados)?data.alunos_nao_encontrados.length:0)+". ";
    const link=document.createElement("a");link.href="/api/ded/importacoes/"+data.importacaoId+"/excel";link.textContent="Baixar Excel (.xlsx)";link.style.fontWeight="700";link.style.marginLeft="8px";$("resultado").append(link);
   }catch(e){say(e.message,true);$("importar").disabled=false}

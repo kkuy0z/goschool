@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GOSchool - Dashboard do Professor</title>
+    <title>GoSchool | Início do professor</title>
     <link rel="stylesheet" href="design-system.css">
     <link rel="stylesheet" href="professor.css">
     <script src="theme.js"></script>
@@ -55,7 +55,7 @@
 
             <div class="header-title">
                 <h1 id="saudacao-usuario">Olá, Professor(a)!</h1>
-                <p>Painel de gerenciamento de turmas e reservas</p>
+                <p>Acompanhe suas turmas e atividades da escola.</p>
             </div>
 
             <div class="header-actions">
@@ -70,7 +70,7 @@
         <div class="content-wrapper">
             <!-- KPI Cards -->
             <section class="kpi-section" aria-labelledby="kpi-title">
-                <h2 id="kpi-title" class="visually-hidden">Indicadores Principais</h2>
+                <h2 id="kpi-title" class="visually-hidden">Resumo</h2>
                 <div class="kpi-grid" id="kpi-grid">
                     <article class="kpi-card">
                         <div class="kpi-icon blue">
@@ -83,7 +83,7 @@
                         </div>
                         <div class="kpi-content">
                             <p class="kpi-value" id="kpi-alunos">—</p>
-                            <p class="kpi-label">Alunos nas Turmas</p>
+                            <p class="kpi-label">Alunos das minhas turmas</p>
                         </div>
                     </article>
 
@@ -98,7 +98,7 @@
                         </div>
                         <div class="kpi-content">
                             <p class="kpi-value" id="kpi-reservas-hoje">—</p>
-                            <p class="kpi-label">Reservas de Hoje</p>
+                            <p class="kpi-label">Reservas para hoje</p>
                         </div>
                     </article>
 
@@ -110,7 +110,7 @@
                         </div>
                         <div class="kpi-content">
                             <p class="kpi-value" id="kpi-reservas-pendentes">—</p>
-                            <p class="kpi-label">Reservas Pendentes</p>
+                            <p class="kpi-label">Reservas aguardando resposta</p>
                         </div>
                     </article>
 
@@ -124,7 +124,7 @@
                         </div>
                         <div class="kpi-content">
                             <p class="kpi-value" id="kpi-refeicoes-hoje">—</p>
-                            <p class="kpi-label">Refeições de Hoje</p>
+                            <p class="kpi-label">Refeições de hoje</p>
                         </div>
                     </article>
                 </div>
@@ -134,7 +134,7 @@
             <section class="dashboard-section" aria-labelledby="acoes-title">
                 <header class="section-header">
                     <div class="section-title-group">
-                        <h2 id="acoes-title">Ações Rápidas</h2>
+                        <h2 id="acoes-title">Acesso rápido</h2>
                     </div>
                 </header>
                 <div class="quick-actions-grid">
@@ -149,7 +149,7 @@
                         </div>
                         <div class="quick-action-content">
                             <h3 class="quick-action-title">Nova Reserva</h3>
-                            <p class="quick-action-desc">Criar reserva de refeição para turma</p>
+                            <p class="quick-action-desc">Solicitar um espaço ou horário para sua turma</p>
                         </div>
                     </a>
 
@@ -163,7 +163,7 @@
                         </div>
                         <div class="quick-action-content">
                             <h3 class="quick-action-title">Ver Cardápio</h3>
-                            <p class="quick-action-desc">Consultar cardápio semanal completo</p>
+                            <p class="quick-action-desc">Ver as refeições da semana</p>
                         </div>
                     </a>
 
@@ -176,7 +176,7 @@
                         </div>
                         <div class="quick-action-content">
                             <h3 class="quick-action-title">Histórico</h3>
-                            <p class="quick-action-desc">Ver reservas anteriores da turma</p>
+                            <p class="quick-action-desc">Consultar reservas anteriores</p>
                         </div>
                     </a>
 
@@ -199,7 +199,7 @@
             <section class="dashboard-section" aria-labelledby="ded-extension-title">
                 <header class="section-header">
                     <div class="section-title-group">
-                        <h2 id="ded-extension-title">Importe notas do DED com a extensão GoSchool</h2>
+                        <h2 id="ded-extension-title">Trazer notas do DED para o GoSchool</h2>
                     </div>
                 </header>
                 <article class="quick-action-card" style="align-items:flex-start;flex-wrap:wrap">
@@ -209,21 +209,21 @@
                         </svg>
                     </div>
                     <div class="quick-action-content" style="flex:1;min-width:240px">
-                        <h3 class="quick-action-title">Captura DED</h3>
-                        <p class="quick-action-desc">A extensão captura a tabela que está visível no DED somente quando você aciona a exportação. Depois, importe o JSON na página “Importar do DED” e confira os dados antes de confirmar.</p>
+                        <h3 class="quick-action-title">Importar notas do DED</h3>
+                        <p class="quick-action-desc">Use a extensão GoSchool na página do DED para salvar as notas em um arquivo. Depois, envie esse arquivo na página de importação e confira as informações antes de confirmar.</p>
                         <p style="margin:12px 0">
-                            <a class="btn-secondary btn-sm" href="https://github.com/kkuy0z/goschool/tree/main/extension/ded-goschool" target="_blank" rel="noopener noreferrer">Obter extensão e arquivos</a>
-                            <a class="btn-secondary btn-sm" href="/ded-importar.html">Abrir importação do DED</a>
+                            <a class="btn-secondary btn-sm" href="https://github.com/kkuy0z/goschool/tree/main/extension/ded-goschool" target="_blank" rel="noopener noreferrer">Ver como instalar</a>
+                            <a class="btn-secondary btn-sm" href="/ded-importar.html">Enviar arquivo do DED</a>
                         </p>
                         <details>
                             <summary style="cursor:pointer;font-weight:600">Como instalar e ativar no Edge ou Firefox</summary>
                             <ol style="line-height:1.7;padding-left:22px">
-                                <li>Abra os arquivos da extensão no GitHub pelo botão acima. Crie uma pasta no computador e baixe nela os três arquivos da extensão (README.md, content.js e manifest.json), mantendo os nomes originais.</li>
-                                <li><strong>Microsoft Edge:</strong> abra <code>edge://extensions</code>, ative “Modo de desenvolvedor”, clique em “Carregar sem compactação” e selecione a pasta <code>extension/ded-goschool</code> extraída.</li>
-                                <li><strong>Mozilla Firefox:</strong> abra <code>about:debugging#/runtime/this-firefox</code>, clique em “Carregar extensão temporária…” e selecione o arquivo <code>manifest.json</code> dentro da pasta <code>extension/ded-goschool</code>. No Firefox, essa ativação temporária pode precisar ser repetida após fechar o navegador.</li>
-                                <li>Acesse o DED normalmente, abra o relatório desejado e use “Exportar tabela para GoSchool”. Na página de importação, selecione o JSON gerado e revise turma, período e prévia antes de confirmar.</li>
+                                <li>Abra a página da extensão pelo botão acima e siga as orientações de instalação. Se precisar, peça ajuda à equipe de informática da escola.</li>
+                                <li><strong>Microsoft Edge:</strong> abra as extensões do navegador, ative o modo de desenvolvedor e escolha a opção para carregar a extensão.</li>
+                                <li><strong>Mozilla Firefox:</strong> abra a área de extensões do navegador e carregue a extensão seguindo as orientações exibidas.</li>
+                                <li>No DED, abra o relatório desejado e escolha “Exportar tabela para GoSchool”. Depois, envie o arquivo gerado, confira a turma, a matéria e o período e confirme.</li>
                             </ol>
-                            <p class="quick-action-desc">A extensão ainda é um protótipo local, não está publicada nas lojas oficiais. Use somente com autorização da escola e de acordo com suas permissões. Ela captura a tabela visível; confira os dados antes de importar.</p>
+                            <p class="quick-action-desc">A extensão está em fase de testes e ainda não aparece nas lojas oficiais. Use-a somente com autorização da escola e confira as informações antes de enviar.</p>
                         </details>
                     </div>
                 </article>
@@ -244,15 +244,15 @@
                             <tr>
                                 <th scope="col">Data</th>
                                 <th scope="col">Reserva</th>
-                                <th scope="col">Recurso</th>
+                                <th scope="col">Espaço</th>
                                 <th scope="col">Finalidade</th>
-                                <th scope="col">Status</th>
+                                <th scope="col">Situação</th>
                                 <th scope="col">Ações</th>
                             </tr>
                         </thead>
                         <tbody id="reservas-tbody">
                             <tr>
-                                <td colspan="6" class="table-loading">Carregando reservas...</td>
+                                <td colspan="6" class="table-loading">Buscando suas reservas...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -292,7 +292,7 @@
                 const res = await Auth.apiCall('/api/professor/dashboard');
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || data.sucesso !== true) {
-                    throw new Error(data.erro || 'Não foi possível carregar o painel.');
+                    throw new Error(data.erro || 'Não foi possível abrir seu painel.');
                 }
 
                 const kpis = data.indicadores || {};

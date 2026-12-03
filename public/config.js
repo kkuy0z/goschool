@@ -547,14 +547,18 @@
     const allowed = await requestNotificationPermission();
     if (!allowed) return;
     try {
-      new Notification("GoSchool", {
-        body: "As notificações do navegador estão funcionando neste dispositivo.",
-        icon: "/logo-simplificada.png"
+      const activated = await activatePushNotifications();
+      if (!activated) return;
+      const response = await Auth.apiCall("/api/notificacoes/push/test", {
+        method: "POST",
+        headers: { Accept: "application/json" }
       });
-      showStatus("Notificação de teste enviada.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível enviar o aviso de teste.");
+      showStatus("Aviso de teste enviado. Confira as notificações deste dispositivo.");
     } catch (error) {
-      console.error("[Config] Falha ao exibir notificação.", error);
-      showStatus("Não foi possível exibir a notificação.", "error");
+      console.error("[Config] Falha ao enviar aviso de teste:", error);
+      showStatus(error.message || "Não foi possível enviar o aviso de teste.", "error");
     }
   }
 

@@ -1256,32 +1256,41 @@ async function carregarRestricoesAluno(container) {
                 <div id="studentRestrictionFeedback" class="form-hint" role="status"></div>
             </section>`;
         const options = document.getElementById('studentRestrictionOptions');
-        (allData.restricoes || []).forEach(item => {
+        const available = allData.restricoes || [];
+        if (!available.length) options.textContent = 'Nenhuma restrição foi cadastrada pela coordenação.';
+        available.forEach(item => {
             const label = document.createElement('label');
             const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.name = 'restricaoIds';
-            checkbox.value = item.id;
+            checkbox.type = 'checkbox'; checkbox.name = 'restricaoIds'; checkbox.value = item.id;
             checkbox.checked = selected.has(Number(item.id));
-            const text = document.createElement('span');
-            text.textContent = item.nome;
-            label.append(checkbox, text);
-            options.append(label);
+            const caption = document.createElement('span'); caption.textContent = item.nome;
+            label.append(checkbox, caption); options.append(label);
         });
         document.getElementById('studentRestrictionForm').addEventListener('submit', async event => {
             event.preventDefault();
-            const restricaoIds = Array.from(options.querySelectorAll('input:checked')).map(input => Number(input.value));
-            const response = await Auth.apiCall('/api/cardapio/minhas-restricoes', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
-                body: JSON.stringify({ restricaoIds })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.erro || 'Não foi possível salvar.');
-            document.getElementById('studentRestrictionFeedback').textContent = 'Restrições salvas. Os alertas serão atualizados no cardápio.';
-            await carregarCardapioDia();
+            const feedback = document.getElementById('studentRestrictionFeedback');
+            const button = event.currentTarget.querySelector('button[type="submit"]');
+            button.disabled = true; feedback.textContent = 'Salvando...';
+            try {
+                const restricaoIds = Array.from(options.querySelectorAll('input:checked')).map(input => Number(input.value));
+                const response = await Auth.apiCall('/api/cardapio/minhas-restricoes', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
+                    body: JSON.stringify({ restricaoIds })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.erro || 'Não foi possível salvar.');
+                feedback.textContent = 'Restrições salvas. Os alertas do cardápio foram atualizados.';
+                await carregarCardapioDia();
+                await carregarCardapioSemanal();
+            } catch (error) {
+                feedback.textContent = error.message || 'Não foi possível salvar as restrições.';
+            } finally {
+                button.disabled = false;
+            }
         });
     } catch (error) {
-        container.textContent = error.message;
+        container.textContent = error.message || 'Não foi possível carregar suas restrições.';
     }
 }
+

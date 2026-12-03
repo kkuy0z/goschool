@@ -580,6 +580,32 @@
             }
         }
 
+        // Normaliza cores do CSS para formatos aceitos pela Canvas API.
+        function normalizarCorCanvas(cor, alpha = 1) {
+            let valor = String(cor || '').trim();
+            if (/^[0-9a-f]{3,8}$/i.test(valor)) valor = '#' + valor;
+
+            const hex = valor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+            if (hex) {
+                let codigo = hex[1];
+                if (codigo.length === 3) codigo = codigo.split('').map(c => c + c).join('');
+                const numero = parseInt(codigo, 16);
+                const r = (numero >> 16) & 255;
+                const g = (numero >> 8) & 255;
+                const b = numero & 255;
+                return alpha >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+
+            const rgb = valor.match(/^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+            if (rgb) {
+                return alpha >= 1
+                    ? `rgb(${rgb[1]}, ${rgb[2]}, ${rgb[3]})`
+                    : `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+            }
+
+            return alpha >= 1 ? '#0e8fc7' : `rgba(14, 143, 199, ${alpha})`;
+        }
+
         // Gráfico de linha nativo (Canvas API)
         function desenharGraficoLinha(canvas, dados) {
             const ctx = canvas.getContext('2d');
@@ -607,7 +633,7 @@
             const valueRange = maxValue - minValue || 1;
 
             // Obter cores do design system
-            const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-primary').trim() || '#7c3aed';
+            const primaryColor = normalizarCorCanvas(getComputedStyle(document.documentElement).getPropertyValue('--gs-primary').trim() || '#0e8fc7');
             const primaryLight = getComputedStyle(document.documentElement).getPropertyValue('--gs-primary-bg').trim() || 'rgba(124, 58, 237, 0.1)';
             const textColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-secondary').trim() || '#64748b';
             const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-border').trim() || '#e2e8f0';
@@ -665,15 +691,10 @@
 
             // Gradient para preenchimento
             const gradient = ctx.createLinearGradient(0, padding, 0, canvas.height - padding);
-            gradient.addColorStop(0, primaryColor.replace(')', ', 0.15)').replace('rgb', 'rgba').replace('#', ''));
-            gradient.addColorStop(1, primaryColor.replace(')', ', 0)').replace('rgb', 'rgba').replace('#', ''));
+            gradient.addColorStop(0, normalizarCorCanvas(primaryColor, 0.18));
+            gradient.addColorStop(1, normalizarCorCanvas(primaryColor, 0));
 
-            // Fallback para cores hex
-            try {
-                ctx.fillStyle = 'rgba(124, 58, 237, 0.1)';
-            } catch (e) {
-                ctx.fillStyle = primaryLight;
-            }
+            ctx.fillStyle = gradient;
             ctx.fill();
 
             // Desenhar linha

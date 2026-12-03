@@ -175,7 +175,23 @@
     }
   });
 
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) hide();
+  // Ao voltar pelo histórico, o navegador pode restaurar a página do BFCache.
+  // O overlay não deve permanecer visível nessa restauração nem no histórico normal.
+  window.addEventListener("pagehide", () => {
+    window.clearTimeout(navigationTimer);
+    navigationTimer = null;
+    hide();
+  });
+
+  window.addEventListener("pageshow", () => {
+    window.clearTimeout(navigationTimer);
+    navigationTimer = null;
+    hide();
+  });
+
+  window.addEventListener("popstate", () => {
+    window.clearTimeout(navigationTimer);
+    navigationTimer = null;
+    hide();
   });
 })();

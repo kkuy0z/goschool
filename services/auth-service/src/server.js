@@ -19,7 +19,6 @@ const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
 const { startOutboxWorker } = require("./workers/outbox-worker");
 const { startChamadaConsumer } = require("./workers/chamada-consumer");
 const { OAuth2Client } = require("google-auth-library");
-const pushNotifications = require("./notifications/push-notifications");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.AUTH_PORT || 4001);
@@ -3758,130 +3757,6 @@ app.patch("/api/academico/notificacoes/:id/lida", async (req, res) => {
       .json({ sucesso: false, erro: "Faça login para continuar." });
   }
 });
-
-/* Inscrição de dispositivos para receber avisos mesmo com o site fechado. */
-app.get("/api/notificacoes/push/public-key", requireSessionUser, (_req, res) => {
-  const publicKey = pushNotifications.getPublicKey();
-  if (!publicKey) return res.status(503).json({ sucesso: false, erro: "Notificações automáticas ainda não foram configuradas." });
-  return res.json({ sucesso: true, publicKey });
-});
-
-app.post("/api/notificacoes/push/subscribe", requireSessionUser, async (req, res) => {
-  const subscription = req.body?.subscription;
-  const endpoint = String(subscription?.endpoint || "");
-  const p256dh = String(subscription?.keys?.p256dh || "");
-  const auth = String(subscription?.keys?.auth || "");
-  if (!endpoint.startsWith("https://") || endpoint.length > 2048 || !p256dh || !auth || p256dh.length > 255 || auth.length > 255) {
-    return res.status(400).json({ sucesso: false, erro: "Inscrição do navegador inválida." });
-  }
-  try {
-    await pool.execute(
-      "INSERT INTO notificacoes_push_dispositivos (usuario_id,endpoint,p256dh,auth,ativo) VALUES (?,?,?,?,1) ON DUPLICATE KEY UPDATE usuario_id=VALUES(usuario_id),p256dh=VALUES(p256dh),auth=VALUES(auth),ativo=1",
-      [req.sessionUser.id, endpoint, p256dh, auth],
-    );
-    return res.json({ sucesso: true });
-  } catch (error) {
-    console.error("[push] subscription:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível ativar os avisos neste dispositivo." });
-  }
-});
-
-app.delete("/api/notificacoes/push/subscribe", requireSessionUser, async (req, res) => {
-  const endpoint = String(req.body?.endpoint || "");
-  if (!endpoint || endpoint.length > 2048) return res.status(400).json({ sucesso: false, erro: "Dispositivo inválido." });
-  try {
-    await pool.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=? AND endpoint=?", [req.sessionUser.id, endpoint]);
-    return res.json({ sucesso: true });
-  } catch (error) {
-    console.error("[push] unsubscribe:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível desativar os avisos neste dispositivo." });
-  }
-});
-
-app.post("/api/notificacoes/push/test", requireSessionUser, async (req, res) => {
-  if (!pushNotifications.getPublicKey()) {
-    return res.status(503).json({ sucesso: false, erro: "Os avisos automáticos ainda não foram configurados." });
-  }
-  try {
-    const resultado = await pushNotifications.sendToUser(pool, req.sessionUser.id, {
-      title: "GoSchool",
-      body: "Os avisos automáticos estão funcionando neste dispositivo.",
-      tag: "goschool-push-test",
-      url: "/config.html"
-    });
-    if (!resultado.configured) {
-      return res.status(503).json({ sucesso: false, erro: "Os avisos automáticos ainda não estão configurados." });
-    }
-    if (!resultado.total) {
-      return res.status(409).json({ sucesso: false, erro: "Este dispositivo ainda não está inscrito para receber avisos." });
-    }
-    if (!resultado.sent) {
-      return res.status(502).json({ sucesso: false, erro: "O navegador recusou o envio. Confira a permissão e tente ativar os avisos novamente." });
-    }
-    return res.json({ sucesso: true, dispositivos: resultado.sent });
-  } catch (error) {
-    console.error("[push] test:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível enviar o aviso de teste." });
-  }
-});
-
-
-/* Notificações persistentes: cada usuário só consulta e altera as próprias. */
-app.get("/api/notificacoes", requireSessionUser, async (req, res) => {
-  try {
-    const [rows] = await pool.execute(
-      "SELECT id,tipo,titulo,mensagem,lida_em,criado_em FROM notificacoes WHERE usuario_id=? ORDER BY criado_em DESC,id DESC LIMIT 100",
-      [req.sessionUser.id],
-    );
-    return res.json({
-      sucesso: true,
-      notificacoes: rows.map((item) => ({ ...item, id: Number(item.id) })),
-    });
-  } catch (error) {
-    console.error("[notificacoes] GET:", error.message);
-    return res.status(500).json({
-      sucesso: false,
-      erro: "Não foi possível carregar as notificações. Confira se a migração de notificações foi aplicada.",
-    });
-  }
-});
-
-app.patch(
-  "/api/notificacoes/:id/lida",
-  requireSessionUser,
-  async (req, res) => {
-    const id = Number(req.params.id);
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      return res.status(400).json({
-        sucesso: false,
-        erro: "Identificador de notificação inválido.",
-      });
-    }
-    try {
-      const [result] = await pool.execute(
-        "UPDATE notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND usuario_id=?",
-        [id, req.sessionUser.id],
-      );
-      if (!result.affectedRows) {
-        const [rows] = await pool.execute(
-          "SELECT id FROM notificacoes WHERE id=? AND usuario_id=? LIMIT 1",
-          [id, req.sessionUser.id],
-        );
-        if (!rows.length)
-          return res
-            .status(404)
-            .json({ sucesso: false, erro: "Notificação não encontrada." });
-      }
-      return res.json({ sucesso: true });
-    } catch (error) {
-      console.error("[notificacoes] PATCH:", error.message);
-      return res.status(500).json({
-        sucesso: false,
-        erro: "Não foi possível atualizar a notificação. Confira se a migração foi aplicada.",
-      });
-    }
-  },
-);
 
 /* RF19 — privacidade e direitos do titular */
 app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {

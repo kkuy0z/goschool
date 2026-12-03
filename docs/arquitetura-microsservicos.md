@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O repositório possui seis processos de backend: `gateway`, `auth-service`, `notifications-service`, `users-service`, `reservations-service` e `settings-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `users-service` já assumiu cadastro institucional, usuários e turmas. O `reservations-service` assumiu consulta, criação e cancelamento de reservas. O `settings-service` assumiu preferências e alergias do usuário. O `auth-service` ainda concentra cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque, além de identidade e sessão. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
+O repositório possui onze processos de backend/worker: `gateway`, `auth-service`, `notifications-service`, `users-service`, `reservations-service`, `settings-service`, `meals-service`, `academic-service`, `operations-service`, `privacy-service` e `events-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `users-service` já assumiu cadastro institucional, usuários e turmas. O `reservations-service` assumiu consulta, criação e cancelamento de reservas. O `settings-service` assumiu preferências e alergias do usuário. `meals-service` assumiu cardápio e restrições alimentares; `academic-service` assumiu DED, notas, frequência, avisos e chamadas; `operations-service` assumiu estoque e desperdício; `privacy-service` assumiu solicitações LGPD; `events-service` publica a Outbox no RabbitMQ. O `auth-service` ainda concentra cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque, além de identidade e sessão. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
 
 A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes até que cada domínio esteja migrado e validado.
 
@@ -20,6 +20,11 @@ services/
   users-service/                # cadastro institucional, usuários e turmas
   reservations-service/          # reservas de espaços e recursos
   settings-service/              # preferências e alergias do usuário
+  meals-service/                 # cardápio e importação
+  academic-service/              # DED e módulos acadêmicos
+  operations-service/            # estoque e desperdício
+  privacy-service/               # LGPD e privacidade
+  events-service/                # publicação de eventos Outbox
   users-service/                # usuários, perfis e turmas
   academic-service/             # dados acadêmicos e importação DED
   meals-service/                # cardápio e worker
@@ -57,7 +62,10 @@ tests/                          # testes unitários e integração
 - [x] Configurar roteamento do Gateway para reservations-service.
 - [x] Extrair configurações para settings-service e remover suas rotas do auth-service.
 - [x] Configurar roteamento do Gateway para settings-service.
-- [ ] Extrair acadêmico/DED, cardápio, desperdício e estoque.
+- [x] Extrair acadêmico/DED, cardápio, desperdício e estoque.
+- [x] Extrair privacidade/LGPD.
+- [x] Separar publisher Outbox e consumidores por domínio.
+- [ ] Executar testes integrados com MySQL e RabbitMQ.
 - [ ] Adicionar testes de contrato, saúde e integração.
 - [ ] Validar instalação, atualização e funcionamento offline em Edge e Firefox.
 

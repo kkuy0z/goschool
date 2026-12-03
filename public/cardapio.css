@@ -2499,3 +2499,29 @@ html[data-theme="escuro"] .welcome-panel p {
 html[data-theme="escuro"] .cardapio-welcome .welcome-mark {
   color: #8bd5ff !important;
 }
+
+
+/* Atalhos rápidos: manter a faixa visível e os links acessíveis */
+.cardapio-shortcuts {
+  display: block !important;
+  visibility: visible !important;
+}
+.cardapio-shortcuts .shortcut-bar {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+.cardapio-shortcuts .shortcut-button {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  text-decoration: none;
+}
+#shortcut-profile-allergies {
+  border-color: var(--gs-blue-border, #dce7f0);
+  background: var(--gs-white, #f8fbfe);
+  color: var(--gs-text-primary, #24435e);
+}
+#shortcut-profile-allergies:hover {
+  border-color: var(--gs-blue-logo, #0785b7);
+}

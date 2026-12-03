@@ -75,50 +75,6 @@ a {
   color: inherit;
 }
 
-/* ---------- Introdução Animada (Fundo branco para integrar com o vídeo) ---------- */
-
-.intro {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(
-    circle at center,
-    var(--gs-white) 55%,
-    var(--gs-blue-soft) 100%
-  );
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity 600ms ease,
-    visibility 600ms ease;
-}
-
-.intro.is-hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.intro-video {
-  width: min(78vw, 540px);
-  max-height: 65vh;
-  object-fit: contain;
-  /* Suaviza eventuais bordas do MP4 no fundo claro */
-  mix-blend-mode: multiply;
-}
-
-.intro-fallback {
-  position: absolute;
-  z-index: -1;
-  font-family: var(--gs-font-display);
-  font-size: clamp(36px, 6vw, 64px);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: var(--gs-blue-logo);
-}
-
 /* ---------- Cabeçalho Institucional ---------- */
 
 .site-header {

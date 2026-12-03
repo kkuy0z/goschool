@@ -7,7 +7,7 @@
     "services/*"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\" \"npm run dev --workspace=notifications-service\" \"npm run dev --workspace=users-service\" \"npm run dev --workspace=reservations-service\" \"npm run dev --workspace=settings-service\" \"npm run dev --workspace=meals-service\" \"npm run dev --workspace=academic-service\" \"npm run dev --workspace=operations-service\" \"npm run dev --workspace=privacy-service\"",
+    "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\" \"npm run dev --workspace=notifications-service\" \"npm run dev --workspace=users-service\" \"npm run dev --workspace=reservations-service\" \"npm run dev --workspace=settings-service\" \"npm run dev --workspace=meals-service\" \"npm run dev --workspace=academic-service\" \"npm run dev --workspace=operations-service\" \"npm run dev --workspace=privacy-service\" \"npm run dev --workspace=events-service\" \"npm run worker:cardapio --workspace=meals-service\" \"npm run worker:chamada --workspace=academic-service\"",
     "start": "npm run start --workspace=gateway",
     "start:auth": "npm run start --workspace=auth-service",
     "lint": "npx --yes eslint@9 .",
@@ -24,7 +24,9 @@
     "start:academic": "npm run start --workspace=academic-service",
     "worker:chamada": "npm run worker:chamada --workspace=academic-service",
     "start:operations": "npm run start --workspace=operations-service",
-    "start:privacy": "npm run start --workspace=privacy-service"
+    "start:privacy": "npm run start --workspace=privacy-service",
+    "start:events": "npm run start --workspace=events-service",
+    "workers:dev": "concurrently \"npm run start --workspace=events-service\" \"npm run worker:cardapio --workspace=meals-service\" \"npm run worker:chamada --workspace=academic-service\""
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

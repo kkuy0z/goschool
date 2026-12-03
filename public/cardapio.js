@@ -253,15 +253,14 @@ function renderWeeklyMenu(cardapioSemanal) {
     if (!containers.length) return;
 
     // Ordem dos dias da semana
-    const diasOrdem = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
+    const diasOrdem = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
     const diasLabels = {
         'segunda': 'Segunda-feira',
         'terca': 'Terça-feira',
         'quarta': 'Quarta-feira',
         'quinta': 'Quinta-feira',
         'sexta': 'Sexta-feira',
-        'sabado': 'Sábado',
-        'domingo': 'Domingo'
+        'sabado': 'Sábado'
     };
 
     // Obter dia atual

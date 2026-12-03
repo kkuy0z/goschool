@@ -26,7 +26,8 @@
     "start:operations": "npm run start --workspace=operations-service",
     "start:privacy": "npm run start --workspace=privacy-service",
     "start:events": "npm run start --workspace=events-service",
-    "workers:dev": "concurrently \"npm run start --workspace=events-service\" \"npm run worker:cardapio --workspace=meals-service\" \"npm run worker:chamada --workspace=academic-service\""
+    "workers:dev": "concurrently \"npm run start --workspace=events-service\" \"npm run worker:cardapio --workspace=meals-service\" \"npm run worker:chamada --workspace=academic-service\"",
+    "test:infrastructure": "npm run test:infrastructure --workspace=events-service"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

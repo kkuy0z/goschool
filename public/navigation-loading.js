@@ -169,11 +169,8 @@
     navigate(destination.href);
   }, true);
 
-  window.addEventListener("beforeunload", () => {
-    if (!visible && document.body) {
-      show({ title: "Até logo!", message: "Finalizando esta etapa do GoSchool...", eyebrow: "NAVEGAÇÃO SEGURA" });
-    }
-  });
+  // Não exibir o overlay em beforeunload: esse evento também ocorre
+  // ao usar Voltar/Avançar do navegador e pode deixar a tela presa no histórico.
 
   // Ao voltar pelo histórico, o navegador pode restaurar a página do BFCache.
   // O overlay não deve permanecer visível nessa restauração nem no histórico normal.

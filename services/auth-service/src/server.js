@@ -3750,13 +3750,22 @@ app.post("/api/notificacoes/push/test", requireSessionUser, async (req, res) => 
     return res.status(503).json({ sucesso: false, erro: "Os avisos automáticos ainda não foram configurados." });
   }
   try {
-    await pushNotifications.sendToUser(pool, req.sessionUser.id, {
+    const resultado = await pushNotifications.sendToUser(pool, req.sessionUser.id, {
       title: "GoSchool",
       body: "Os avisos automáticos estão funcionando neste dispositivo.",
       tag: "goschool-push-test",
       url: "/config.html"
     });
-    return res.json({ sucesso: true });
+    if (!resultado.configured) {
+      return res.status(503).json({ sucesso: false, erro: "Os avisos automáticos ainda não estão configurados." });
+    }
+    if (!resultado.total) {
+      return res.status(409).json({ sucesso: false, erro: "Este dispositivo ainda não está inscrito para receber avisos." });
+    }
+    if (!resultado.sent) {
+      return res.status(502).json({ sucesso: false, erro: "O navegador recusou o envio. Confira a permissão e tente ativar os avisos novamente." });
+    }
+    return res.json({ sucesso: true, dispositivos: resultado.sent });
   } catch (error) {
     console.error("[push] test:", error.message);
     return res.status(500).json({ sucesso: false, erro: "Não foi possível enviar o aviso de teste." });

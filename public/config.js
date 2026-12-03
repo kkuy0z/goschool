@@ -391,13 +391,16 @@
         if (!key) return;
 
         if (key === "push_enabled" && input.checked) {
-          const allowed = await requestNotificationPermission();
-          if (!allowed) {
+          const activated = await activatePushNotifications();
+          if (!activated) {
             input.checked = false;
             preferences.push_enabled = false;
             savePreferences();
             return;
           }
+        }
+        if (key === "push_enabled" && !input.checked) {
+          await deactivatePushNotifications();
         }
         preferences[key] = input.checked;
         savePreferences();
@@ -468,13 +471,71 @@
     return true;
   }
 
+  function urlBase64ToUint8Array(value) {
+    const padding = "=".repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+    return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  }
+
+  async function activatePushNotifications() {
+    const allowed = await requestNotificationPermission();
+    if (!allowed || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      showStatus("Este navegador não oferece suporte completo a avisos automáticos.", "error");
+      return false;
+    }
+    try {
+      const keyResponse = await Auth.apiCall("/api/notificacoes/push/public-key", { headers: { Accept: "application/json" } });
+      const keyData = await keyResponse.json().catch(() => ({}));
+      if (!keyResponse.ok || !keyData.publicKey) throw new Error(keyData.erro || "Avisos automáticos ainda não configurados.");
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+        });
+      }
+      const response = await Auth.apiCall("/api/notificacoes/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ subscription: subscription.toJSON() })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível ativar os avisos.");
+      updateNotificationPermissionStatus();
+      showStatus("Avisos automáticos ativados neste dispositivo.");
+      return true;
+    } catch (error) {
+      console.error("[Config] Falha ao ativar push:", error);
+      showStatus(error.message || "Não foi possível ativar os avisos automáticos.", "error");
+      return false;
+    }
+  }
+
+  async function deactivatePushNotifications() {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) return;
+      await Auth.apiCall("/api/notificacoes/push/subscribe", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint })
+      });
+      await subscription.unsubscribe();
+      updateNotificationPermissionStatus();
+    } catch (error) {
+      console.error("[Config] Falha ao desativar push:", error);
+    }
+  }
+
   function updateNotificationPermissionStatus() {
     const status = document.getElementById("notificationPermissionStatus");
     if (!status) return;
     if (!("Notification" in window)) {
       status.textContent = "Seu navegador não oferece suporte a notificações push.";
     } else if (Notification.permission === "granted") {
-      status.textContent = "Este navegador autorizou as notificações. Os avisos automáticos ainda não estão disponíveis.";
+      status.textContent = "Permissão concedida. Ative os avisos automáticos para este dispositivo.";
     } else if (Notification.permission === "denied") {
       status.textContent = "Permissão bloqueada no navegador. Libere-a nas configurações do site para receber notificações.";
     } else {

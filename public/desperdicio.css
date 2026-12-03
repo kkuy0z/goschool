@@ -858,6 +858,10 @@ body {
 
 /* ---------- Loading Overlay ---------- */
 
+.loading-overlay[hidden] {
+  display: none !important;
+}
+
 .loading-overlay {
   position: fixed;
   inset: 0;

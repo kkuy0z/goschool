@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "worker:cardapio": "node src/cardapio-worker.js"
+    "worker:cardapio": "node src/workers/cardapio-worker.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

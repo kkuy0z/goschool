@@ -1,0 +1,1075 @@
+const path = require("path");
+const crypto = require("crypto");
+require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
+const express = require("express");
+const cookieParser = require("cookie-parser");
+const helmet = require("helmet");
+const jwt = require("jsonwebtoken");
+const mysql = require("mysql2/promise");
+const multer = require("multer");
+const XLSX = require("xlsx");
+const amqp = require("amqplib");
+const { enqueueOutboxEvent } = require("../../auth-service/src/infrastructure/messaging/outbox");
+
+const app = express();
+const PORT = Number(process.env.PORT || process.env.MEALS_PORT || 4006);
+const JWT_SECRET = process.env.JWT_SECRET;
+const COOKIE_NAME = "goschool_session";
+const pool = mysql.createPool({
+  host: process.env.MYSQL_HOST || "127.0.0.1",
+  port: Number(process.env.MYSQL_PORT || 3306),
+  user: process.env.MYSQL_USER,
+  password: process.env.MYSQL_PASSWORD,
+  database: process.env.MYSQL_DATABASE || "goschool",
+  waitForConnections: true,
+  connectionLimit: 10,
+});
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+app.use(helmet());
+app.use(express.json({ limit: "2mb" }));
+app.use(cookieParser());
+app.use((req,res,next)=>{
+  if(["GET","HEAD","OPTIONS"].includes(req.method)) return next();
+  const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");
+  if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))
+    return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});
+  return next();
+});
+app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"meals-service"});}catch{res.status(503).json({status:"degraded",service:"meals-service"});}});
+
+const DIAS_CARDAPIO = [
+  "segunda",
+  "terca",
+  "quarta",
+  "quinta",
+  "sexta",
+  "sabado",
+];
+const CATEGORIAS_CARDAPIO = ["cafe_manha", "almoco", "lanche"];
+const ALERGENICOS_CARDAPIO = [
+  "Glúten",
+  "Leite",
+  "Ovos",
+  "Peixe",
+  "Crustáceos",
+  "Moluscos",
+  "Amendoim",
+  "Soja",
+  "Castanhas",
+  "Aipo",
+  "Mostarda",
+  "Gergelim",
+  "Sulfitos",
+  "Lupino",
+  "Abóbora",
+];
+
+function diaAtualCardapio() {
+  const dia = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    timeZone: "America/Sao_Paulo",
+  })
+    .format(new Date())
+    .toLowerCase();
+  return {
+    monday: "segunda",
+    tuesday: "terca",
+    wednesday: "quarta",
+    thursday: "quinta",
+    friday: "sexta",
+    saturday: "sabado",
+  }[dia];
+}
+
+function normalizarTermoAlergia(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLocaleLowerCase("pt-BR");
+}
+
+async function registrarAlertasAlergia(usuarioId, refeicoes) {
+  const [restrictionRows] = await pool.execute(
+    "SELECT r.id,r.nome FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1",
+    [usuarioId],
+  );
+  const restrictions = new Set(
+    restrictionRows
+      .map((row) => normalizarTermoAlergia(row.nome))
+      .filter(Boolean),
+  );
+  if (!restrictions.size)
+    return refeicoes.map((item) => ({ ...item, alertaAlergia: false }));
+
+  const mealIds = refeicoes
+    .map((item) => Number(item.id))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  const linked = new Map();
+  if (mealIds.length) {
+    const [linkedRows] = await pool.execute(
+      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 WHERE ri.refeicao_id IN (" +
+        mealIds.map(() => "?").join(",") +
+        ")",
+      mealIds,
+    );
+    for (const row of linkedRows) {
+      const key = Number(row.refeicao_id);
+      if (!linked.has(key)) linked.set(key, []);
+      linked.get(key).push(row.nome);
+    }
+  }
+
+  const resultado = refeicoes.map((item) => {
+    let legacyAllergens = item.alergicos;
+    try {
+      if (typeof legacyAllergens === "string")
+        legacyAllergens = JSON.parse(legacyAllergens);
+    } catch {
+      legacyAllergens = [];
+    }
+    if (!Array.isArray(legacyAllergens)) legacyAllergens = [];
+    const alergicos = [
+      ...new Set([...legacyAllergens, ...(linked.get(Number(item.id)) || [])]),
+    ];
+    const alertaAlergia = alergicos.some((nome) =>
+      restrictions.has(normalizarTermoAlergia(nome)),
+    );
+    return { ...item, alertaAlergia, alergicos };
+  });
+
+  for (const refeicao of resultado.filter((item) => item.alertaAlergia)) {
+    const titulo = "Atenção: alergênico no cardápio";
+    const mensagem =
+      "A refeição '" +
+      String(refeicao.nome || "Refeição").slice(0, 180) +
+      "' contém ingrediente incompatível com uma restrição alimentar registrada. Confira os ingredientes antes de consumir.";
+    const chave =
+      "cardapio:" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia");
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [created] = await conn.execute(
+        "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
+        [usuarioId, "alergia", titulo, mensagem, chave],
+      );
+      if (created.affectedRows) {
+        await enqueueOutboxEvent(conn, {
+          chaveEvento: "push:alergia:" + usuarioId + ":" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia"),
+          tipoEvento: "notificacao.push.solicitada",
+          payload: {
+            usuarioId: Number(usuarioId),
+            titulo,
+            mensagem,
+            tag: chave,
+            url: "/aluno.html",
+          },
+        });
+      }
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+  }
+  return resultado;
+}
+
+function normalizarRefeicao(row) {
+  let alergicos = row.alergicos;
+  if (typeof alergicos === "string") {
+    try {
+      alergicos = JSON.parse(alergicos);
+    } catch {
+      alergicos = [];
+    }
+  }
+  return {
+    ...row,
+    alertaAlergia: Boolean(row.alertaAlergia),
+    calorias: row.calorias === null ? null : Number(row.calorias),
+    proteina: row.proteina === null ? null : Number(row.proteina),
+    carboidrato: row.carboidrato === null ? null : Number(row.carboidrato),
+    alergicos: Array.isArray(alergicos) ? alergicos : [],
+    horario: row.horario ? String(row.horario).slice(0, 5) : null,
+  };
+}
+
+async function autenticarCardapio(req, res, next) {
+  try {
+    if (!JWT_SECRET)
+      return res.status(503).json({ erro: "Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
+      issuer: "goschool-auth",
+    });
+    const [rows] = await pool.execute(
+      "SELECT id, tipo, ativo FROM usuarios WHERE id = ? LIMIT 1",
+      [claims.sub],
+    );
+    const user = rows[0];
+    if (!user || !user.ativo)
+      return res
+        .status(401)
+        .json({ erro: "Sessão inválida ou conta inativa." });
+    req.cardapioUser = user;
+    return next();
+  } catch {
+    return res
+      .status(401)
+      .json({ erro: "Faça login para acessar o cardápio." });
+  }
+}
+
+function exigirAdminCardapio(req, res, next) {
+  if (req.cardapioUser?.tipo !== "adm")
+    return res
+      .status(403)
+      .json({ erro: "Apenas administradores podem alterar o cardápio." });
+  return next();
+}
+
+function validarDadosRefeicao(body) {
+  const nome = String(body?.nome || "").trim();
+  const categoria = String(body?.categoria || "").trim();
+  if (nome.length < 2 || nome.length > 180)
+    return "Informe um nome entre 2 e 180 caracteres.";
+  if (!CATEGORIAS_CARDAPIO.includes(categoria)) return "Categoria inválida.";
+  if (body.dia_semana && !DIAS_CARDAPIO.includes(body.dia_semana))
+    return "Dia da semana inválido.";
+  for (const campo of ["calorias", "proteina", "carboidrato"]) {
+    if (
+      body[campo] !== null &&
+      body[campo] !== undefined &&
+      body[campo] !== "" &&
+      (!Number.isFinite(Number(body[campo])) || Number(body[campo]) < 0)
+    )
+      return "Os valores nutricionais devem ser números positivos.";
+  }
+  if (body.imagem && String(body.imagem).length > 1500000)
+    return "A imagem excede o limite permitido.";
+  if (
+    body.imagem &&
+    !/^https?:\/\//i.test(String(body.imagem)) &&
+    !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/i.test(
+      String(body.imagem),
+    )
+  )
+    return "Informe uma URL HTTP/HTTPS ou selecione uma imagem JPG, PNG ou WebP.";
+  if (
+    body.alergicos !== undefined &&
+    (!Array.isArray(body.alergicos) ||
+      body.alergicos.some((x) => typeof x !== "string" || x.length > 80))
+  )
+    return "Lista de alergênicos inválida.";
+  return null;
+}
+
+function valoresRefeicao(body, userId) {
+  return [
+    String(body.nome).trim(),
+    String(body.descricao || "").trim() || null,
+    body.categoria,
+    body.dia_semana || null,
+    body.horario || null,
+    body.calorias === "" || body.calorias == null
+      ? null
+      : Number(body.calorias),
+    body.proteina === "" || body.proteina == null
+      ? null
+      : Number(body.proteina),
+    body.carboidrato === "" || body.carboidrato == null
+      ? null
+      : Number(body.carboidrato),
+    body.imagem || null,
+    JSON.stringify(body.alergicos || []),
+    String(body.observacoes || "").trim() || null,
+    userId,
+  ];
+}
+
+app.use("/api/cardapio", autenticarCardapio);
+
+app.get("/api/cardapio/categorias", async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT nome FROM restricoes_alimentares WHERE ativo=1 ORDER BY nome",
+    );
+    const alergicos = [
+      ...new Map(
+        [...ALERGENICOS_CARDAPIO, ...rows.map((row) => String(row.nome).trim())]
+          .filter(Boolean)
+          .map((nome) => [
+            nome
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase(),
+            nome,
+          ]),
+      ).values(),
+    ];
+    res.json({ sucesso: true, alergicos });
+  } catch (e) {
+    console.error("[cardapio] alergênicos:", e.message);
+    res.json({ sucesso: true, alergicos: ALERGENICOS_CARDAPIO });
+  }
+});
+
+app.post(
+  "/api/cardapio/admin/alergenicos",
+  exigirAdminCardapio,
+  async (req, res) => {
+    const nome = String(req.body?.nome || "")
+      .trim()
+      .replace(/\s+/g, " ");
+    if (nome.length < 2 || nome.length > 120)
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Informe um alergênico entre 2 e 120 caracteres.",
+      });
+    try {
+      const [existing] = await pool.execute(
+        "SELECT id FROM restricoes_alimentares WHERE LOWER(nome)=LOWER(?) LIMIT 1",
+        [nome],
+      );
+      if (existing.length)
+        return res.status(409).json({
+          sucesso: false,
+          erro: "Esse alergênico já está cadastrado.",
+        });
+      const [result] = await pool.execute(
+        "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
+        [nome, "Alergênico do cardápio"],
+      );
+      res.status(201).json({ sucesso: true, id: result.insertId, nome });
+    } catch (e) {
+      console.error("[cardapio] cadastrar alergênico:", e.message);
+      res.status(e.code === "ER_DUP_ENTRY" ? 409 : 500).json({
+        sucesso: false,
+        erro:
+          e.code === "ER_DUP_ENTRY"
+            ? "Esse alergênico já está cadastrado."
+            : "Não foi possível cadastrar o alergênico.",
+      });
+    }
+  },
+);
+
+app.get("/api/cardapio/hoje", async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT f.* FROM refeicoes f WHERE f.dia_semana = ? ORDER BY f.horario, f.id",
+      [diaAtualCardapio()],
+    );
+    const cardapio = await registrarAlertasAlergia(
+      req.cardapioUser.id,
+      rows.map(normalizarRefeicao),
+    );
+    res.json({ sucesso: true, cardapio });
+  } catch (e) {
+    console.error("[cardapio] hoje:", {
+      message: e.message,
+      code: e.code,
+      errno: e.errno,
+      sqlMessage: e.sqlMessage,
+      sqlState: e.sqlState,
+      stack: e.stack,
+    });
+    res.status(500).json({
+      sucesso: false,
+      erro: "Não foi possível carregar o cardápio de hoje.",
+    });
+  }
+});
+
+app.get("/api/cardapio/semana", async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT f.* FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'), f.horario, f.id",
+    );
+    const normalizadas = await registrarAlertasAlergia(
+      req.cardapioUser.id,
+      rows.map(normalizarRefeicao),
+    );
+    const cardapio = Object.fromEntries(DIAS_CARDAPIO.map((dia) => [dia, []]));
+    normalizadas.forEach((item) => {
+      const dia = String(item.dia_semana || "").trim().toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(cardapio, dia)) {
+        cardapio[dia].push(item);
+      }
+    });
+    res.json({ sucesso: true, cardapio });
+  } catch (e) {
+    console.error("[cardapio] semana:", {
+      message: e.message,
+      code: e.code,
+      errno: e.errno,
+      sqlMessage: e.sqlMessage,
+      sqlState: e.sqlState,
+      stack: e.stack,
+    });
+    res.status(500).json({
+      sucesso: false,
+      erro: "Não foi possível carregar o cardápio semanal.",
+    });
+  }
+});
+
+app.get("/api/cardapio/:id([0-9]+)", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    return res.status(400).json({ sucesso: false, erro: "ID inválido." });
+  try {
+    const [rows] = await pool.execute(
+      "SELECT f.* FROM refeicoes f WHERE f.id=? LIMIT 1",
+      [id],
+    );
+    if (!rows.length)
+      return res
+        .status(404)
+        .json({ sucesso: false, erro: "Refeição não encontrada." });
+    const [cardapio] = await registrarAlertasAlergia(
+      req.cardapioUser.id,
+      rows.map(normalizarRefeicao),
+    );
+    res.json({ sucesso: true, cardapio });
+  } catch (e) {
+    console.error("[cardapio] detalhe:", e.message);
+    res
+      .status(500)
+      .json({ sucesso: false, erro: "Não foi possível consultar a refeição." });
+  }
+});
+
+app.post("/api/cardapio", exigirAdminCardapio, async (req, res) => {
+  const erro = validarDadosRefeicao(req.body);
+  if (erro) return res.status(400).json({ sucesso: false, erro });
+  try {
+    const values = valoresRefeicao(req.body, req.cardapioUser.id);
+    const [result] = await pool.execute(
+      "INSERT INTO refeicoes (nome,descricao,categoria,dia_semana,horario,calorias,proteina,carboidrato,imagem,alergicos,observacoes,criado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      values,
+    );
+    res.status(201).json({
+      sucesso: true,
+      id: result.insertId,
+      mensagem: "Refeição cadastrada.",
+    });
+  } catch (e) {
+    console.error("[cardapio] criar:", e.message);
+    res
+      .status(500)
+      .json({ sucesso: false, erro: "Não foi possível cadastrar a refeição." });
+  }
+});
+
+app.put("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    return res.status(400).json({ sucesso: false, erro: "ID inválido." });
+  const erro = validarDadosRefeicao(req.body);
+  if (erro) return res.status(400).json({ sucesso: false, erro });
+  try {
+    const values = valoresRefeicao(req.body, req.cardapioUser.id);
+    const [result] = await pool.execute(
+      "UPDATE refeicoes SET nome=?,descricao=?,categoria=?,dia_semana=?,horario=?,calorias=?,proteina=?,carboidrato=?,imagem=?,alergicos=?,observacoes=? WHERE id=?",
+      [...values.slice(0, 11), id],
+    );
+    if (!result.affectedRows) {
+      const [rows] = await pool.execute("SELECT id FROM refeicoes WHERE id=?", [
+        id,
+      ]);
+      if (!rows.length)
+        return res
+          .status(404)
+          .json({ sucesso: false, erro: "Refeição não encontrada." });
+    }
+    res.json({ sucesso: true, mensagem: "Refeição atualizada." });
+  } catch (e) {
+    console.error("[cardapio] atualizar:", e.message);
+    res
+      .status(500)
+      .json({ sucesso: false, erro: "Não foi possível atualizar a refeição." });
+  }
+});
+
+app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    return res.status(400).json({ sucesso: false, erro: "ID inválido." });
+  try {
+    const [result] = await pool.execute("DELETE FROM refeicoes WHERE id=?", [
+      id,
+    ]);
+    if (!result.affectedRows)
+      return res
+        .status(404)
+        .json({ sucesso: false, erro: "Refeição não encontrada." });
+    res.json({ sucesso: true, mensagem: "Refeição excluída." });
+  } catch (e) {
+    console.error("[cardapio] excluir:", e.message);
+    res
+      .status(500)
+      .json({ sucesso: false, erro: "Não foi possível excluir a refeição." });
+  }
+});
+
+const uploadCardapioExcel = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+}).single("arquivo");
+const CARDAPIO_IMPORT_QUEUE = "goschool.cardapio.import";
+const normalizarCabecalhoImportacao = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+app.post(
+  "/api/cardapio/admin/importar-excel",
+  autenticarCardapio,
+  exigirAdminCardapio,
+  (req, res, next) => {
+    uploadCardapioExcel(req, res, (error) => {
+      if (error)
+        return res.status(400).json({
+          sucesso: false,
+          erro:
+            error.code === "LIMIT_FILE_SIZE"
+              ? "A planilha deve ter até 5 MB."
+              : "Arquivo Excel inválido.",
+        });
+      return next();
+    });
+  },
+  async (req, res) => {
+    if (!req.file)
+      return res
+        .status(400)
+        .json({ sucesso: false, erro: "Selecione uma planilha .xlsx." });
+    if (!/\\.xlsx$/i.test(req.file.originalname))
+      return res
+        .status(400)
+        .json({ sucesso: false, erro: "Envie um arquivo .xlsx." });
+    let rows;
+    try {
+      const workbook = XLSX.read(req.file.buffer, {
+        type: "buffer",
+        cellDates: true,
+      });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!sheet)
+        return res.status(400).json({
+          sucesso: false,
+          erro: "A planilha não contém uma aba com dados.",
+        });
+      rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
+    } catch {
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Não foi possível ler o arquivo Excel. Verifique se ele não está corrompido.",
+      });
+    }
+    if (!rows.length || rows.length > 5000)
+      return res.status(400).json({
+        sucesso: false,
+        erro: "A planilha deve conter de 1 a 5.000 refeições.",
+      });
+    const aliases = {
+      nome: ["nome", "refeicao", "prato"],
+      categoria: ["categoria", "refeicaotipo", "tipo"],
+      dia_semana: ["diasemana", "dia"],
+      horario: ["horario"],
+      descricao: ["descricao"],
+      calorias: ["calorias", "kcal"],
+      proteina: ["proteina"],
+      carboidrato: ["carboidrato"],
+      imagem: ["imagem", "urlimagem"],
+      alergicos: ["alergicos", "alergenicos", "alergias"],
+      observacoes: ["observacoes", "observacao"],
+    };
+    const headers = Object.keys(rows[0] || {});
+    const mapped = Object.fromEntries(
+      headers.map((h) => [normalizarCabecalhoImportacao(h), h]),
+    );
+    const missing = ["nome", "categoria", "dia_semana"].filter(
+      (key) => !aliases[key].some((alias) => mapped[alias]),
+    );
+    if (missing.length)
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Cabeçalhos obrigatórios ausentes: nome, categoria e dia_semana.",
+      });
+    const normalizeDay = (value) =>
+      normalizarCabecalhoImportacao(value).replace("terç", "terc");
+    const categories = new Set(["cafe_manha", "almoco", "lanche"]);
+    const days = new Set([
+      "segunda",
+      "terca",
+      "quarta",
+      "quinta",
+      "sexta",
+      "sabado",
+      "domingo",
+    ]);
+    const parsed = [];
+    const errors = [];
+    const get = (row, key) => {
+      const h = aliases[key]
+        .map(normalizarCabecalhoImportacao)
+        .find((x) => mapped[x]);
+      return h ? row[mapped[h]] : "";
+    };
+    rows.forEach((row, index) => {
+      const item = {
+        nome: String(get(row, "nome") || "").trim(),
+        categoria:
+          {
+            cafe: "cafe_manha",
+            cafedamanha: "cafe_manha",
+            cafeamanha: "cafe_manha",
+            almoco: "almoco",
+            lanche: "lanche",
+          }[normalizarCabecalhoImportacao(get(row, "categoria"))] || "",
+        dia_semana: normalizeDay(get(row, "dia_semana")),
+        horario: String(get(row, "horario") || "").trim(),
+        descricao: String(get(row, "descricao") || "").trim(),
+        calorias: get(row, "calorias"),
+        proteina: get(row, "proteina"),
+        carboidrato: get(row, "carboidrato"),
+        imagem: String(get(row, "imagem") || "").trim(),
+        alergicos: String(get(row, "alergicos") || "").trim(),
+        observacoes: String(get(row, "observacoes") || "").trim(),
+      };
+      if (
+        item.nome.length < 2 ||
+        item.nome.length > 180 ||
+        !categories.has(item.categoria) ||
+        !days.has(item.dia_semana)
+      ) {
+        errors.push({
+          linha: index + 2,
+          erro: "Nome, categoria ou dia da semana inválido.",
+        });
+      } else parsed.push(item);
+    });
+    if (errors.length)
+      return res.status(400).json({
+        sucesso: false,
+        erro: "A planilha contém dados inválidos.",
+        erros: errors.slice(0, 30),
+      });
+    let connection, channel, importacaoId;
+    try {
+      const [created] = await pool.execute(
+        "INSERT INTO cardapio_importacoes(arquivo_nome,status,total_linhas,criado_por) VALUES(?,'recebida',?,?)",
+        [
+          req.file.originalname.slice(0, 255),
+          parsed.length,
+          req.cardapioUser.id,
+        ],
+      );
+      importacaoId = Number(created.insertId);
+      if (!process.env.RABBITMQ_URL)
+        throw new Error("RABBITMQ_URL não configurada.");
+      connection = await amqp.connect(process.env.RABBITMQ_URL);
+      channel = await connection.createConfirmChannel();
+      await channel.assertQueue(CARDAPIO_IMPORT_QUEUE, { durable: true });
+      const payload = Buffer.from(
+        JSON.stringify({
+          importacaoId,
+          usuarioId: req.cardapioUser.id,
+          rows: parsed,
+        }),
+        "utf8",
+      );
+      channel.sendToQueue(CARDAPIO_IMPORT_QUEUE, payload, {
+        persistent: true,
+        contentType: "application/json",
+        messageId: "cardapio-import-" + importacaoId,
+      });
+      await channel.waitForConfirms();
+      return res.status(202).json({
+        sucesso: true,
+        importacaoId,
+        mensagem: "Importação recebida e enfileirada para processamento.",
+      });
+    } catch (error) {
+      if (importacaoId) {
+        await pool
+          .execute(
+            "UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",
+            [
+              JSON.stringify([
+                { erro: "Não foi possível encaminhar a tarefa à fila." },
+              ]),
+              importacaoId,
+            ],
+          )
+          .catch(() => {});
+      }
+      console.error("[cardapio] enfileirar importação:", error.message);
+      return res.status(503).json({
+        sucesso: false,
+        erro: "Não foi possível iniciar a importação. Tente novamente mais tarde.",
+      });
+    } finally {
+      if (channel) await channel.close().catch(() => {});
+      if (connection) await connection.close().catch(() => {});
+    }
+  },
+);
+
+app.get(
+  "/api/cardapio/admin/importacoes",
+  autenticarCardapio,
+  exigirAdminCardapio,
+  async (_req, res) => {
+    try {
+      const [rows] = await pool.execute(
+        "SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes ORDER BY id DESC LIMIT 100",
+      );
+      return res.json({
+        sucesso: true,
+        importacoes: rows.map((row) => ({
+          ...row,
+          id: Number(row.id),
+          total_linhas: Number(row.total_linhas),
+          linhas_importadas: Number(row.linhas_importadas),
+        })),
+      });
+    } catch (error) {
+      console.error("[cardapio] histórico de importações:", error.message);
+      return res.status(500).json({
+        sucesso: false,
+        erro: "Não foi possível carregar o histórico. Confira a migração de cardápio.",
+      });
+    }
+  },
+);
+
+app.get(
+  "/api/cardapio/admin/ingredientes",
+  exigirAdminCardapio,
+  async (_req, res) => {
+    try {
+      const [rows] = await pool.execute(
+        "SELECT id,nome,ativo FROM ingredientes ORDER BY nome",
+      );
+      res.json({ sucesso: true, ingredientes: rows });
+    } catch (e) {
+      console.error("[cardapio] ingredientes:", e.message);
+      res.status(500).json({
+        sucesso: false,
+        erro: "Não foi possível consultar os ingredientes.",
+      });
+    }
+  },
+);
+
+app.post(
+  "/api/cardapio/admin/ingredientes",
+  exigirAdminCardapio,
+  async (req, res) => {
+    const nome = String(req.body?.nome || "").trim();
+    if (nome.length < 2 || nome.length > 120)
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Informe um ingrediente entre 2 e 120 caracteres.",
+      });
+    try {
+      const [r] = await pool.execute(
+        "INSERT INTO ingredientes(nome) VALUES(?)",
+        [nome],
+      );
+      res.status(201).json({ sucesso: true, id: r.insertId });
+    } catch (e) {
+      res.status(e.code === "ER_DUP_ENTRY" ? 409 : 500).json({
+        sucesso: false,
+        erro:
+          e.code === "ER_DUP_ENTRY"
+            ? "Ingrediente já cadastrado."
+            : "Não foi possível cadastrar o ingrediente.",
+      });
+    }
+  },
+);
+
+app.get("/api/cardapio/minhas-restricoes", async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT r.id, r.nome, ur.observacao
+       FROM usuario_restricoes ur
+       INNER JOIN restricoes_alimentares r ON r.id = ur.restricao_id
+       WHERE ur.usuario_id = ? AND r.ativo = 1
+       ORDER BY r.nome`,
+      [req.cardapioUser.id],
+    );
+    return res.json({ sucesso: true, restricoes: rows });
+  } catch (error) {
+    console.error("[cardapio] minhas restrições:", error.message);
+    return res.status(500).json({
+      sucesso: false,
+      erro: "Não foi possível carregar suas alergias.",
+    });
+  }
+});
+
+app.put("/api/cardapio/minhas-restricoes", async (req, res) => {
+  const ids = Array.isArray(req.body?.restricaoIds)
+    ? req.body.restricaoIds.map(Number)
+    : null;
+  if (!ids || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    return res
+      .status(400)
+      .json({ sucesso: false, erro: "Selecione alergias válidas." });
+  }
+  const uniqueIds = [...new Set(ids)];
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (uniqueIds.length) {
+      const placeholders = uniqueIds.map(() => "?").join(",");
+      const [validas] = await conn.execute(
+        `SELECT id FROM restricoes_alimentares WHERE ativo = 1 AND id IN (${placeholders})`,
+        uniqueIds,
+      );
+      if (validas.length !== uniqueIds.length) {
+        await conn.rollback();
+        return res.status(400).json({
+          sucesso: false,
+          erro: "Uma ou mais alergias selecionadas não estão disponíveis.",
+        });
+      }
+    }
+    await conn.execute("DELETE FROM usuario_restricoes WHERE usuario_id = ?", [
+      req.cardapioUser.id,
+    ]);
+    for (const id of uniqueIds) {
+      await conn.execute(
+        "INSERT INTO usuario_restricoes (usuario_id, restricao_id) VALUES (?, ?)",
+        [req.cardapioUser.id, id],
+      );
+    }
+    await conn.commit();
+    return res.json({
+      sucesso: true,
+      restricoes: uniqueIds,
+      mensagem: "Alergias salvas com sucesso.",
+    });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[cardapio] salvar restrições:", error.message);
+    return res
+      .status(500)
+      .json({ sucesso: false, erro: "Não foi possível salvar suas alergias." });
+  } finally {
+    conn.release();
+  }
+});
+
+app.get("/api/cardapio/restricoes", async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,nome,descricao FROM restricoes_alimentares WHERE ativo=1 ORDER BY nome",
+    );
+    res.json({ sucesso: true, restricoes: rows });
+  } catch (e) {
+    res.status(500).json({
+      sucesso: false,
+      erro: "Não foi possível carregar as restrições alimentares.",
+    });
+  }
+});
+
+app.get(
+  "/api/cardapio/admin/restricoes",
+  exigirAdminCardapio,
+  async (_req, res) => {
+    try {
+      const [rows] = await pool.execute(
+        "SELECT id,nome,descricao,ativo FROM restricoes_alimentares ORDER BY nome",
+      );
+      res.json({ sucesso: true, restricoes: rows });
+    } catch (e) {
+      console.error("[cardapio] restrições:", e.message);
+      res.status(500).json({
+        sucesso: false,
+        erro: "Não foi possível consultar as restrições alimentares.",
+      });
+    }
+  },
+);
+
+
+app.get("/api/cardapio/admin/alunos", exigirAdminCardapio, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 ORDER BY nome",
+    );
+    return res.json({ sucesso: true, alunos: rows });
+  } catch (e) {
+    console.error("[cardapio] alunos para restrições:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os alunos." });
+  }
+});
+
+app.get("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async (req, res) => {
+  const alunoId = Number(req.params.id);
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0)
+    return res.status(400).json({ sucesso: false, erro: "Aluno inválido." });
+  try {
+    const [alunos] = await pool.execute(
+      "SELECT id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",
+      [alunoId],
+    );
+    if (!alunos.length) return res.status(404).json({ sucesso: false, erro: "Aluno não encontrado." });
+    const [rows] = await pool.execute(
+      "SELECT r.id,r.nome,ur.observacao FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1 ORDER BY r.nome",
+      [alunoId],
+    );
+    return res.json({ sucesso: true, restricoes: rows });
+  } catch (e) {
+    console.error("[cardapio] restrições do aluno:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar as restrições do aluno." });
+  }
+});
+
+app.put("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async (req, res) => {
+  const alunoId = Number(req.params.id);
+  const ids = Array.isArray(req.body?.restricaoIds) ? req.body.restricaoIds.map(Number) : null;
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0 || !ids ||
+      ids.some((id) => !Number.isSafeInteger(id) || id <= 0))
+    return res.status(400).json({ sucesso: false, erro: "Informe um aluno e restrições válidos." });
+  const uniqueIds = [...new Set(ids)];
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [alunos] = await conn.execute(
+      "SELECT id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 FOR UPDATE",
+      [alunoId],
+    );
+    if (!alunos.length) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso: false, erro: "Aluno não encontrado." });
+    }
+    if (uniqueIds.length) {
+      const [validas] = await conn.execute(
+        "SELECT id FROM restricoes_alimentares WHERE ativo=1 AND id IN (" + uniqueIds.map(() => "?").join(",") + ")",
+        uniqueIds,
+      );
+      if (validas.length !== uniqueIds.length) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso: false, erro: "Uma ou mais restrições não estão disponíveis." });
+      }
+    }
+    await conn.execute("DELETE FROM usuario_restricoes WHERE usuario_id=?", [alunoId]);
+    for (const restricaoId of uniqueIds) {
+      await conn.execute(
+        "INSERT INTO usuario_restricoes(usuario_id,restricao_id) VALUES(?,?)",
+        [alunoId, restricaoId],
+      );
+    }
+    await conn.commit();
+    return res.json({ sucesso: true, mensagem: "Restrições do aluno atualizadas.", restricaoIds: uniqueIds });
+  } catch (e) {
+    await conn.rollback();
+    console.error("[cardapio] salvar restrições do aluno:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível salvar as restrições do aluno." });
+  } finally {
+    conn.release();
+  }
+});
+
+app.post(
+  "/api/cardapio/admin/restricoes",
+  exigirAdminCardapio,
+  async (req, res) => {
+    const nome = String(req.body?.nome || "").trim(),
+      descricao = String(req.body?.descricao || "").trim();
+    if (nome.length < 2 || nome.length > 120)
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Informe uma restrição entre 2 e 120 caracteres.",
+      });
+    try {
+      const [r] = await pool.execute(
+        "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
+        [nome, descricao || null],
+      );
+      res.status(201).json({ sucesso: true, id: r.insertId });
+    } catch (e) {
+      res.status(e.code === "ER_DUP_ENTRY" ? 409 : 500).json({
+        sucesso: false,
+        erro:
+          e.code === "ER_DUP_ENTRY"
+            ? "Restrição já cadastrada."
+            : "Não foi possível cadastrar a restrição.",
+      });
+    }
+  },
+);
+
+app.put(
+  "/api/cardapio/admin/ingredientes/:id/restricoes",
+  exigirAdminCardapio,
+  async (req, res) => {
+    const id = Number(req.params.id),
+      restricoes = Array.isArray(req.body?.restricaoIds)
+        ? req.body.restricaoIds.map(Number)
+        : null;
+    if (
+      !Number.isSafeInteger(id) ||
+      id < 1 ||
+      !restricoes ||
+      restricoes.some((x) => !Number.isSafeInteger(x) || x < 1)
+    )
+      return res.status(400).json({
+        sucesso: false,
+        erro: "Informe ingredientes e restrições válidos.",
+      });
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [ingredient] = await conn.execute(
+        "SELECT id FROM ingredientes WHERE id=? FOR UPDATE",
+        [id],
+      );
+      if (!ingredient.length) {
+        await conn.rollback();
+        return res
+          .status(404)
+          .json({ sucesso: false, erro: "Ingrediente não encontrado." });
+      }
+      await conn.execute(
+        "DELETE FROM ingrediente_restricoes WHERE ingrediente_id=?",
+        [id],
+      );
+      for (const rid of [...new Set(restricoes)])
+        await conn.execute(
+          "INSERT INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
+          [id, rid],
+        );
+      await conn.commit();
+      return res.json({ sucesso: true });
+    } catch (e) {
+      await conn.rollback();
+      console.error("[estoque] movimento:", e.message);
+      return res.status(500).json({
+        sucesso: false,
+        erro: "Não foi possível registrar o movimento.",
+      });
+    } finally {
+      conn.release();
+    }
+  },
+);
+
+
+
+const server=app.listen(PORT,"0.0.0.0",()=>console.log(`Meals Service listening on :${PORT}`));
+async function shutdown(){server.close(async()=>{await pool.end();process.exit(0);});}
+process.on("SIGTERM",shutdown);
+process.on("SIGINT",shutdown);

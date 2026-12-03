@@ -242,7 +242,7 @@ const pageAliases = new Map([
 
 // Redireciona os endereços antigos das páginas para os novos diretórios.
 app.get([...pageAliases.keys()], (req, res) => {
-  const aliasPath = req.path.replace(/\\/+$/, "") || "/";
+  const aliasPath = req.path.endsWith("/") ? req.path.slice(0, -1) : req.path;
   const destination = pageAliases.get(aliasPath);
   if (!destination) return res.status(404).end();
   return res.redirect(308, destination + req.url.slice(req.path.length));

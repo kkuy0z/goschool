@@ -3650,6 +3650,87 @@ app.patch(
   },
 );
 
+/* RF19 — privacidade e direitos do titular */
+app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
+  try {
+    const [users] = await pool.execute(
+      `SELECT id,nome,email,tipo,ativo,turma_id,consentimento_responsavel,
+              consentimento_em,responsavel_nome,responsavel_vinculo,criado_em,atualizado_em
+       FROM usuarios WHERE id=? LIMIT 1`,
+      [req.sessionUser.id],
+    );
+    const [settings] = await pool.execute(
+      "SELECT preferencias,alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
+      [req.sessionUser.id],
+    );
+    const row = settings[0] || {};
+    const parseJson = (value, fallback) => {
+      if (!value) return fallback;
+      if (typeof value !== "string") return value;
+      try { return JSON.parse(value); } catch { return fallback; }
+    };
+    return res.json({
+      sucesso: true,
+      exportado_em: new Date().toISOString(),
+      dados_pessoais: users[0] || null,
+      configuracoes: {
+        preferencias: parseJson(row.preferencias, {}),
+        alergias: parseJson(row.alergias, []),
+      },
+      observacao: "Esta exportação reúne os dados pessoais disponíveis no serviço de autenticação e configurações. Registros acadêmicos e operacionais podem estar em outros serviços e devem ser solicitados à instituição.",
+    });
+  } catch (error) {
+    console.error("[privacidade] export:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar seus dados." });
+  }
+});
+
+app.get("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT id,tipo,descricao,status,criado_em,atualizado_em
+       FROM privacidade_solicitacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 50`,
+      [req.sessionUser.id],
+    );
+    return res.json({ sucesso: true, solicitacoes: rows });
+  } catch (error) {
+    console.error("[privacidade] list:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar suas solicitações. Verifique a migração RF19." });
+  }
+});
+
+app.post("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) => {
+  const tipo = String(req.body?.tipo || "").trim().toLowerCase();
+  const descricao = String(req.body?.descricao || "").trim();
+  if (!["correcao", "exclusao"].includes(tipo)) {
+    return res.status(400).json({ sucesso: false, erro: "Tipo de solicitação inválido." });
+  }
+  if (descricao.length < 10 || descricao.length > 2000) {
+    return res.status(400).json({ sucesso: false, erro: "Descreva sua solicitação em 10 a 2.000 caracteres." });
+  }
+  try {
+    const [pending] = await pool.execute(
+      "SELECT id FROM privacidade_solicitacoes WHERE usuario_id=? AND tipo=? AND status IN ('recebida','em_analise') LIMIT 1",
+      [req.sessionUser.id, tipo],
+    );
+    if (pending.length) {
+      return res.status(409).json({ sucesso: false, erro: "Você já possui uma solicitação deste tipo em andamento." });
+    }
+    const [result] = await pool.execute(
+      "INSERT INTO privacidade_solicitacoes (usuario_id,tipo,descricao,status) VALUES (?,?,?,'recebida')",
+      [req.sessionUser.id, tipo, descricao],
+    );
+    return res.status(201).json({
+      sucesso: true,
+      id: result.insertId,
+      mensagem: "Solicitação registrada. A instituição deverá analisar o pedido e responder pelo canal oficial.",
+    });
+  } catch (error) {
+    console.error("[privacidade] create:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível registrar a solicitação. Verifique a migração RF19." });
+  }
+});
+
 app.get("/api/configuracoes", requireSessionUser, async (req, res) => {
   try {
     const [rows] = await pool.execute(

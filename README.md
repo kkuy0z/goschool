@@ -21,3 +21,11 @@
 - MySQL: fonte de cadastro institucional e papel do usuário.
 
 Em produção, use HTTPS e defina `NODE_ENV=production` para ativar o atributo Secure do cookie. Nunca publique o arquivo `.env` ou credenciais reais.
+
+## Qualidade e documentação
+- Os scripts de qualidade estão disponíveis na raiz: `npm run lint`, `npm run check:syntax` e `npm run format:check`.
+- O workflow `.github/workflows/quality.yml` executa essas verificações em pushes e pull requests para `main`.
+- A especificação OpenAPI da API está em `docs/api/openapi.json`.
+
+## Migração adicional do estoque
+Depois de aplicar `database/mysql/migration-turmas-estoque.sql`, execute uma vez `database/mysql/migration-estoque-categorias.sql` para habilitar categorias e filtros dos relatórios do estoque.

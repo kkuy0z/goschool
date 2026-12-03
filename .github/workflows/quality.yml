@@ -6,8 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+# CI never needs write access to the repository.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -44,16 +45,26 @@ jobs:
       JWT_SECRET: goschool-ci-only-secret-change-me
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - name: Regenerate and validate dependency lockfile
+          package-manager-cache: false
+      - name: Regenerate lockfile for the dependency audit
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Publish regenerated lockfile for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: regenerated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Clean install all workspaces
         run: npm ci --no-audit --no-fund
+      - name: Audit installed dependencies
+        run: npm audit --audit-level=high
       - name: Apply real migrations to isolated MySQL database
         run: npm run test:db:bootstrap
       - name: Test MySQL and RabbitMQ integration
@@ -72,15 +83,3 @@ jobs:
         run: npm run format:check
       - name: Validate OpenAPI document
         run: npx --yes @redocly/cli@1 lint docs/api/openapi.json
-
-      - name: Remove tracked dependencies and save lockfile
-        if: success()
-        run: |
-          git ls-files -z | grep -zE '(^|/)node_modules/' | xargs -0 -r git rm --cached --ignore-unmatch
-          if ! git diff --cached --quiet || ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: sincronizar lockfile e remover dependências versionadas"
-            git push
-          fi

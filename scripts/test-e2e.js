@@ -1,0 +1,430 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+const mysql = require("mysql2/promise");
+const jwt = require("jsonwebtoken");
+
+const ROOT = path.resolve(__dirname, "..");
+const HOST = "127.0.0.1";
+const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
+const CSRF = "goschool-e2e-csrf-token";
+
+const services = [
+  { name: "gateway", port: 3000, env: "GATEWAY_PORT" },
+  { name: "auth-service", port: 4001, env: "AUTH_PORT" },
+  { name: "notifications-service", port: 4002, env: "NOTIFICATIONS_PORT" },
+  { name: "users-service", port: 4003, env: "USERS_PORT" },
+  { name: "reservations-service", port: 4004, env: "RESERVATIONS_PORT" },
+  { name: "settings-service", port: 4005, env: "SETTINGS_PORT" },
+  { name: "meals-service", port: 4006, env: "MEALS_PORT" },
+  { name: "academic-service", port: 4007, env: "ACADEMIC_PORT" },
+  { name: "operations-service", port: 4008, env: "OPERATIONS_PORT" },
+  { name: "privacy-service", port: 4009, env: "PRIVACY_PORT" },
+];
+
+const children = [];
+let db;
+let admin;
+let teacher;
+let student;
+let turmaId;
+
+function tokenFor(id) {
+  return jwt.sign({}, SECRET, {
+    issuer: "goschool-auth",
+    subject: String(id),
+    expiresIn: "15m",
+  });
+}
+
+function envFor(service) {
+  const env = {
+    ...process.env,
+    PORT: "",
+    [service.env]: String(service.port),
+    JWT_SECRET: SECRET,
+    MYSQL_HOST: process.env.MYSQL_HOST || HOST,
+    MYSQL_PORT: process.env.MYSQL_PORT || "3306",
+    MYSQL_USER: process.env.MYSQL_USER || "root",
+    MYSQL_PASSWORD: process.env.MYSQL_PASSWORD || "root",
+    MYSQL_DATABASE: process.env.MYSQL_DATABASE || "goschool_test",
+    RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
+    NODE_ENV: "test",
+  };
+
+  if (service.name === "gateway") {
+    for (const target of services.filter((item) => item.name !== "gateway")) {
+      const key = target.name.replace("-service", "").toUpperCase();
+      env[key + "_SERVICE_URL"] = "http://" + HOST + ":" + target.port;
+    }
+  }
+  return env;
+}
+
+function startServices() {
+  for (const service of services) {
+    const entry = path.join(ROOT, "services", service.name, "src", "server.js");
+    const child = spawn(process.execPath, [entry], {
+      cwd: ROOT,
+      env: envFor(service),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.output = "";
+    child.stdout.on("data", (chunk) => {
+      child.output = (child.output + chunk.toString()).slice(-5000);
+    });
+    child.stderr.on("data", (chunk) => {
+      child.output = (child.output + chunk.toString()).slice(-5000);
+    });
+    children.push({ service, child });
+  }
+}
+
+async function waitForHealth(service) {
+  let lastError;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch("http://" + HOST + ":" + service.port + "/health", {
+        signal: AbortSignal.timeout(1500),
+      });
+      if (response.ok) return;
+      lastError = new Error("HTTP " + response.status);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  const child = children.find((item) => item.service.name === service.name)?.child;
+  throw new Error(
+    "Serviço " + service.name + " indisponível: " + (lastError?.message || "sem resposta") +
+    "\n" + (child?.output || ""),
+  );
+}
+
+async function connectDatabase() {
+  db = await mysql.createConnection({
+    host: process.env.MYSQL_HOST || HOST,
+    port: Number(process.env.MYSQL_PORT || 3306),
+    user: process.env.MYSQL_USER || "root",
+    password: process.env.MYSQL_PASSWORD || "root",
+    database: process.env.MYSQL_DATABASE || "goschool_test",
+    connectTimeout: 10000,
+  });
+}
+
+async function createFixtureUser(name, email, role) {
+  await db.execute(
+    "INSERT INTO usuarios (nome,email,tipo,ativo,consentimento_responsavel) VALUES (?,?,?,1,1) ON DUPLICATE KEY UPDATE nome=VALUES(nome),tipo=VALUES(tipo),ativo=1,consentimento_responsavel=1,turma_id=NULL",
+    [name, email, role],
+  );
+  const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=? LIMIT 1", [email]);
+  return { id: Number(rows[0].id), token: tokenFor(rows[0].id) };
+}
+
+async function api(method, route, user, body) {
+  const headers = {
+    Cookie: "goschool_session=" + user.token + "; goschool_csrf=" + CSRF,
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    headers["X-CSRF-Token"] = CSRF;
+  }
+  const response = await fetch("http://" + HOST + ":3000" + route, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+  const raw = await response.text();
+  let data;
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    data = { raw };
+  }
+  return { status: response.status, data };
+}
+
+function expectStatus(result, expected, label) {
+  assert.equal(
+    result.status,
+    expected,
+    label + " — esperado HTTP " + expected + ", recebido " + result.status +
+    "; resposta: " + JSON.stringify(result.data),
+  );
+}
+
+function nextWeekday() {
+  const date = new Date(Date.now() + 3 * 86400000);
+  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+async function seedFixture() {
+  await connectDatabase();
+  admin = await createFixtureUser("CI Coordenação", "ci-e2e-admin@goschool.test", "adm");
+  teacher = await createFixtureUser("CI Professor", "ci-e2e-teacher@goschool.test", "professor");
+  student = await createFixtureUser("CI Aluno", "ci-e2e-student@goschool.test", "aluno");
+}
+
+async function testAuthAndUsers() {
+  const me = await api("GET", "/api/me", admin);
+  expectStatus(me, 200, "Auth: consultar sessão");
+  assert.ok(me.data.usuario || me.data.user || me.data.id, "Auth: resposta deve identificar a sessão");
+
+  const createClass = await api("POST", "/api/admin/turmas", admin, {
+    nome: "CI E2E " + Date.now(),
+    ano_letivo: new Date().getFullYear(),
+    turno: "integral",
+  });
+  expectStatus(createClass, 201, "Usuários: criar turma");
+  turmaId = Number(createClass.data.id);
+  assert.ok(turmaId > 0);
+
+  const list = await api("GET", "/api/admin/turmas", admin);
+  expectStatus(list, 200, "Usuários: listar turmas");
+  assert.ok(list.data.turmas.some((item) => Number(item.id) === turmaId));
+
+  const update = await api("PATCH", "/api/admin/turmas/" + turmaId, admin, { ativa: false });
+  expectStatus(update, 200, "Usuários: desativar turma");
+  const reactivate = await api("PATCH", "/api/admin/turmas/" + turmaId, admin, { ativa: true });
+  expectStatus(reactivate, 200, "Usuários: reativar turma");
+
+  await db.execute("UPDATE usuarios SET turma_id=? WHERE id=?", [turmaId, student.id]);
+  await db.execute(
+    "INSERT INTO academico_turma_professores (turma_id,professor_id,vinculado_por) VALUES (?,?,?)",
+    [turmaId, teacher.id, admin.id],
+  );
+  process.stdout.write("[PASS] Auth e Usuários: sessão, criação/listagem/atualização de turma e vínculos\n");
+}
+
+async function testSettings() {
+  const saved = await api("PUT", "/api/configuracoes", student, {
+    preferencias: { theme: "escuro", density: "comfortable", cardapio_view: "semanal" },
+    alergias: ["Leite", "Amendoim"],
+  });
+  expectStatus(saved, 200, "Configurações: salvar preferências");
+  const loaded = await api("GET", "/api/configuracoes", student);
+  expectStatus(loaded, 200, "Configurações: consultar preferências");
+  assert.deepEqual(loaded.data.alergias, ["Leite", "Amendoim"]);
+  assert.equal(loaded.data.preferencias.theme, "escuro");
+  process.stdout.write("[PASS] Configurações: gravação e leitura de preferências e alergias\n");
+}
+
+async function testMeals() {
+  const categories = await api("GET", "/api/cardapio/categorias", student);
+  expectStatus(categories, 200, "Cardápio: categorias");
+  const week = await api("GET", "/api/cardapio/semana", student);
+  expectStatus(week, 200, "Cardápio: semana");
+  assert.ok(week.data.cardapio, "Cardápio semanal deve retornar os dias");
+  assert.ok(!Object.prototype.hasOwnProperty.call(week.data.cardapio, "domingo"));
+  assert.deepEqual(Object.keys(week.data.cardapio), [
+    "segunda", "terca", "quarta", "quinta", "sexta", "sabado",
+  ]);
+
+  const meal = await api("POST", "/api/cardapio", admin, {
+    nome: "Refeição CI E2E",
+    descricao: "Registro temporário de integração",
+    categoria: "almoco",
+    dia_semana: "segunda",
+    horario: "12:00",
+    calorias: 500,
+    proteina: 20,
+    carboidrato: 50,
+    alergicos: [],
+  });
+  expectStatus(meal, 201, "Cardápio: cadastrar refeição");
+  const detail = await api("GET", "/api/cardapio/" + meal.data.id, student);
+  expectStatus(detail, 200, "Cardápio: consultar refeição");
+  const removed = await api("DELETE", "/api/cardapio/" + meal.data.id, admin, {});
+  expectStatus(removed, 200, "Cardápio: remover refeição de teste");
+  process.stdout.write("[PASS] Cardápio: categorias, semana sem domingo e CRUD de refeição\n");
+}
+
+async function testReservations() {
+  const resources = await api("GET", "/api/reservas/recursos", teacher);
+  expectStatus(resources, 200, "Reservas: listar recursos");
+  assert.ok(resources.data.recursos.length > 0, "Catálogo de recursos deve estar preenchido");
+
+  const date = nextWeekday();
+  const payload = {
+    recurso_id: Number(resources.data.recursos[0].id),
+    titulo: "Reserva CI E2E",
+    finalidade: "Teste automatizado de integração",
+    data_inicio: date + " 10:00",
+    data_fim: date + " 10:50",
+  };
+  const created = await api("POST", "/api/reservas", teacher, payload);
+  expectStatus(created, 201, "Reservas: criar");
+  const conflict = await api("POST", "/api/reservas", teacher, payload);
+  expectStatus(conflict, 409, "Reservas: impedir conflito");
+  const listed = await api("GET", "/api/reservas", teacher);
+  expectStatus(listed, 200, "Reservas: listar");
+  assert.ok(listed.data.reservas.some((item) => Number(item.id) === Number(created.data.id)));
+  const cancelled = await api("DELETE", "/api/reservas/" + created.data.id, teacher, {});
+  expectStatus(cancelled, 200, "Reservas: cancelar");
+  process.stdout.write("[PASS] Reservas: catálogo, criação, conflito, listagem e cancelamento\n");
+}
+
+async function testAcademic() {
+  const notice = await api("POST", "/api/academico/avisos", teacher, {
+    turmaId,
+    disciplina: "Desenvolvimento de Sistemas",
+    titulo: "Aviso CI E2E",
+    mensagem: "Aviso temporário para validar o fluxo acadêmico.",
+  });
+  expectStatus(notice, 201, "Acadêmico: publicar aviso");
+  assert.equal(Number(notice.data.destinatarios), 1);
+
+  const call = await api("POST", "/api/academico/chamada", teacher, {
+    turmaId,
+    disciplina: "Desenvolvimento de Sistemas",
+    periodoLetivo: "1º Trimestre",
+    data: new Date().toISOString().slice(0, 10),
+    presencas: [{ alunoId: student.id, presente: false }],
+  });
+  expectStatus(call, 200, "Acadêmico: registrar chamada");
+
+  const panel = await api("GET", "/api/academico/painel-aluno", student);
+  expectStatus(panel, 200, "Acadêmico: painel do aluno");
+  assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
+
+  const [attendance] = await db.execute(
+    "SELECT presente FROM academico_frequencia WHERE aluno_id=? AND disciplina=? ORDER BY id DESC LIMIT 1",
+    [student.id, "Desenvolvimento de Sistemas"],
+  );
+  assert.equal(Number(attendance[0]?.presente), 0);
+
+  const [events] = await db.execute(
+    "SELECT id FROM outbox_eventos WHERE tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
+  );
+  assert.ok(events.length, "Chamada deve registrar evento na Outbox");
+  process.stdout.write("[PASS] Acadêmico: aviso, painel do aluno, chamada, frequência e Outbox\n");
+}
+
+async function testOperations() {
+  const item = await api("POST", "/api/admin/estoque/itens", admin, {
+    nome: "Item CI E2E " + Date.now(),
+    categoria: "teste",
+    unidade: "un",
+    estoque_minimo: 1,
+  });
+  expectStatus(item, 201, "Estoque: criar item");
+
+  const entry = await api("POST", "/api/admin/estoque/movimentos", admin, {
+    item_id: item.data.id,
+    tipo: "entrada",
+    quantidade: 5,
+    motivo: "Entrada de teste",
+  });
+  expectStatus(entry, 201, "Estoque: registrar entrada");
+  assert.equal(Number(entry.data.estoque_atual), 5);
+
+  const insufficient = await api("POST", "/api/admin/estoque/movimentos", admin, {
+    item_id: item.data.id,
+    tipo: "saida",
+    quantidade: 8,
+    motivo: "Teste de saldo insuficiente",
+  });
+  expectStatus(insufficient, 409, "Estoque: bloquear saldo insuficiente");
+
+  const stock = await api("GET", "/api/admin/estoque", admin);
+  expectStatus(stock, 200, "Estoque: consultar painel");
+  assert.ok(stock.data.itens.some((row) => Number(row.id) === Number(item.data.id)));
+
+  const [wasteInsert] = await db.execute(
+    "INSERT INTO desperdicio_registros (data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES (CURDATE(),'Teste CI E2E',10,1,?)",
+    [admin.id],
+  );
+  assert.ok(wasteInsert.insertId);
+  const waste = await api("GET", "/api/desperdicio/dashboard?periodo=mes", admin);
+  expectStatus(waste, 200, "Desperdício: consultar dashboard");
+  assert.ok(waste.data, "Dashboard de desperdício deve retornar dados");
+  process.stdout.write("[PASS] Operações: estoque, integridade do saldo e dashboard de desperdício\n");
+}
+
+async function testNotificationsAndPrivacy() {
+  const [inserted] = await db.execute(
+    "INSERT INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
+    [student.id, "sistema", "Notificação CI E2E", "Mensagem de teste.", "ci-e2e-" + Date.now()],
+  );
+  const notifications = await api("GET", "/api/notificacoes", student);
+  expectStatus(notifications, 200, "Notificações: listar");
+  assert.ok(notifications.data.notificacoes.some((item) => Number(item.id) === Number(inserted.insertId)));
+  const marked = await api("PATCH", "/api/notificacoes/" + inserted.insertId + "/lida", student, {});
+  expectStatus(marked, 200, "Notificações: marcar como lida");
+
+  const exported = await api("GET", "/api/privacidade/dados", student);
+  expectStatus(exported, 200, "Privacidade: exportar dados");
+  assert.equal(Number(exported.data.dados_pessoais.id), student.id);
+
+  const request = await api("POST", "/api/privacidade/solicitacoes", student, {
+    tipo: "correcao",
+    descricao: "Solicitação automatizada de correção dos dados de teste.",
+  });
+  expectStatus(request, 201, "Privacidade: criar solicitação");
+  const own = await api("GET", "/api/privacidade/solicitacoes", student);
+  expectStatus(own, 200, "Privacidade: consultar solicitações próprias");
+  assert.ok(own.data.solicitacoes.some((item) => Number(item.id) === Number(request.data.id)));
+
+  const adminList = await api("GET", "/api/admin/privacidade/solicitacoes", admin);
+  expectStatus(adminList, 200, "Privacidade: administração consultar solicitações");
+  const update = await api("PATCH", "/api/admin/privacidade/solicitacoes/" + request.data.id, admin, {
+    status: "em_analise",
+    resposta: "",
+  });
+  expectStatus(update, 200, "Privacidade: atualizar análise");
+  process.stdout.write("[PASS] Notificações e Privacidade: listagem, leitura, exportação e solicitação LGPD\n");
+}
+
+async function cleanup() {
+  if (db) {
+    try {
+      await db.execute("DELETE FROM reservas WHERE titulo='Reserva CI E2E'");
+      await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
+      await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
+      await db.execute("DELETE FROM desperdicio_registros WHERE refeicao='Teste CI E2E'");
+      await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
+      await db.execute("DELETE FROM estoque_itens WHERE nome LIKE 'Item CI E2E %'");
+      await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);
+      if (student?.id) await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
+      if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
+      if (student?.id) await db.execute("UPDATE usuarios SET turma_id=NULL WHERE id=?", [student.id]);
+      if (turmaId) await db.execute("DELETE FROM turmas WHERE id=?", [turmaId]);
+      await db.end();
+    } catch (error) {
+      console.error("[WARN] Limpeza de fixtures:", error.message);
+    }
+  }
+  for (const entry of children) entry.child.kill("SIGTERM");
+  await Promise.all(children.map(({ child }) => new Promise((resolve) => {
+    if (child.exitCode !== null) return resolve();
+    const timeout = setTimeout(() => { child.kill("SIGKILL"); resolve(); }, 3000);
+    child.once("exit", () => { clearTimeout(timeout); resolve(); });
+  })));
+}
+
+(async () => {
+  try {
+    await seedFixture();
+    startServices();
+    await Promise.all(services.map(waitForHealth));
+    process.stdout.write("[PASS] E2E: os dez serviços HTTP iniciaram\n");
+    await testAuthAndUsers();
+    await testSettings();
+    await testMeals();
+    await testReservations();
+    await testAcademic();
+    await testOperations();
+    await testNotificationsAndPrivacy();
+    process.stdout.write("[PASS] E2E: todos os módulos cobertos pelo roteiro concluíram\n");
+  } catch (error) {
+    console.error("[FAIL] E2E GoSchool:", error);
+    process.exitCode = 1;
+  } finally {
+    await cleanup();
+  }
+})();

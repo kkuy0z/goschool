@@ -12,7 +12,7 @@ const pool=mysql.createPool({
   connectionLimit:5
 });
 const QUEUE="goschool.cardapio.import";
-const allowedDays=new Set(["segunda","terca","quarta","quinta","sexta","sabado","domingo"]);
+const allowedDays=new Set(["segunda","terca","quarta","quinta","sexta","sabado"]);
 const allowedCategories=new Set(["cafe_manha","almoco","lanche"]);
 
 function numberOrNull(value){

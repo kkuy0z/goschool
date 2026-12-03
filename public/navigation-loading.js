@@ -1,4 +1,4 @@
-/* GoSchool — carregamento global entre páginas */
+/* GoSchool — carregamento global com rede de conexões escolares */
 (() => {
   "use strict";
 
@@ -9,10 +9,21 @@
   let messageNode;
   let percentNode;
   let fillNode;
-  let progress = 0;
+  let trackNode;
   let progressTimer = null;
   let navigationTimer = null;
   let visible = false;
+
+  const stages = [
+    { label: "Alunos", message: "Conectando os dados dos alunos..." },
+    { label: "Professores", message: "Organizando professores e equipes..." },
+    { label: "Turmas", message: "Preparando turmas e horários..." },
+    { label: "Notas", message: "Reunindo notas e avaliações..." },
+    { label: "Frequência", message: "Atualizando informações de frequência..." },
+    { label: "Cardápio", message: "Consultando o ambiente de alimentação..." },
+    { label: "Secretaria", message: "Organizando os serviços da secretaria..." },
+    { label: "Comunicados", message: "Sincronizando avisos e comunicados..." }
+  ];
 
   function build() {
     if (root) return;
@@ -23,48 +34,85 @@
     root.setAttribute("aria-label", "Carregando GoSchool");
     root.innerHTML = `
       <section class="goschool-loader-card" aria-label="Carregamento do GoSchool">
-        <div class="goschool-loader-brand">
-          <div class="goschool-loader-emblem" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <path d="M4.5 7.5c4.3-1.3 8.1-.6 11.5 2.1v16c-3.4-2.7-7.2-3.4-11.5-2.1v-16Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M27.5 7.5c-4.3-1.3-8.1-.6-11.5 2.1v16c3.4-2.7 7.2-3.4 11.5-2.1v-16Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M16 9.7v16" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M8 12.1c1.7-.3 3.3 0 4.8.8M8 16c1.7-.3 3.3 0 4.8.8M24 12.1c-1.7-.3-3.3 0-4.8.8M24 16c-1.7-.3-3.3 0-4.8.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            </svg>
+        <header class="goschool-loader-brand">
+          <img class="goschool-loader-logo" src="/logo-simplificada.png" alt="Logo GoSchool">
+          <div class="goschool-loader-wordmark">
+            <strong>GoSchool</strong>
+            <span>GESTÃO ESCOLAR INTEGRADA</span>
           </div>
-          <div class="goschool-loader-wordmark"><strong>GoSchool</strong><span>GESTÃO ESCOLAR INTEGRADA</span></div>
-        </div>
-        <div class="goschool-loader-orbit" aria-hidden="true">
-          <div class="goschool-loader-book">
-            <svg viewBox="0 0 40 40" fill="none">
-              <path d="M5 9.5c5.3-1.6 10-.7 15 2.7v19c-5-3.4-9.7-4.3-15-2.7v-19Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M35 9.5c-5.3-1.6-10-.7-15 2.7v19c5-3.4 9.7-4.3 15-2.7v-19Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M20 12.2v19" stroke="currentColor" stroke-width="2"/>
-            </svg>
+        </header>
+
+        <div class="goschool-network-wrap" aria-label="Rede de áreas que compõem a escola">
+          <svg class="goschool-network" viewBox="0 0 640 370" role="img" aria-label="Rede conectando alunos, professores, turmas, notas, frequência, cardápio, secretaria e comunicados">
+            <defs>
+              <linearGradient id="gs-network-line" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#1688bd"/>
+                <stop offset="1" stop-color="#e8ad35"/>
+              </linearGradient>
+              <filter id="gs-network-glow" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g class="network-links">
+              <path d="M320 185 L320 42 M320 185 L500 105 M320 185 L540 185 M320 185 L500 270 M320 185 L320 330 M320 185 L140 270 M320 185 L100 185 M320 185 L140 105"/>
+              <path class="network-orbit-line" d="M320 42 L500 105 L540 185 L500 270 L320 330 L140 270 L100 185 L140 105 Z"/>
+            </g>
+            <g class="network-nodes">
+              <g class="network-node" data-node="0" transform="translate(320 42)"><circle r="17"/><text y="39">Alunos</text></g>
+              <g class="network-node" data-node="1" transform="translate(500 105)"><circle r="17"/><text y="39">Professores</text></g>
+              <g class="network-node" data-node="2" transform="translate(540 185)"><circle r="17"/><text y="39">Turmas</text></g>
+              <g class="network-node" data-node="3" transform="translate(500 270)"><circle r="17"/><text y="39">Notas</text></g>
+              <g class="network-node" data-node="4" transform="translate(320 330)"><circle r="17"/><text y="31">Frequência</text></g>
+              <g class="network-node" data-node="5" transform="translate(140 270)"><circle r="17"/><text y="39">Cardápio</text></g>
+              <g class="network-node" data-node="6" transform="translate(100 185)"><circle r="17"/><text y="39">Secretaria</text></g>
+              <g class="network-node" data-node="7" transform="translate(140 105)"><circle r="17"/><text y="39">Comunicados</text></g>
+            </g>
+          </svg>
+          <div class="goschool-network-core" aria-hidden="true">
+            <span class="core-ring"></span>
+            <img src="/logo-simplificada.png" alt="">
           </div>
         </div>
+
         <p class="goschool-loader-eyebrow" data-loader-eyebrow>AMBIENTE DE APRENDIZAGEM</p>
-        <h1 class="goschool-loader-title" data-loader-title>Preparando seu espaço</h1>
-        <p class="goschool-loader-message" data-loader-message>Estamos organizando tudo para você continuar.</p>
-        <div class="goschool-loader-progress-head"><span>Carregando recursos</span><span class="goschool-loader-percent" data-loader-percent>0%</span></div>
+        <h1 class="goschool-loader-title" data-loader-title>Conectando sua escola</h1>
+        <p class="goschool-loader-message" data-loader-message>Integrando as áreas que fazem parte do dia a dia escolar.</p>
+        <div class="goschool-loader-progress-head">
+          <span data-loader-stage>Iniciando conexões</span>
+          <span class="goschool-loader-percent" data-loader-percent>0%</span>
+        </div>
         <div class="goschool-loader-track" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-loader-track>
           <div class="goschool-loader-fill" data-loader-fill></div>
         </div>
-        <p class="goschool-loader-foot">Conhecimento em movimento</p>
+        <p class="goschool-loader-foot">Tudo conectado em um só lugar</p>
       </section>`;
     document.body.appendChild(root);
     titleNode = root.querySelector("[data-loader-title]");
     messageNode = root.querySelector("[data-loader-message]");
     percentNode = root.querySelector("[data-loader-percent]");
     fillNode = root.querySelector("[data-loader-fill]");
+    trackNode = root.querySelector("[data-loader-track]");
   }
 
   function setProgress(value) {
-    progress = Math.max(0, Math.min(100, Math.round(value)));
+    const progress = Math.max(0, Math.min(100, Math.round(value)));
     if (!root) return;
     percentNode.textContent = progress + "%";
     fillNode.style.width = progress + "%";
-    root.querySelector("[data-loader-track]").setAttribute("aria-valuenow", String(progress));
+    trackNode.setAttribute("aria-valuenow", String(progress));
+
+    const activeCount = Math.min(stages.length, Math.floor(progress / 12.5));
+    root.querySelectorAll(".network-node").forEach((node, index) => {
+      node.classList.toggle("is-active", index < activeCount);
+      node.classList.toggle("is-current", index === Math.min(stages.length - 1, activeCount));
+    });
+    const stage = stages[Math.min(stages.length - 1, Math.floor(progress / 12.5))];
+    const stageNode = root.querySelector("[data-loader-stage]");
+    if (stageNode) stageNode.textContent = progress >= 99 ? "Conexões concluídas" : stage.label;
+    if (progress < 99 && !root.dataset.customMessage) {
+      messageNode.textContent = stage.message;
+    }
   }
 
   function show(options = {}) {
@@ -73,26 +121,21 @@
     window.clearTimeout(navigationTimer);
     window.clearInterval(progressTimer);
     visible = true;
-    titleNode.textContent = options.title || "Preparando seu espaço";
-    messageNode.textContent = options.message || "Estamos organizando tudo para você continuar.";
+    root.dataset.customMessage = options.message ? "true" : "";
+    titleNode.textContent = options.title || "Conectando sua escola";
+    messageNode.textContent = options.message || "Integrando as áreas que fazem parte do dia a dia escolar.";
     root.querySelector("[data-loader-eyebrow]").textContent = options.eyebrow || "AMBIENTE DE APRENDIZAGEM";
     root.classList.add("is-visible");
     document.documentElement.setAttribute("data-goschool-loading", "true");
-    setProgress(7);
+    setProgress(2);
+
     const started = Date.now();
     progressTimer = window.setInterval(() => {
       const elapsed = Date.now() - started;
-      const next = Math.min(92, 7 + (85 * (1 - Math.exp(-elapsed / 1900))));
+      const next = Math.min(94, 2 + 92 * (1 - Math.exp(-elapsed / 2200)));
       setProgress(next);
-      const messages = [
-        "Organizando seus materiais e informações...",
-        "Preparando os recursos do ambiente escolar...",
-        "Quase tudo pronto. Só mais um instante..."
-      ];
-      const index = Math.min(2, Math.floor(elapsed / 1150));
-      if (!options.message) messageNode.textContent = messages[index];
-      if (progress >= 92) window.clearInterval(progressTimer);
-    }, 100);
+      if (next >= 94) window.clearInterval(progressTimer);
+    }, 90);
   }
 
   function hide() {
@@ -105,7 +148,7 @@
 
   function navigate(url) {
     if (navigationTimer) return;
-    show({ title: "Abrindo nova página", message: "Carregando a próxima etapa do GoSchool...", eyebrow: "TRANSIÇÃO DE PÁGINA" });
+    show({ title: "Abrindo nova página", message: "Conectando as informações para a próxima etapa...", eyebrow: "TRANSIÇÃO DE PÁGINA" });
     navigationTimer = window.setTimeout(() => window.location.assign(url), 180);
   }
 
@@ -114,13 +157,12 @@
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a[href]");
-    if (!link || link.target && link.target !== "_self" || link.hasAttribute("download")) return;
+    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
     const rawHref = link.getAttribute("href");
     if (!rawHref || rawHref.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(rawHref)) return;
     let destination;
     try { destination = new URL(rawHref, window.location.href); } catch { return; }
-    if (destination.origin !== window.location.origin) return;
-    if (destination.href === window.location.href) return;
+    if (destination.origin !== window.location.origin || destination.href === window.location.href) return;
     event.preventDefault();
     navigate(destination.href);
   }, true);

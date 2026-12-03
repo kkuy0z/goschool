@@ -22,7 +22,7 @@ O GoSchool pode ser executado em um único computador servidor. Os demais comput
 Na pasta raiz do projeto, no PowerShell:
 
 ```powershell
-.\\goschool.ps1 start
+.\goschool.ps1 start
 ```
 
 Esse comando não exige Node.js instalado no computador servidor: utiliza apenas o Docker Desktop e o Docker Compose. Ele constrói a imagem e inicia Gateway, nove serviços HTTP e três workers em segundo plano. Os processos são reiniciados automaticamente pelo Docker quando encerram inesperadamente.
@@ -32,9 +32,9 @@ A interface ficará disponível em `http://IP-DO-SERVIDOR:3000` na rede local. S
 ## Operação
 
 ```powershell
-.\\goschool.ps1 logs
-.\\goschool.ps1 status
-.\\goschool.ps1 stop
+.\goschool.ps1 logs
+.\goschool.ps1 status
+.\goschool.ps1 stop
 ```
 
 - `logs`: acompanha os logs dos serviços.

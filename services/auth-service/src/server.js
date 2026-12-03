@@ -229,7 +229,8 @@ app.post("/auth/google/callback", async (req, res) => {
     etapa = "consulta-usuario";
 
     const [rows] = await pool.execute(
-      `SELECT id, nome, email, tipo, ativo
+      `SELECT id, nome, email, tipo, ativo, consentimento_responsavel,
+              consentimento_hash, responsavel_nome, responsavel_vinculo
        FROM usuarios
        WHERE LOWER(email) = ?
        LIMIT 1`,
@@ -241,6 +242,21 @@ app.post("/auth/google/callback", async (req, res) => {
     if (!user || !user.ativo) {
       return res.status(403).json({
         erro: "Conta não habilitada. Procure a coordenação para realizar seu cadastro institucional.",
+      });
+    }
+
+    if (
+      user.tipo === "aluno" &&
+      (
+        user.consentimento_responsavel !== 1 &&
+        user.consentimento_responsavel !== true ||
+        !user.consentimento_hash ||
+        !user.responsavel_nome ||
+        !user.responsavel_vinculo
+      )
+    ) {
+      return res.status(403).json({
+        erro: "O cadastro do aluno ainda não possui o consentimento obrigatório do responsável legal. Procure a coordenação.",
       });
     }
 
@@ -719,6 +735,28 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
           .status(400)
           .json({ sucesso: false, erro: "Selecione uma turma ativa." });
     }
+
+    if (tipo === "aluno" && ativo === true) {
+      const [consentRows] = await pool.execute(
+        "SELECT consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+        [id],
+      );
+      const consentRecord = consentRows[0];
+      if (
+        !consentRecord ||
+        (consentRecord.consentimento_responsavel !== 1 &&
+          consentRecord.consentimento_responsavel !== true) ||
+        !consentRecord.consentimento_hash ||
+        !consentRecord.responsavel_nome ||
+        !consentRecord.responsavel_vinculo
+      ) {
+        return res.status(400).json({
+          sucesso: false,
+          erro: "Não é possível ativar um aluno sem o consentimento registrado do responsável legal.",
+        });
+      }
+    }
+
     const [result] = await pool.execute(
       `UPDATE usuarios
        SET nome = ?, email = ?, tipo = ?, ativo = ?, turma_id = ?

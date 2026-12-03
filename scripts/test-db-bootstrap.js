@@ -36,7 +36,7 @@ function statementsFrom(source) {
   const cleaned = source
     .replace(/^\s*--.*$/gm, "")
     .replace(/CREATE DATABASE IF NOT EXISTS goschool[\s\S]*?;/i, "")
-    .replace(/^\s*USE\s+goschool\s*;\s*$/gim, "");
+    .replace(/^\s*USE\s+[a-zA-Z0-9_]+\s*;\s*$/gim, "");
   return cleaned.split(";").map((statement) => statement.trim()).filter(Boolean);
 }
 

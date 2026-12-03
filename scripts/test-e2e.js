@@ -7,6 +7,9 @@ const mysql = require("mysql2/promise");
 const jwt = require("jsonwebtoken");
 
 const ROOT = path.resolve(__dirname, "..");
+const amqp = require(require.resolve("amqplib", {
+  paths: [path.join(ROOT, "services/events-service")],
+}));
 const HOST = "127.0.0.1";
 const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
 const CSRF = "goschool-e2e-csrf-token";
@@ -101,6 +104,62 @@ async function waitForHealth(service) {
     "Serviço " + service.name + " indisponível: " + (lastError?.message || "sem resposta") +
     "\n" + (child?.output || ""),
   );
+}
+
+function startWorkers() {
+  const specs = [
+    {
+      name: "outbox-worker",
+      entry: path.join(ROOT, "services/events-service/src/worker.js"),
+    },
+    {
+      name: "chamada-worker",
+      entry: path.join(ROOT, "services/academic-service/src/workers/chamada-worker.js"),
+    },
+    {
+      name: "cardapio-worker",
+      entry: path.join(ROOT, "services/meals-service/src/workers/cardapio-worker.js"),
+    },
+  ];
+
+  for (const spec of specs) {
+    const child = spawn(process.execPath, [spec.entry], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        MYSQL_HOST: process.env.MYSQL_HOST || HOST,
+        MYSQL_PORT: process.env.MYSQL_PORT || "3306",
+        MYSQL_USER: process.env.MYSQL_USER || "root",
+        MYSQL_PASSWORD: process.env.MYSQL_PASSWORD || "root",
+        MYSQL_DATABASE: process.env.MYSQL_DATABASE || "goschool_test",
+        RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
+        JWT_SECRET: SECRET,
+        NODE_ENV: "test",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.output = "";
+    child.stdout.on("data", (chunk) => {
+      child.output = (child.output + chunk.toString()).slice(-5000);
+    });
+    child.stderr.on("data", (chunk) => {
+      child.output = (child.output + chunk.toString()).slice(-5000);
+    });
+    children.push({ service: spec, child });
+  }
+}
+
+async function waitForWorker(name, expectedLog) {
+  const entry = children.find((item) => item.service.name === name);
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (entry.child.exitCode !== null) {
+      throw new Error(name + " encerrou antes de iniciar:\n" + entry.child.output);
+    }
+    if (entry.child.output.includes(expectedLog)) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(name + " não confirmou inicialização:\n" + entry.child.output);
 }
 
 async function connectDatabase() {
@@ -268,6 +327,71 @@ async function testReservations() {
   process.stdout.write("[PASS] Reservas: catálogo, criação, conflito, listagem e cancelamento\n");
 }
 
+async function testCardapioWorker() {
+  const importName = "ci-e2e-cardapio-" + Date.now();
+  const [created] = await db.execute(
+    "INSERT INTO cardapio_importacoes (arquivo_nome,status,total_linhas,criado_por) VALUES (?,'recebida',1,?)",
+    [importName + ".xlsx", admin.id],
+  );
+  const importId = Number(created.insertId);
+  const connection = await amqp.connect(
+    process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
+  );
+  const channel = await connection.createConfirmChannel();
+  try {
+    await channel.assertQueue("goschool.cardapio.import", { durable: true });
+    const payload = {
+      importacaoId: importId,
+      usuarioId: admin.id,
+      rows: [{
+        nome: importName,
+        descricao: "Refeição temporária do teste E2E",
+        categoria: "almoco",
+        dia_semana: "segunda",
+        horario: "12:00",
+        calorias: 450,
+        proteina: 18,
+        carboidrato: 52,
+        alergicos: [],
+      }],
+    };
+    channel.sendToQueue(
+      "goschool.cardapio.import",
+      Buffer.from(JSON.stringify(payload)),
+      { persistent: true, contentType: "application/json" },
+    );
+    await channel.waitForConfirms();
+  } finally {
+    await channel.close();
+    await connection.close();
+  }
+
+  let imported;
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    const [rows] = await db.execute(
+      "SELECT status,linhas_importadas FROM cardapio_importacoes WHERE id=?",
+      [importId],
+    );
+    if (rows[0]?.status === "concluida") {
+      imported = rows[0];
+      break;
+    }
+    if (rows[0]?.status === "falhou") {
+      throw new Error("Worker de cardápio marcou a importação como falha.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(imported, "Worker de cardápio deve concluir a importação");
+  assert.equal(Number(imported.linhas_importadas), 1);
+
+  const [meals] = await db.execute("SELECT id FROM refeicoes WHERE nome=?", [importName]);
+  assert.equal(meals.length, 1);
+  await db.execute("DELETE FROM refeicoes WHERE id=?", [meals[0].id]);
+  await db.execute("DELETE FROM cardapio_importacoes WHERE id=?", [importId]);
+  process.stdout.write("[PASS] Worker de cardápio: RabbitMQ, importação e persistência MySQL\n");
+}
+
 async function testAcademic() {
   const notice = await api("POST", "/api/academico/avisos", teacher, {
     turmaId,
@@ -286,6 +410,26 @@ async function testAcademic() {
     presencas: [{ alunoId: student.id, presente: false }],
   });
   expectStatus(call, 200, "Acadêmico: registrar chamada");
+
+  const deadline = Date.now() + 15000;
+  let absenceNotification = false;
+  while (Date.now() < deadline) {
+    const [rows] = await db.execute(
+      "SELECT id FROM academico_notificacoes WHERE aluno_id=? AND tipo='falta_registrada' ORDER BY id DESC LIMIT 1",
+      [student.id],
+    );
+    if (rows.length) {
+      absenceNotification = true;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(absenceNotification, "Consumidor RabbitMQ deve registrar a notificação de falta");
+
+  const [published] = await db.execute(
+    "SELECT status FROM outbox_eventos WHERE tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
+  );
+  assert.equal(published[0]?.status, "enviado", "Publisher deve confirmar o evento da Outbox");
 
   const panel = await api("GET", "/api/academico/painel-aluno", student);
   expectStatus(panel, 200, "Acadêmico: painel do aluno");
@@ -418,9 +562,17 @@ async function cleanup() {
     startServices();
     await Promise.all(services.map(waitForHealth));
     process.stdout.write("[PASS] E2E: os dez serviços HTTP iniciaram\n");
+    startWorkers();
+    await Promise.all([
+      waitForWorker("outbox-worker", "publicando eventos na fila"),
+      waitForWorker("chamada-worker", "consumindo eventos da fila"),
+      waitForWorker("cardapio-worker", "aguardando importações Excel"),
+    ]);
+    process.stdout.write("[PASS] E2E: os três workers iniciaram e conectaram ao RabbitMQ\n");
     await testAuthAndUsers();
     await testSettings();
     await testMeals();
+    await testCardapioWorker();
     await testReservations();
     await testAcademic();
     await testOperations();

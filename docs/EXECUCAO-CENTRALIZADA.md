@@ -12,34 +12,36 @@ O GoSchool pode ser executado em um único computador servidor. Os demais comput
 ## Preparação
 
 1. Clone o repositório no computador servidor.
-2. Na pasta raiz, copie `.env.docker.example` para `.env`.
+2. Na pasta raiz, execute `Copy-Item .env.docker.example .env` no PowerShell para criar o arquivo de configuração.
 3. Preencha o arquivo `.env` com as credenciais do MySQL Railway, URL AMQPS do CloudAMQP, Google Client ID, JWT_SECRET e chaves VAPID quando aplicáveis.
 4. Não compartilhe nem versione o arquivo `.env`.
 5. No Google Cloud Console, configure a origem JavaScript autorizada correspondente ao endereço usado pelos computadores clientes. Para autenticação e cookies Secure, publique por HTTPS com certificado válido.
 
 ## Iniciar
 
-Na pasta raiz do projeto:
+Na pasta raiz do projeto, no PowerShell:
 
 ```powershell
-npm start
+.\\goschool.ps1 start
 ```
 
-O comando constrói a imagem e inicia Gateway, nove serviços HTTP e três workers. Os processos são reiniciados automaticamente pelo Docker quando encerram inesperadamente.
+Esse comando não exige Node.js instalado no computador servidor: utiliza apenas o Docker Desktop e o Docker Compose. Ele constrói a imagem e inicia Gateway, nove serviços HTTP e três workers em segundo plano. Os processos são reiniciados automaticamente pelo Docker quando encerram inesperadamente.
 
 A interface ficará disponível em `http://IP-DO-SERVIDOR:3000` na rede local. Substitua o IP pelo endereço IPv4 do computador servidor.
 
 ## Operação
 
 ```powershell
-npm run logs
-npm run status
-npm stop
+.\\goschool.ps1 logs
+.\\goschool.ps1 status
+.\\goschool.ps1 stop
 ```
 
-- `npm run logs`: acompanha os logs dos serviços.
-- `npm run status`: mostra estado e healthchecks.
-- `npm stop`: encerra e remove os containers sem apagar imagens ou dados do MySQL/RabbitMQ externos.
+- `logs`: acompanha os logs dos serviços.
+- `status`: mostra estado e healthchecks.
+- `stop`: encerra e remove os containers sem apagar imagens ou dados do MySQL/RabbitMQ externos.
+
+Também é possível usar diretamente `docker compose up --build -d`, `docker compose logs -f`, `docker compose ps` e `docker compose down`.
 
 ## Observações de segurança e operação
 

@@ -31,7 +31,7 @@
     .gs-notification-action:disabled{opacity:.45;cursor:wait}
     .gs-notification-empty,.gs-notification-error{padding:28px 16px;text-align:center;font-size:12px;opacity:.72}
     .gs-notification-footer{padding:11px 16px;text-align:center;border-top:1px solid var(--gs-border,#dbe3ec)}
-    .gs-notification-footer button{border:0;background:transparent;color:var(--gs-primary,#2563eb);font:600 11px inherit;cursor:pointer}
+    .gs-notification-footer button{border:0;background:transparent;color:var(--gs-primary,#2563eb);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
     @media(max-width:600px){.gs-notification-bell{width:40px;height:40px;flex-basis:40px}.gs-notification-panel{position:fixed;top:72px;right:12px;width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 90px)}}
   `;
 

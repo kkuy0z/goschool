@@ -442,6 +442,26 @@ html[data-theme="escuro"] .calendar-event.pendente{background:#3a2e16;border-col
 html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .calendar-event.cancelada,html[data-theme="escuro"] .calendar-event.erro{background:#29323d;border-color:#455363;border-left-color:#8292a3;color:#d4dde7}
 @media(max-width:700px){.reserva-live-card{padding:12px!important}.calendar-grid{grid-template-columns:46px repeat(5,minmax(138px,1fr));min-width:736px}.live-heading{align-items:flex-start;flex-direction:column}}
 </style>
+<style id="live-details-refinement">
+.calendar-event{right:0!important;width:auto!important;margin:0!important;border-radius:0!important;cursor:pointer;appearance:none;-webkit-appearance:none}
+.calendar-event:focus-visible{outline:3px solid #087eaf;outline-offset:-3px;z-index:3}
+.live-details-box{width:min(680px,100%)!important}
+.live-details-body{padding:18px;display:grid;gap:12px}
+.live-detail-item{padding:14px;border:1px solid #dbe7ef;border-radius:12px;background:#f8fbfd}
+.live-detail-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.live-detail-top>strong{font-size:.98rem;color:#24445f}
+.live-detail-item dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.live-detail-item dl>div{min-width:0}
+.live-detail-item dt{font-size:.72rem;color:#718399;margin-bottom:3px}
+.live-detail-item dd{margin:0;color:#29465e;font-size:.87rem;overflow-wrap:anywhere}
+.live-detail-wide{grid-column:1/-1}
+.live-delete{margin-top:12px;color:#a83232!important;border-color:#e7bcbc!important}
+html[data-theme="escuro"] .live-detail-item{background:#101720!important;border-color:#303b49!important}
+html[data-theme="escuro"] .live-detail-top>strong,html[data-theme="escuro"] .live-detail-item dd{color:#e5edf5!important}
+html[data-theme="escuro"] .live-detail-item dt{color:#aebccc!important}
+html[data-theme="escuro"] .live-delete{background:#321f23!important;color:#ffb9b9!important;border-color:#704047!important}
+@media(max-width:520px){.live-details-body{padding:12px}.live-detail-item dl{grid-template-columns:1fr}.live-detail-wide{grid-column:auto}}
+</style>
 </head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
@@ -449,10 +469,11 @@ html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .c
 
 </main></section>
 <div class="reserva-modal" id="modal" hidden><section class="reserva-modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><header class="reserva-modal-head"><h2 id="modalTitle">Pedir um espaço</h2><button class="modal-close" id="close" type="button" aria-label="Fechar">×</button></header><form id="form"><div class="reserva-form"><label class="wide">Espaço *<select class="form-select" id="resource" required><option value="">Selecione</option></select></label><label class="wide">Para que será usado? *<input class="form-input" id="titleInput" required maxlength="180"></label><label>Data da reserva *<input class="form-input" id="reserveDate" type="date" required></label><label>Turno *<select class="form-select" id="shift" required><option value="">Selecione</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label><div class="wide"><strong>Horários escolares *</strong><p id="periodHelp" class="slot-hint">Clique nos cards para selecionar um ou mais horários.</p></div><div class="wide" id="slotBoard" aria-live="polite"></div><label class="wide">Detalhes (opcional)<textarea class="form-input" id="purpose" rows="3" maxlength="4000"></textarea></label><div class="wide" id="message" role="alert"></div></div><footer class="reserva-modal-foot"><button class="btn-secondary" id="dismiss" type="button">Fechar</button><button class="btn-primary" id="submit" type="submit">Enviar pedido</button></footer></form></section></div>
+<div class="reserva-modal" id="liveDetailsModal" hidden><section class="reserva-modal-box live-details-box" role="dialog" aria-modal="true" aria-labelledby="liveDetailsTitle"><header class="reserva-modal-head"><h2 id="liveDetailsTitle">Detalhes da reserva</h2><button class="modal-close" id="closeLiveDetails" type="button" aria-label="Fechar">×</button></header><div id="liveDetailsBody" class="live-details-body"></div></section></div>
 <script src="/api.js"></script>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let user=null,allReservations=[],selectedSlots=new Set();
+const $=id=>document.getElementById(id);let user=null,allReservations=[],selectedSlots=new Set(),liveEventGroups=[];
 const periods={manha:[["07:00","07:50","1º horário"],["07:50","08:40","2º horário"],["08:40","09:30","3º horário"],["09:45","10:35","4º horário"],["10:35","11:25","5º horário"]],tarde:[["13:00","13:50","1º horário"],["13:50","14:40","2º horário"],["14:40","15:30","3º horário"],["15:45","16:35","4º horário"],["16:35","17:25","5º horário"]]};
 const api=(url,opt)=>Auth.apiCall(url,Object.assign({headers:{"Content-Type":"application/json"}},opt||{}));
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -466,24 +487,22 @@ function renderLiveCalendar(rows){
  const root=$("liveCalendar");if(!root)return;
  const days=[];const cursor=new Date();cursor.setHours(0,0,0,0);
  while(days.length<5){if(cursor.getDay()!==0&&cursor.getDay()!==6)days.push(new Date(cursor));cursor.setDate(cursor.getDate()+1);}
- const schedule=["07:00","07:50","08:40","09:45","10:35","11:25","13:00","13:50","14:40","15:45","16:35","17:25"];
+ const schedule=["07:00","07:50","08:40","09:30","09:45","10:35","11:25","13:00","13:50","14:40","15:30","15:45","16:35","17:25"];
  const toMinutes=t=>{const p=String(t).split(":").map(Number);return p[0]*60+p[1];};
  const first=toMinutes("07:00"),last=toMinutes("17:25"),scale=.72,totalHeight=(last-first)*scale;
- const axis=schedule.slice(0,-1).map(t=>'<div class="calendar-time" style="top:'+((toMinutes(t)-first)*scale)+'px">'+t+'</div>').join("");
+ const axis=schedule.filter((t,i)=>i===0||t!=="09:30"&&t!=="15:30").map(t=>'<div class="calendar-time" style="top:'+((toMinutes(t)-first)*scale)+'px">'+t+'</div>').join("");
+ liveEventGroups=[];
  const columns=days.map(day=>{
   const key=dateKey(day);
   const dayRows=rows.filter(x=>dateKey(x.data_inicio)===key).map(x=>({...x,_start:toMinutes(xTime(x.data_inicio)),_end:toMinutes(xTime(x.data_fim))})).filter(x=>x._end>first&&x._start<last).sort((a,b)=>a._start-b._start||a._end-b._end);
-  /* Reservas que coincidem no mesmo período compartilham um único bloco,
-     ocupando toda a largura da coluna, sem cartões sobrepostos. */
+  // Junta intervalos que se cruzam em grupos contínuos, evitando blocos lado a lado ou sobrepostos.
   const groups=[];
   dayRows.forEach(item=>{
-   let group=groups.find(g=>item._start<g.end&&item._end>g.start);
-   if(!group){group={start:item._start,end:item._end,items:[item]};groups.push(group);}
-   else{
-    group.start=Math.min(group.start,item._start);
-    group.end=Math.max(group.end,item._end);
-    group.items.push(item);
-   }
+   const current=groups[groups.length-1];
+   if(current&&item._start<current.end){
+    current.end=Math.max(current.end,item._end);
+    current.items.push(item);
+   }else groups.push({start:item._start,end:item._end,items:[item]});
   });
   const events=groups.map(group=>{
    const top=Math.max(0,(group.start-first)*scale),bottom=Math.min(totalHeight,(group.end-first)*scale);
@@ -491,7 +510,8 @@ function renderLiveCalendar(rows){
    const statuses=[...new Set(group.items.map(x=>String(x.status||"").toLowerCase()))];
    const statusClass=statuses.length===1?statuses[0]:"confirmada";
    const person=names.join(" · ");
-   return '<article class="calendar-event '+esc(statusClass)+'" style="top:'+top+'px;height:'+Math.max(1,bottom-top)+'px;left:0;width:100%;border-radius:0;padding:4px 8px" title="'+esc(person)+'"><strong>'+esc(person)+'</strong></article>';
+   const eventIndex=liveEventGroups.push(group)-1;
+   return '<button type="button" class="calendar-event '+esc(statusClass)+'" data-live-event="'+eventIndex+'" style="top:'+top+'px;height:'+Math.max(1,bottom-top)+'px;left:0;right:0;width:auto;margin:0;border-radius:0;padding:4px 8px" title="Ver detalhes: '+esc(person)+'"><strong>'+esc(person)+'</strong></button>';
   }).join("");
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
@@ -500,6 +520,26 @@ function renderLiveCalendar(rows){
  }).join("");
  const any=rows.some(x=>days.some(d=>dateKey(d)===dateKey(x.data_inicio)));
  root.innerHTML='<div class="calendar-scroll"><div class="calendar-grid"><div class="calendar-time-rail"><div class="calendar-day-spacer"></div><div class="calendar-axis" style="height:'+totalHeight+'px">'+axis+'</div></div>'+columns+'</div></div>'+(any?"":'<p class="calendar-empty">Não há reservas programadas para os próximos dias.</p>');
+ root.querySelectorAll("[data-live-event]").forEach(button=>button.addEventListener("click",()=>openLiveDetails(Number(button.dataset.liveEvent))));
+}
+function liveDate(value){if(!value)return "—";const d=new Date(String(value).replace(" ","T"));return isNaN(d)?"—":d.toLocaleDateString("pt-BR");}
+function liveClock(value){return xTime(value);}
+function openLiveDetails(index){
+ const group=liveEventGroups[index];if(!group)return;
+ const body=$("liveDetailsBody");if(!body)return;
+ body.innerHTML=group.items.map(item=>{
+  const own=Number(item.usuario_id)===Number(user?.id);
+  const deletable=own&&["PENDENTE","CONFIRMADA"].includes(String(item.status||"").toUpperCase());
+  return '<article class="live-detail-item"><div class="live-detail-top"><strong>'+esc(item.usuario_nome||"Pessoa não identificada")+'</strong><span class="reserva-status '+esc(item.status)+'">'+esc(label(item.status))+'</span></div><dl><div><dt>Espaço</dt><dd>'+esc(item.recurso_nome||"—")+'</dd></div><div><dt>Data</dt><dd>'+liveDate(item.data_inicio)+'</dd></div><div><dt>Horário</dt><dd>'+liveClock(item.data_inicio)+' – '+liveClock(item.data_fim)+'</dd></div><div><dt>Atividade</dt><dd>'+esc(item.titulo||"—")+'</dd></div><div class="live-detail-wide"><dt>Detalhes</dt><dd>'+esc(item.finalidade||"Nenhum detalhe informado.")+'</dd></div></dl>'+(deletable?'<button type="button" class="btn-secondary live-delete" data-live-delete="'+esc(item.id)+'">Excluir minha reserva</button>':"")+'</article>';
+ }).join("");
+ $("liveDetailsTitle").textContent=group.items.length>1?"Reservas neste horário":"Detalhes da reserva";
+ $("liveDetailsModal").hidden=false;
+ body.querySelectorAll("[data-live-delete]").forEach(button=>button.addEventListener("click",async()=>{
+  if(!confirm("Deseja excluir esta reserva?"))return;
+  button.disabled=true;
+  try{const response=await api("/api/reservas/"+encodeURIComponent(button.dataset.liveDelete),{method:"DELETE"});const result=await response.json();if(!response.ok||!result.sucesso)throw Error(result.erro||"Não foi possível excluir a reserva.");$("liveDetailsModal").hidden=true;await load();}
+  catch(error){alert(error.message);button.disabled=false;}
+ }));
 }
 function xTime(value){const d=new Date(String(value||"").replace(" ","T"));return isNaN(d)?"07:00":d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",hour12:false});}
 function tableRows(rows,weekly){if(!rows.length)return '<tr><td colspan="'+(weekly?7:6)+'" class="table-empty">Nenhuma reserva neste período.</td></tr>';return rows.map(x=>'<tr>'+(weekly?'<td>'+new Date(dateKey(x.data_inicio)+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})+'</td>':'')+'<td>'+esc(x.recurso_nome)+'</td><td>'+clock(x.data_inicio)+'–'+clock(x.data_fim)+'</td><td>'+esc(x.titulo)+'</td><td>'+esc(x.usuario_nome||"—")+'</td><td><span class="reserva-status '+esc(x.status)+'">'+label(x.status)+'</span></td><td>'+((["PENDENTE","CONFIRMADA"].includes(x.status)&&(Number(x.usuario_id)===Number(user?.id)||user?.tipo==="adm"))?'<button class="btn-secondary" data-cancel="'+x.id+'">Cancelar</button>':"")+'</td></tr>').join("");}
@@ -507,6 +547,7 @@ async function load(){const r=await api("/api/reservas"),d=await r.json();if(!r.
 function localStamp(date,time){return date+"T"+time;}
 function setTab(which){const mine=which==="mine";const sections=document.querySelector(".reserva-sections");const minePanel=$("panelMine"),livePanel=$("panelLive");sections.dataset.activePanel=mine?"mine":"live";$("tabMine").classList.toggle("active",mine);$("tabLive").classList.toggle("active",!mine);$("tabMine").setAttribute("aria-selected",String(mine));$("tabLive").setAttribute("aria-selected",String(!mine));$("tabMine").setAttribute("tabindex",mine?"0":"-1");$("tabLive").setAttribute("tabindex",mine?"-1":"0");minePanel.hidden=!mine;livePanel.hidden=mine;minePanel.setAttribute("aria-hidden",String(!mine));livePanel.setAttribute("aria-hidden",String(mine));minePanel.style.cssText=mine?"display:block!important;visibility:visible!important;position:relative!important;width:100%!important;height:auto!important;overflow:visible!important;pointer-events:auto!important":"display:none!important;visibility:hidden!important;position:absolute!important;width:0!important;height:0!important;overflow:hidden!important;pointer-events:none!important";livePanel.style.cssText=mine?"display:none!important;visibility:hidden!important;position:absolute!important;width:0!important;height:0!important;overflow:hidden!important;pointer-events:none!important":"display:block!important;visibility:visible!important;position:relative!important;width:100%!important;height:auto!important;overflow:visible!important;pointer-events:auto!important";}
 $("tabMine").addEventListener("click",()=>setTab("mine"));$("tabLive").addEventListener("click",()=>setTab("live"));
+$("closeLiveDetails").addEventListener("click",()=>{$("liveDetailsModal").hidden=true;});$("liveDetailsModal").addEventListener("click",event=>{if(event.target===$("liveDetailsModal"))$("liveDetailsModal").hidden=true;});
 
 
 function dataPermitida(date){if(!date)return false;const hoje=new Date();hoje.setHours(0,0,0,0);const escolhida=new Date(date+"T12:00:00");return escolhida>=hoje&&escolhida.getDay()!==0&&escolhida.getDay()!==6;}

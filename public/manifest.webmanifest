@@ -6,14 +6,14 @@
   "start_url": "/inicio.html",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0b2341",
-  "theme_color": "#0b2341",
+  "background_color": "#ffffff",
+  "theme_color": "#0e8fc7",
   "icons": [
     {
-      "src": "/icons/goschool.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/logo-simplificada.png?v=2",
+      "sizes": "356x243",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

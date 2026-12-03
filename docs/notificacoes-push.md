@@ -1,4 +1,12 @@
-# Ativação das notificações automáticas (Web Push)
+# Notificações do GoSchool — requisitos v2.4
+
+Este módulo segue os requisitos RF16, RF17, RF25, RF27 e RF28, além da RN004 e RNF21.
+
+- **Alertas alimentares (RF16):** quando o aluno consulta o cardápio e uma refeição é incompatível com uma restrição cadastrada, o sistema grava o alerta na central interna. O envio push é complementar e depende da autorização do dispositivo.
+- **Risco de recuperação (RF25/RN004):** após um lançamento acadêmico, o backend verifica nota abaixo da média mínima ou frequência inferior a 75%. O alerta fica no painel do próprio aluno. Quando o risco deixa de existir, o alerta ativo é encerrado.
+- **Avisos docentes (RF27/RF28):** o professor publica um aviso para uma turma vinculada ou para um aluno de suas turmas. Cada aluno recebe seu próprio registro, com docente, disciplina, data e situação de leitura.
+- **Privacidade:** o aluno consulta apenas os próprios avisos e alertas. A confirmação de leitura é validada pelo backend usando a sessão autenticada.
+- **Entrega confiável (RF17/RNF21):** o registro interno e o evento de envio são gravados na mesma transação MySQL por meio da Outbox. O publicador encaminha eventos persistentes ao RabbitMQ; o consumidor processa o push após a confirmação da publicação. A central interna continua disponível mesmo quando o navegador não permite push.
 
 O backend envia avisos pelo Web Push quando registra:
 - alerta alimentar relacionado a uma refeição e às restrições do aluno;
@@ -7,11 +15,13 @@ O backend envia avisos pelo Web Push quando registra:
 
 ## 1. Banco de dados
 
-Execute uma vez, no banco MySQL usado pelo GoSchool:
+Execute no banco MySQL usado pelo GoSchool, caso ainda não tenham sido aplicadas:
 
-`database/mysql/migration-notificacoes-push.sql`
+1. `database/mysql/migration-academico-v24.sql` — tabelas de desempenho, avisos e notificações acadêmicas.
+2. `database/mysql/migration-rabbitmq-outbox.sql` — fila de saída transacional exigida pelo RF17.
+3. `database/mysql/migration-notificacoes-push.sql` — inscrições dos navegadores.
 
-A tabela `notificacoes` existente continua sendo usada para a central interna. A nova tabela guarda apenas as inscrições dos navegadores.
+A tabela `notificacoes` existente continua sendo usada para alertas alimentares; `academico_notificacoes` armazena alertas de recuperação e avisos docentes. A tabela de push guarda apenas as inscrições dos dispositivos.
 
 ## 2. Chaves VAPID
 
@@ -30,10 +40,11 @@ No serviço Render que executa `services/auth-service`, adicione:
 - `VAPID_PUBLIC_KEY`: chave pública gerada.
 - `VAPID_PRIVATE_KEY`: chave privada gerada.
 - `VAPID_SUBJECT`: endereço de contato no formato `mailto:seu-email-de-contato`.
+- `RABBITMQ_URL`: URL de conexão do RabbitMQ. É necessária para publicar e consumir os eventos de notificação pela Outbox.
 
 Mantenha essas variáveis somente no painel do Render. Não as coloque em arquivos versionados.
 
-Confirme também que o comando de instalação do serviço instala as dependências de `services/auth-service/package.json`, incluindo `web-push`.
+Confirme também que o comando de instalação do serviço instala as dependências de `services/auth-service/package.json`, incluindo `web-push` e `amqplib`. O processo do serviço inicia o publicador da Outbox e o consumidor da fila acadêmica.
 
 ## 4. Publicação e ativação
 

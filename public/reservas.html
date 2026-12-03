@@ -448,6 +448,14 @@ html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .c
 .calendar-time-rail .calendar-time:first-child{transform:translateY(0)}
 .calendar-time-rail .calendar-time:last-child{transform:translateY(-100%)}
 @media(max-width:700px){.calendar-grid{grid-template-columns:58px repeat(5,minmax(138px,1fr));min-width:796px}.calendar-time-rail .calendar-time{right:6px;font-size:.68rem}}
+
+/* Realce ao passar o mouse ou navegar pelos blocos da agenda */
+.calendar-event{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease,border-color .16s ease;transform-origin:center;cursor:pointer}
+.calendar-event:hover{z-index:5!important;transform:scale(1.012);filter:brightness(.985);box-shadow:0 5px 14px rgba(25,65,95,.18);border-color:#69a9ce}
+.calendar-event:active{transform:scale(.997)}
+.calendar-event:focus-visible{outline:3px solid #168ac0;outline-offset:-3px;z-index:6!important;box-shadow:0 0 0 3px rgba(22,138,192,.16)}
+html[data-theme="escuro"] .calendar-event:hover{filter:brightness(1.16);box-shadow:0 5px 16px rgba(0,0,0,.32);border-color:#58b7e6}
+@media(prefers-reduced-motion:reduce){.calendar-event{transition:none}}
 </style>
 <style id="live-details-refinement">
 .calendar-event{right:0!important;width:auto!important;margin:0!important;border-radius:0!important;cursor:pointer;appearance:none;-webkit-appearance:none}

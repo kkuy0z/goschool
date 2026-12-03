@@ -1,50 +1,69 @@
 # Serviços do GoSchool
 
-O backend é organizado por responsabilidade, mantendo os serviços implantáveis em pastas próprias.
+Cada pasta em `services/` representa um processo executável e implantável de forma independente. O Gateway é a única entrada HTTP pública.
 
-## Serviços implantados atualmente
+## Serviços ativos
 
-| Pasta | Responsabilidade | Estado |
-|---|---|---|
-| `gateway/` | Entrada HTTP, proxy das APIs e entrega da PWA | Ativo |
-| `auth-service/` | Autenticação Google, sessão, autorização e, temporariamente, APIs de domínios escolares | Ativo |
+| Serviço | Porta local | Responsabilidade | Estado |
+|---|---:|---|---|
+| `gateway` | 3000 | PWA, aliases e roteamento HTTP | Ativo |
+| `auth-service` | 4001 | Google OAuth, sessão, identidade e rotas ainda não extraídas | Ativo |
+| `notifications-service` | 4002 | Central de notificações, leitura e Web Push | Implementado; requer novo serviço no Render |
 
-## Organização interna do auth-service
+## Estrutura atual
 
 ```text
-auth-service/
-  src/
-    server.js                    # composição HTTP e rotas legadas
-    infrastructure/
-      messaging/
-        outbox.js                # gravação transacional de eventos
-    notifications/
-      push-notifications.js      # entrega Web Push
-    workers/
-      cardapio-worker.js         # processamento assíncrono de importações
-      chamada-consumer.js       # consumo de eventos acadêmicos e push
-      outbox-worker.js           # publicação do Outbox no RabbitMQ
+services/
+  gateway/
+    src/server.js
+  auth-service/
+    src/server.js
+    src/infrastructure/messaging/outbox.js
+    src/notifications/push-notifications.js
+    src/workers/
+      cardapio-worker.js
+      chamada-consumer.js
+      outbox-worker.js
+  notifications-service/
+    package.json
+    src/
+      server.js
+      push-notifications.js
 ```
 
-## Próximas extrações de domínio
+## Rotas
 
-Os seguintes serviços ainda não são processos independentes. As rotas e regras permanecem no `auth-service` até que cada extração seja concluída e validada:
+- `/api/notificacoes` e subrotas são encaminhadas ao `notifications-service`.
+- As demais rotas ainda não extraídas continuam no `auth-service`.
+- Os caminhos públicos foram preservados para não exigir alterações na PWA.
 
-- `users-service`: usuários, perfis e turmas.
-- `academic-service`: notas, frequência, avisos e importação DED.
-- `meals-service`: cardápio e importações.
-- `reservations-service`: reservas e disponibilidade.
-- `notifications-service`: central de notificações e dispositivos push.
-- `settings-service`: preferências e configurações.
-- `waste-service`: desperdício e estoque.
+## Configuração local
 
-Não crie diretórios de serviço vazios nem encaminhe tráfego para serviços ainda não implantados. A extração deve incluir rotas, regras, validações, acesso a dados, variáveis de ambiente, health check, testes e configuração de deploy. Os contratos HTTP públicos devem ser preservados durante a migração.
+Na raiz, configure no `.env`:
 
-## Execução
+```env
+GATEWAY_PORT=3000
+AUTH_PORT=4001
+AUTH_SERVICE_URL=http://127.0.0.1:4001
+NOTIFICATIONS_PORT=4002
+NOTIFICATIONS_SERVICE_URL=http://127.0.0.1:4002
+JWT_SECRET=mesmo-segredo-forte-usado-pelo-auth-service
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_USER=goschool
+MYSQL_PASSWORD=sua-senha
+MYSQL_DATABASE=goschool
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:contato@seudominio.com
+```
 
-Os comandos atuais continuam na raiz do repositório:
+Instale dependências na raiz com `npm install` e execute `npm run dev` para iniciar Gateway, Auth e Notifications. Os três processos precisam usar o mesmo `JWT_SECRET`, banco institucional e configuração de cookies.
 
-- `npm run dev`: gateway e auth-service.
-- `npm start`: gateway.
-- `npm run start:auth`: auth-service.
-- `npm run --workspace=auth-service worker:cardapio`: worker de importação do cardápio.
+## Render
+
+O Gateway precisa da variável `NOTIFICATIONS_SERVICE_URL` apontando para a URL interna/privada do novo Web Service `notifications-service`. O novo serviço deve usar Root Directory `services/notifications-service`, Build Command `npm install` e Start Command `npm start`. Configure nele as variáveis MySQL, `JWT_SECRET`, `NODE_ENV=production` e as três variáveis VAPID. Não exponha o serviço diretamente ao público; o tráfego deve passar pelo Gateway.
+
+## Próximas extrações
+
+Ainda permanecem no Auth Service: usuários/turmas, acadêmico/DED, cardápio, reservas, configurações, desperdício e estoque. Cada domínio deve ser migrado com autorização, validação, testes e roteamento antes de ser considerado um microsserviço ativo. Não encaminhar tráfego para serviços que ainda não estejam implementados.

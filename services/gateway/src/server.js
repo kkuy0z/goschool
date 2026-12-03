@@ -225,6 +225,7 @@ const pageAliases = new Map([
   ["/usuarios.html", "/perfis/administrador/usuarios.html"],
   ["/desperdicio.html", "/perfis/administrador/desperdicio.html"],
   ["/Admin/usuarios", "/perfis/administrador/usuarios.html"],
+  ["/usuarios", "/perfis/administrador/usuarios.html"],
   ["/Cardapio", "/perfis/compartilhado/cardapio.html"],
   ["/cardapio.html", "/perfis/compartilhado/cardapio.html"],
   ["/Reservas", "/perfis/compartilhado/reservas.html"],
@@ -294,7 +295,7 @@ app.use((req, _res, next) => {
 // O detalhe é exibido pela tela de gestão de usuários.
 app.get(/^\/Admin\/usuario\/(\d+)\/?$/, (req, res) => {
   const query = new URLSearchParams({ editar: req.params[0] });
-  return res.redirect(308, `/usuarios.html?${query.toString()}`);
+  return res.redirect(308, `/perfis/administrador/usuarios.html?${query.toString()}`);
 });
 
 app.use(

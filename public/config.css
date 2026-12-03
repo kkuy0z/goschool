@@ -1538,3 +1538,88 @@ html[data-theme="escuro"] .config-back-btn:hover{background:#27364B!important;bo
 @media (max-width: 600px) {
     .config-toast { right: 16px; bottom: 16px; left: 16px; max-width: none; }
 }
+
+
+/* Privacidade e encerramento de conta — layout responsivo */
+#panel-perfil #privacidadeHistorico {
+    margin-top: 24px;
+    padding: 18px;
+    border: 1px solid var(--gs-border);
+    border-radius: 14px;
+    background: var(--gs-background-secondary);
+    color: var(--gs-text-secondary);
+}
+#panel-perfil #privacidadeHistorico h3 {
+    margin: 0 0 14px;
+    color: var(--gs-text-primary);
+    font-size: 1rem;
+    font-weight: 800;
+}
+#panel-perfil #privacidadeHistorico ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+#panel-perfil #privacidadeHistorico .privacy-history-item {
+    min-width: 0;
+    padding: 13px 15px;
+    border: 1px solid var(--gs-border);
+    border-radius: 11px;
+    background: var(--gs-surface);
+    color: var(--gs-text-primary);
+    font-size: .9rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#panel-perfil .config-section-danger {
+    border-left: 4px solid var(--gs-danger);
+}
+#panel-perfil .config-danger-content {
+    align-items: flex-start;
+    gap: 18px;
+}
+#panel-perfil .config-danger-content p {
+    max-width: 850px;
+    line-height: 1.65;
+}
+#panel-perfil #btnExcluirConta {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+}
+#panel-perfil #formPrivacidade {
+    margin-top: 20px;
+    max-width: 900px;
+}
+#panel-perfil #privacidadeStatus {
+    min-height: 1.4em;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+html[data-theme="escuro"] #panel-perfil #privacidadeHistorico {
+    background: #172033 !important;
+    border-color: #334155 !important;
+    color: #CBD5E1 !important;
+}
+html[data-theme="escuro"] #panel-perfil #privacidadeHistorico h3,
+html[data-theme="escuro"] #panel-perfil #privacidadeHistorico .privacy-history-item {
+    color: #F8FAFC !important;
+}
+html[data-theme="escuro"] #panel-perfil #privacidadeHistorico .privacy-history-item {
+    background: #1E293B !important;
+    border-color: #334155 !important;
+}
+html[data-theme="escuro"] #panel-perfil .config-section-danger {
+    background: #251b22 !important;
+    border-color: #713F46 !important;
+    border-left-color: #F87171 !important;
+}
+@media (max-width: 600px) {
+    #panel-perfil #privacidadeHistorico { padding: 14px; }
+    #panel-perfil #privacidadeHistorico ul { grid-template-columns: 1fr; }
+    #panel-perfil #btnExcluirConta { width: 100%; }
+}

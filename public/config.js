@@ -14,9 +14,6 @@
     show_allergens: true,
     highlight_restrictions: true,
     push_enabled: false,
-    reminder_enabled: true,
-    allergy_alert_enabled: true,
-    weekly_summary_enabled: false
   };
 
   const ALLERGENS = [

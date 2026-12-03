@@ -37,8 +37,8 @@ switch ($Action.ToLowerInvariant()) {
         Write-Host "Endereços disponíveis na rede:"
         $port = "3000"
         if (Test-Path ".env") {
-            $portLine = Get-Content ".env" | Where-Object { $_ -match '^\\s*GOSCHOOL_PORT\\s*=' } | Select-Object -First 1
-            if ($portLine -match '^\\s*GOSCHOOL_PORT\\s*=\\s*(\\d+)') { $port = $Matches[1] }
+            $portLine = Get-Content ".env" | Where-Object { $_ -match '^\s*GOSCHOOL_PORT\s*=' } | Select-Object -First 1
+            if ($portLine -match '^\s*GOSCHOOL_PORT\s*=\s*(\d+)') { $port = $Matches[1] }
         }
         $addresses = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
             Where-Object {

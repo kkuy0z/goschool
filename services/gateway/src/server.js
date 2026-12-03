@@ -240,6 +240,14 @@ const pageAliases = new Map([
   ["/privacy-policy.html", "/perfis/compartilhado/privacy-policy.html"],
 ]);
 
+// Redireciona os endereços antigos das páginas para os novos diretórios.
+app.get([...pageAliases.keys()], (req, res) => {
+  const aliasPath = req.path.replace(/\\/+$/, "") || "/";
+  const destination = pageAliases.get(aliasPath);
+  if (!destination) return res.status(404).end();
+  return res.redirect(308, destination + req.url.slice(req.path.length));
+});
+
 // Arquivos estáticos legados continuam acessíveis pelos caminhos antigos.
 const staticFileAliases = new Map([
   ["adm.css", "/perfis/administrador/css/adm.css"],

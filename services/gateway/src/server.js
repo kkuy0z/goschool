@@ -8,6 +8,7 @@ dotenv.config({
 
 const express = require("express");
 const { createProxyMiddleware } = require("http-proxy-middleware");
+const helmet = require("helmet");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.GATEWAY_PORT || 3000);
@@ -27,6 +28,11 @@ const operationsTarget = serviceTarget("OPERATIONS_SERVICE_URL", "OPERATIONS_SER
 const privacyTarget = serviceTarget("PRIVACY_SERVICE_URL", "PRIVACY_SERVICE_HOSTPORT", "http://127.0.0.1:4009");
 
 app.disable("x-powered-by");
+// Cabeçalhos de segurança sem impor CSP que bloquearia recursos externos já usados pelo frontend.
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+}));
 
 app.get("/health", (_req, res) => {
   res.json({
@@ -282,7 +288,10 @@ app.use((req, _res, next) => {
 
   // Imagens, fontes e mídias continuam na raiz pública; corrige caminhos relativos
   // que passaram a ser resolvidos a partir dos novos diretórios de perfil.
-  if (pathname.startsWith("/perfis/")) {
+  // Nunca reescreve páginas HTML canônicas: elas precisam ser servidas
+  // diretamente de public/perfis, inclusive a start_url do manifest PWA.
+  // A compatibilidade de caminhos relativos antigos fica restrita a assets.
+  if (pathname.startsWith("/perfis/") && !pathname.toLowerCase().endsWith(".html")) {
     const relativePath = pathname.split("/").slice(3).join("/");
     if (relativePath && !relativePath.split("/").includes("..")) {
       req.url = "/" + relativePath + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");

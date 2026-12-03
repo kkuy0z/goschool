@@ -1,4 +1,4 @@
-const CACHE_NAME = "goschool-shell-v5";
+const CACHE_NAME = "goschool-shell-v6";
 const APP_SHELL = [
   "/",
   "/perfis/compartilhado/inicio.html",
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/inicio.html"))
+      fetch(request).catch(() => caches.match("/perfis/compartilhado/inicio.html"))
     );
     return;
   }

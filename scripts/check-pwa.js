@@ -22,6 +22,31 @@ const requiredPages = [
 ];
 
 const errors = [];
+
+function collectHtmlFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) return collectHtmlFiles(entryPath);
+    return entry.isFile() && entry.name.toLowerCase().endsWith(".html") ? [entryPath] : [];
+  });
+}
+
+const profileHtmlFiles = collectHtmlFiles(path.join(root, "public/perfis"));
+for (const file of profileHtmlFiles) {
+  const html = fs.readFileSync(file, "utf8");
+  const relativeFile = path.relative(root, file).replace(/\\\\/g, "/");
+  if (!/<html\\b[^>]*\\blang=["']pt-BR["']/i.test(html)) {
+    errors.push(`Página sem idioma pt-BR declarado: ${relativeFile}`);
+  }
+  if (!/<title\\b[^>]*>\\s*[^<]+\\s*<\\/title>/i.test(html)) {
+    errors.push(`Página sem título HTML válido: ${relativeFile}`);
+  }
+  if (/<title\\b[^>]*>\\s*GOSchool/i.test(html)) {
+    errors.push(`Padronize a marca no título para GoSchool: ${relativeFile}`);
+  }
+}
+
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(root, file))) errors.push(`Arquivo obrigatório ausente: ${file}`);
 }
@@ -59,6 +84,10 @@ if (fs.existsSync(swPath)) {
   if (!sw.includes('"/api/"') || !sw.includes('"/auth/"')) {
     errors.push("O Service Worker deve manter APIs e autenticação fora do cache offline.");
   }
+  const canonicalStartPage = "/perfis/compartilhado/inicio.html";
+  if (!sw.includes(canonicalStartPage) || !sw.includes(`caches.match("${canonicalStartPage}")`)) {
+    errors.push("O fallback offline deve apontar para a página inicial canônica presente no app shell.");
+  }
   if (!sw.includes('addEventListener("push"') || !sw.includes('addEventListener("notificationclick"')) {
     errors.push("O Service Worker precisa tratar recebimento e clique de notificações push.");
   }
@@ -84,6 +113,14 @@ for (const page of requiredPages) {
   }
   if (!content.includes("/pwa-register.js")) {
     errors.push(`Página sem registro da PWA: ${page}`);
+  }
+}
+
+const gatewayPath = path.join(root, "services/gateway/src/server.js");
+if (fs.existsSync(gatewayPath)) {
+  const gateway = fs.readFileSync(gatewayPath, "utf8");
+  if (!gateway.includes('!pathname.toLowerCase().endsWith(".html")')) {
+    errors.push("O Gateway não pode reescrever os caminhos das páginas HTML canônicas da PWA.");
   }
 }
 

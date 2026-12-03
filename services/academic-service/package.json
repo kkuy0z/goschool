@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "worker:chamada": "node src/workers/chamada-consumer.js"
+    "worker:chamada": "node src/workers/chamada-worker.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

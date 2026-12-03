@@ -14,7 +14,18 @@
     <link rel="stylesheet" href="/admin-sidebar.css?v=2">
     <link rel="manifest" href="/manifest.webmanifest" />
     <script src="/pwa-register.js" defer></script>
-  </head>
+  
+<style>
+.profile-form-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.account-close-modal{width:min(92vw,480px);max-width:480px;border:1px solid var(--border-color,rgba(255,255,255,.14));border-radius:16px;padding:0;background:var(--surface-card,#171717);color:var(--text-primary,#f5f5f5);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.account-close-modal::backdrop{background:rgba(0,0,0,.68);backdrop-filter:blur(4px)}
+.account-close-modal-content{padding:26px}
+.account-close-modal-content h2{margin:0 0 16px;font-size:1.25rem}
+.account-close-modal-content p{line-height:1.6;color:var(--text-secondary,#c7c7c7)}
+.account-close-modal-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:24px}
+@media(max-width:520px){.account-close-modal-actions{flex-direction:column-reverse}.account-close-modal-actions button{width:100%}}
+</style>
+</head>
 <body class="admin-sidebar-page">
     <main class="main-content" id="mainContent">
         <header class="config-topbar">
@@ -105,7 +116,7 @@
                                 <option value="">Não vinculado a nenhuma turma</option>
                             </select>
                         </div>
-                        <div class="form-actions">
+                        <div class="form-actions profile-form-actions">
                             <button type="submit" class="btn-primary" id="btnSalvarPerfil">
                                 <span class="btn-text">Salvar Alterações</span>
                                 <span class="btn-loading" hidden>
@@ -113,25 +124,22 @@
                                     Salvando...
                                 </span>
                             </button>
+                            <button type="button" class="btn-danger" id="btnExcluirConta">Encerrar conta</button>
                         </div>
                     </form>
                 </section>
 
-                <section class="config-section config-section-danger" aria-labelledby="conta-title">
-                    <header class="config-section-header">
-                        <h2 id="conta-title">Encerramento da conta</h2>
-                    </header>
-                    <div class="config-danger-content">
-                        <p>Você pode solicitar o encerramento da sua conta. A instituição analisará o pedido e verificará quais dados podem ser excluídos ou precisam ser mantidos por obrigação legal. O envio não apaga seus dados automaticamente.</p>
-                        <button type="button" class="btn-danger" id="btnExcluirConta">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <polyline points="3 6 5 6 21 6"></polyline>
-                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                            </svg>
-                            Solicitar encerramento da conta
-                        </button>
+                <dialog id="modalEncerrarConta" class="account-close-modal" aria-labelledby="modalEncerrarContaTitulo">
+                    <div class="account-close-modal-content">
+                        <h2 id="modalEncerrarContaTitulo">Solicitar encerramento da conta</h2>
+                        <p>Deseja registrar uma solicitação de encerramento da sua conta?</p>
+                        <p>A instituição analisará o pedido e verificará quais dados podem ser excluídos ou precisam ser mantidos por obrigação legal. O envio não apaga seus dados automaticamente.</p>
+                        <div class="account-close-modal-actions">
+                            <button type="button" class="btn-secondary" id="btnCancelarEncerramento">Cancelar</button>
+                            <button type="button" class="btn-danger" id="btnConfirmarEncerramento">Confirmar solicitação</button>
+                        </div>
                     </div>
-                </section>
+                </dialog>
 
             <section class="config-section" aria-labelledby="privacidade-title">
                 <header class="config-section-header"><h2 id="privacidade-title">Privacidade e dados pessoais</h2></header>

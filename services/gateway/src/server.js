@@ -253,6 +253,8 @@ const staticFileAliases = new Map([
   ["adm.css", "/perfis/administrador/css/adm.css"],
   ["admin-nav-groups.css", "/perfis/administrador/css/admin-nav-groups.css"],
   ["admin-nav-groups.js", "/perfis/administrador/js/admin-nav-groups.js"],
+  ["desperdicio.css", "/perfis/administrador/css/desperdicio.css"],
+  ["desperdicio.js", "/perfis/administrador/js/desperdicio.js"],
   ["usuarios.css", "/perfis/administrador/css/usuarios.css"],
   ["aluno.css", "/perfis/aluno/css/aluno.css"],
   ["professor.css", "/perfis/professor/css/professor.css"],

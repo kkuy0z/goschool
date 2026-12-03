@@ -4144,7 +4144,7 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
     mt.forEach((x) => (totals[x.tipo] = Number(x.total)));
     totals.total = totals.entrada + totals.saida + totals.perda;
     const [chartRows] = await pool.execute(
-      "SELECT i.id,i.nome,i.unidade,SUM(CASE WHEN m.tipo='entrada' THEN m.quantidade ELSE 0 END) entradas,SUM(CASE WHEN m.tipo='saida' THEN m.quantidade ELSE 0 END) saidas,SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perdas FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " GROUP BY i.id,i.nome,i.unidade ORDER BY i.nome",
+      "SELECT i.id,i.nome,i.unidade,i.estoque_atual,SUM(CASE WHEN m.tipo='entrada' THEN m.quantidade ELSE 0 END) entradas,SUM(CASE WHEN m.tipo='saida' THEN m.quantidade ELSE 0 END) saidas,SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perdas FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " GROUP BY i.id,i.nome,i.unidade,i.estoque_atual ORDER BY i.nome",
       params,
     );
     const [w] = await pool.execute(
@@ -4174,20 +4174,29 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
         entradas: chartRows.map((x) => Number(x.entradas)),
         saidas: chartRows.map((x) => Number(x.saidas)),
         perdas: chartRows.map((x) => Number(x.perdas)),
-        taxaSaida: chartRows.map((x) => Number(x.entradas) > 0 ? Number(((Number(x.saidas) / Number(x.entradas)) * 100).toFixed(1)) : 0),
-        taxaDesperdicio: chartRows.map((x) => Number(x.entradas) > 0 ? Number(((Number(x.perdas) / Number(x.entradas)) * 100).toFixed(1)) : 0),
+        taxaSaida: chartRows.map((x) => {
+          const disponivel = Number(x.estoque_atual) + Number(x.saidas) + Number(x.perdas);
+          return disponivel > 0 ? Number(((Number(x.saidas) / disponivel) * 100).toFixed(1)) : 0;
+        }),
+        taxaDesperdicio: chartRows.map((x) => {
+          const disponivel = Number(x.estoque_atual) + Number(x.saidas) + Number(x.perdas);
+          return disponivel > 0 ? Number(((Number(x.perdas) / disponivel) * 100).toFixed(1)) : 0;
+        }),
       },
       resumo: {
         itens: items.length,
         baixo: active.filter(
           (x) => Number(x.estoque_atual) <= Number(x.estoque_minimo),
         ).length,
-        saldo: active.reduce((sum, x) => sum + Number(x.estoque_atual), 0),
+        saldo: active.filter((x) => Number(x.estoque_atual) > 0).length,
         desperdicioPercentual: prep
           ? Number(((discard / prep) * 100).toFixed(1))
           : 0,
-        usoPercentual: totals.entrada
-          ? Number(((totals.saida / totals.entrada) * 100).toFixed(1))
+        usoPercentual: chartRows.length
+          ? Number((chartRows.reduce((sum, x) => {
+              const disponivel = Number(x.estoque_atual) + Number(x.saidas) + Number(x.perdas);
+              return sum + (disponivel > 0 ? (Number(x.saidas) / disponivel) * 100 : 0);
+            }, 0) / chartRows.length).toFixed(1))
           : 0,
         movimentos: totals,
       },

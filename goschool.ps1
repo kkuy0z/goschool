@@ -35,6 +35,11 @@ switch ($Action.ToLowerInvariant()) {
         Write-Host ""
         Write-Host "GoSchool iniciado." -ForegroundColor Green
         Write-Host "Endereços disponíveis na rede:"
+        $port = "3000"
+        if (Test-Path ".env") {
+            $portLine = Get-Content ".env" | Where-Object { $_ -match '^\\s*GOSCHOOL_PORT\\s*=' } | Select-Object -First 1
+            if ($portLine -match '^\\s*GOSCHOOL_PORT\\s*=\\s*(\\d+)') { $port = $Matches[1] }
+        }
         $addresses = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
             Where-Object {
                 $_.IPAddress -notlike "127.*" -and
@@ -44,7 +49,7 @@ switch ($Action.ToLowerInvariant()) {
             Select-Object -ExpandProperty IPAddress -Unique
 
         foreach ($address in $addresses) {
-            Write-Host "  http://$($address):$($env:GOSCHOOL_PORT ?? '3000')"
+            Write-Host "  http://$($address):$port"
         }
         Write-Host ""
         Write-Host "Ver estado: .\goschool.ps1 status"

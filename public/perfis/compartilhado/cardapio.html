@@ -353,7 +353,11 @@
             const roleLabels = { aluno: 'Aluno', professor: 'Professor', adm: 'Administrador' };
             const role = String(user.tipo || '').trim().toLowerCase();
             const nome = user.nome || 'Usuário';
-            const painelPorPerfil = { aluno: '/aluno.html', professor: '/professor.html', adm: '/adm.html' };
+            const painelPorPerfil = {
+                aluno: '/perfis/aluno/aluno.html',
+                professor: '/perfis/professor/professor.html',
+                adm: '/perfis/administrador/adm.html'
+            };
 
             const sidebarName = document.getElementById('sidebarUserName');
             if (sidebarName) sidebarName.textContent = nome;

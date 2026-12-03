@@ -6,15 +6,23 @@ const Auth = (function () {
 
   // Configuration
   const API_BASE = "";
-  const LOGIN_URL = "/login";
+  const LOGIN_URL = "/perfis/compartilhado/login.html";
   const CSRF_COOKIE_NAME = "goschool_csrf";
   // Caminhos reais das páginas (arquivos servidos pela pasta public).
   const PROTECTED_PATHS = {
-    "/aluno.html": "aluno",
-    "/professor.html": "professor",
-    "/adm.html": "adm",
-    "/usuarios.html": "adm",
-    "/reservas.html": ["professor", "adm"],
+    "/perfis/aluno/aluno.html": "aluno",
+    "/perfis/professor/professor.html": "professor",
+    "/perfis/professor/academico-professor.html": "professor",
+    "/perfis/professor/ded-importar.html": "professor",
+    "/perfis/administrador/adm.html": "adm",
+    "/perfis/administrador/academico-admin.html": "adm",
+    "/perfis/administrador/academico-vinculos.html": "adm",
+    "/perfis/administrador/desperdicio.html": "adm",
+    "/perfis/administrador/estoque.html": "adm",
+    "/perfis/administrador/privacidade-admin.html": "adm",
+    "/perfis/administrador/turmas.html": "adm",
+    "/perfis/administrador/usuarios.html": "adm",
+    "/perfis/compartilhado/reservas.html": ["professor", "adm"]
   };
 
   // State
@@ -138,7 +146,7 @@ const Auth = (function () {
   // Show unauthorized message
   function showUnauthorized() {
     const isAdmin = currentUser?.tipo === "adm";
-    const returnUrl = isAdmin ? "/adm.html" : LOGIN_URL;
+    const returnUrl = isAdmin ? "/perfis/administrador/adm.html" : LOGIN_URL;
     const actionLabel = isAdmin ? "Ir para o painel administrativo" : "Voltar ao login";
     document.body.innerHTML = `
       <main class="gs-denied-page">

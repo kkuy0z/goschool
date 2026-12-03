@@ -3057,7 +3057,6 @@ const DEFAULT_USER_PREFERENCES = {
   show_allergens: true,
   highlight_restrictions: true,
   push_enabled: false,
-  reminder_enabled: true,
 };
 /* Módulo acadêmico v2.4 — escopo por ID e turma, nunca por nome. */
 function requireAcademicStaff(req, res, next) {

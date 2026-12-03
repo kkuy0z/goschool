@@ -134,6 +134,30 @@
                 </section>
             </div>
 
+            <section class="config-section" aria-labelledby="privacidade-title">
+                <header class="config-section-header"><h2 id="privacidade-title">Privacidade e dados pessoais</h2></header>
+                <p class="config-section-desc">Consulte uma cópia dos dados disponíveis neste serviço ou registre uma solicitação de correção ou exclusão para análise da instituição.</p>
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" id="btnExportarDados">Baixar meus dados</button>
+                </div>
+                <form id="formPrivacidade" class="config-form" novalidate>
+                    <div class="form-group">
+                        <label class="form-label" for="privacidadeTipo">Tipo de solicitação</label>
+                        <select class="form-select" id="privacidadeTipo" required>
+                            <option value="correcao">Correção de dados</option>
+                            <option value="exclusao">Solicitação de exclusão ou anonimização</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="privacidadeDescricao">Descreva o pedido</label>
+                        <textarea class="form-textarea" id="privacidadeDescricao" rows="4" minlength="10" maxlength="2000" required placeholder="Explique quais dados precisam ser corrigidos ou por que solicita a exclusão/anonimização."></textarea>
+                    </div>
+                    <div class="form-actions"><button type="submit" class="btn-primary" id="btnEnviarPrivacidade">Registrar solicitação</button></div>
+                    <p id="privacidadeStatus" class="config-section-desc" role="status" aria-live="polite"></p>
+                </form>
+                <div class="config-section-desc" id="privacidadeHistorico" aria-live="polite">Carregando solicitações...</div>
+            </section>
+
             <!-- Painel Preferências -->
             <div role="tabpanel" id="panel-preferencias" aria-labelledby="tab-preferencias" class="config-tab-panel" hidden>
                 <section class="config-section" aria-labelledby="prefs-ui-title">

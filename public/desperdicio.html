@@ -668,248 +668,185 @@
         }
 
         // Gráfico de linha nativo (Canvas API)
-        function desenharGraficoLinha(canvas, dados) {
+        // Canvas em alta definição, respeitando o tamanho visual e o devicePixelRatio.
+        function prepararCanvas(canvas, alturaMinima = 280) {
+            const rect = canvas.getBoundingClientRect();
+            const width = Math.max(320, Math.round(rect.width || canvas.parentElement?.clientWidth || 640));
+            const height = Math.max(alturaMinima, Math.round(rect.height || alturaMinima));
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
             const ctx = canvas.getContext('2d');
-            const labels = dados.labels || [];
-            const values = dados.data || [];
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+            return { ctx, width, height };
+        }
 
-            // Limpar canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        function obterCorGrafico(nome, fallback) {
+            const valor = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+            if (!valor) return fallback;
+            if (/^[0-9a-f]{6}$/i.test(valor)) return '#' + valor;
+            return valor;
+        }
 
-            const padding = 50;
-            const chartWidth = canvas.width - 2 * padding;
-            const chartHeight = canvas.height - 2 * padding;
+        // Gráfico de evolução com suavização, grade discreta e resolução retina.
+        function desenharGraficoLinha(canvas, dados) {
+            const { ctx, width, height } = prepararCanvas(canvas, 320);
+            const labels = Array.isArray(dados.labels) ? dados.labels : [];
+            const values = Array.isArray(dados.data) ? dados.data.map(Number) : [];
+            const primary = obterCorGrafico('--gs-primary', '#44B7F8');
+            const text = obterCorGrafico('--gs-text-secondary', '#64748b');
+            const muted = obterCorGrafico('--gs-text-muted', '#94a3b8');
+            const grid = obterCorGrafico('--gs-border', '#e7edf4');
+            const pad = { top: 24, right: 24, bottom: 48, left: 58 };
+            const plotW = width - pad.left - pad.right;
+            const plotH = height - pad.top - pad.bottom;
 
-            if (labels.length === 0 || values.length === 0) {
-                // Desenhar estado vazio
-                ctx.font = '14px var(--gs-font-sans)';
-                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-muted').trim() || '#94a3b8';
+            if (!labels.length || !values.length || !values.some(Number.isFinite)) {
+                ctx.font = '500 13px Inter, sans-serif';
+                ctx.fillStyle = muted;
                 ctx.textAlign = 'center';
-                ctx.fillText('Sem dados para exibir', canvas.width / 2, canvas.height / 2);
+                ctx.fillText('Sem dados para exibir neste período', width / 2, height / 2);
                 return;
             }
 
-            const maxValue = Math.max(...values, 1);
-            const minValue = Math.min(...values);
-            const valueRange = maxValue - minValue || 1;
+            const valid = values.map(v => Number.isFinite(v) ? v : 0);
+            const max = Math.max(...valid, 1);
+            const min = Math.min(...valid, 0);
+            const range = max - min || 1;
+            const topValue = max + range * 0.12;
+            const bottomValue = Math.max(0, min - range * 0.08);
+            const valueRange = topValue - bottomValue || 1;
+            const xAt = i => pad.left + (labels.length === 1 ? plotW / 2 : (plotW * i) / (labels.length - 1));
+            const yAt = value => pad.top + ((topValue - value) / valueRange) * plotH;
 
-            // Obter cores do design system
-            const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-primary').trim() || '#7c3aed';
-            const primaryLight = getComputedStyle(document.documentElement).getPropertyValue('--gs-primary-bg').trim() || 'rgba(124, 58, 237, 0.1)';
-            const textColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-secondary').trim() || '#64748b';
-            const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-border').trim() || '#e2e8f0';
-
-            // Desenhar grade
-            ctx.strokeStyle = gridColor;
+            ctx.font = '11px Inter, sans-serif';
             ctx.lineWidth = 1;
-
-            // Linhas horizontais
+            ctx.strokeStyle = grid;
+            ctx.fillStyle = text;
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
             for (let i = 0; i <= 4; i++) {
-                const y = padding + (chartHeight / 4) * i;
+                const y = pad.top + (plotH * i) / 4;
+                const value = topValue - (valueRange * i) / 4;
                 ctx.beginPath();
-                ctx.moveTo(padding, y);
-                ctx.lineTo(canvas.width - padding, y);
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(width - pad.right, y);
                 ctx.stroke();
-
-                // Labels Y
-                const val = maxValue - (valueRange / 4) * i;
-                ctx.font = '11px var(--gs-font-sans)';
-                ctx.fillStyle = textColor;
-                ctx.textAlign = 'right';
-                ctx.fillText(val.toFixed(1), padding - 8, y + 4);
+                ctx.fillText(value.toFixed(1).replace('.', ','), pad.left - 10, y);
             }
 
-            // Linhas verticais e labels X
-            for (let i = 0; i < labels.length; i++) {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                ctx.beginPath();
-                ctx.moveTo(x, padding);
-                ctx.lineTo(x, canvas.height - padding);
-                ctx.stroke();
-
-                ctx.font = '11px var(--gs-font-sans)';
-                ctx.fillStyle = textColor;
-                ctx.textAlign = 'center';
-                ctx.fillText(labels[i], x, canvas.height - padding + 20);
-            }
-
-            // Desenhar área preenchida
-            ctx.beginPath();
-            ctx.moveTo(padding, canvas.height - padding);
-
-            values.forEach((val, i) => {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                const y = canvas.height - padding - ((val - minValue) / valueRange) * chartHeight;
-                if (i === 0) {
-                    ctx.lineTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
+            const labelStep = Math.max(1, Math.ceil(labels.length / 6));
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            labels.forEach((label, i) => {
+                if (i % labelStep !== 0 && i !== labels.length - 1) return;
+                ctx.fillStyle = text;
+                ctx.fillText(String(label).slice(0, 12), xAt(i), height - pad.bottom + 14);
             });
 
-            ctx.lineTo(padding + chartWidth, canvas.height - padding);
-            ctx.closePath();
-
-            // Gradient para preenchimento: normaliza cores hex com ou sem #.
-            function corComAlpha(cor, alpha) {
-                let valor = String(cor || '').trim();
-                if (/^[0-9a-f]{6}$/i.test(valor)) valor = '#' + valor;
-                if (/^#[0-9a-f]{3}$/i.test(valor)) {
-                    valor = '#' + valor.slice(1).split('').map(char => char + char).join('');
-                }
-                const hex = valor.match(/^#([0-9a-f]{6})$/i);
-                if (hex) {
-                    const numero = parseInt(hex[1], 16);
-                    const r = (numero >> 16) & 255;
-                    const g = (numero >> 8) & 255;
-                    const b = numero & 255;
-                    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-                }
-                const rgb = valor.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-                if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
-                return `rgba(68, 183, 248, ${alpha})`;
+            const points = valid.map((value, i) => ({ x: xAt(i), y: yAt(value) }));
+            const area = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+            area.addColorStop(0, 'rgba(68, 183, 248, 0.24)');
+            area.addColorStop(1, 'rgba(68, 183, 248, 0.015)');
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, pad.top + plotH);
+            ctx.lineTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                const prev = points[i - 1], current = points[i];
+                const mid = (prev.x + current.x) / 2;
+                ctx.bezierCurveTo(mid, prev.y, mid, current.y, current.x, current.y);
             }
-
-            const gradient = ctx.createLinearGradient(0, padding, 0, canvas.height - padding);
-            gradient.addColorStop(0, corComAlpha(primaryColor, 0.15));
-            gradient.addColorStop(1, corComAlpha(primaryColor, 0));
-            ctx.fillStyle = gradient;
+            ctx.lineTo(points[points.length - 1].x, pad.top + plotH);
+            ctx.closePath();
+            ctx.fillStyle = area;
             ctx.fill();
 
-            // Desenhar linha
             ctx.beginPath();
-            ctx.strokeStyle = primaryColor;
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                const prev = points[i - 1], current = points[i];
+                const mid = (prev.x + current.x) / 2;
+                ctx.bezierCurveTo(mid, prev.y, mid, current.y, current.x, current.y);
+            }
+            ctx.strokeStyle = primary;
             ctx.lineWidth = 3;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-
-            values.forEach((val, i) => {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                const y = canvas.height - padding - ((val - minValue) / valueRange) * chartHeight;
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
             ctx.stroke();
 
-            // Desenhar pontos
-            ctx.fillStyle = primaryColor;
-            values.forEach((val, i) => {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                const y = canvas.height - padding - ((val - minValue) / valueRange) * chartHeight;
+            points.forEach(point => {
                 ctx.beginPath();
-                ctx.arc(x, y, 5, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Ponto branco interno
+                ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
                 ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.arc(x, y, 2, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = primaryColor;
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = primary;
+                ctx.stroke();
             });
         }
 
-        // Gráfico de rosca nativo (Canvas API)
+        // Gráfico de distribuição com legenda organizada e resolução retina.
         function desenharGraficoRosca(canvas, dados) {
-            const ctx = canvas.getContext('2d');
-            const labels = dados.labels || [];
-            const values = dados.data || [];
+            const { ctx, width, height } = prepararCanvas(canvas, 300);
+            const labels = Array.isArray(dados.labels) ? dados.labels : [];
+            const values = Array.isArray(dados.data) ? dados.data.map(Number) : [];
+            const colors = ['#38B6FF', '#0B2341', '#20BFA9', '#F4B544', '#8B7CF6', '#F07878'];
+            const total = values.reduce((sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0), 0);
+            const cx = width / 2;
+            const cy = Math.min(132, height * 0.39);
+            const radius = Math.min(92, width * 0.22);
+            const inner = radius * 0.68;
 
-            // Limpar canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
-            const radius = Math.min(centerX, centerY) - 30;
-            const innerRadius = radius * 0.6;
-
-            if (labels.length === 0 || values.length === 0) {
-                ctx.font = '14px var(--gs-font-sans)';
-                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-muted').trim() || '#94a3b8';
+            if (!labels.length || !values.length || total <= 0) {
+                ctx.font = '500 13px Inter, sans-serif';
+                ctx.fillStyle = obterCorGrafico('--gs-text-muted', '#94a3b8');
                 ctx.textAlign = 'center';
-                ctx.fillText('Sem dados para exibir', centerX, centerY);
+                ctx.fillText('Sem dados para exibir neste período', cx, height / 2);
                 return;
             }
 
-            const total = values.reduce((a, b) => a + b, 0);
-            const colors = [
-                '#7c3aed', // Roxo
-                '#2563eb', // Azul
-                '#f59e0b', // Laranja
-                '#10b981', // Verde
-                '#ef4444', // Vermelho
-                '#8b5cf6', // Violeta
-                '#ec4899', // Rosa
-                '#06b6d4'  // Ciano
-            ];
-
-            let currentAngle = -Math.PI / 2;
-
+            let angle = -Math.PI / 2;
             values.forEach((value, i) => {
-                const sliceAngle = (value / total) * Math.PI * 2;
-                const color = colors[i % colors.length];
-
-                // Desenhar fatia
+                if (!(value > 0)) return;
+                const next = angle + (value / total) * Math.PI * 2;
                 ctx.beginPath();
-                ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
-                ctx.arc(centerX, centerY, innerRadius, currentAngle + sliceAngle, currentAngle, true);
+                ctx.arc(cx, cy, radius, angle, next);
+                ctx.arc(cx, cy, inner, next, angle, true);
                 ctx.closePath();
-                ctx.fillStyle = color;
+                ctx.fillStyle = colors[i % colors.length];
                 ctx.fill();
-
-                // Desenhar label se a fatia for grande o suficiente
-                if (sliceAngle > 0.3) {
-                    const labelAngle = currentAngle + sliceAngle / 2;
-                    const labelX = centerX + Math.cos(labelAngle) * (radius + innerRadius) / 2;
-                    const labelY = centerY + Math.sin(labelAngle) * (radius + innerRadius) / 2;
-
-                    ctx.font = 'bold 12px var(--gs-font-sans)';
-                    ctx.fillStyle = '#ffffff';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(labels[i], labelX, labelY);
-                }
-
-                currentAngle += sliceAngle;
+                angle = next;
             });
 
-            // Texto central
-            ctx.font = 'bold 20px var(--gs-font-sans)';
-            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-primary').trim() || '#1e293b';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(`${total} kg`, centerX, centerY - 10);
+            ctx.fillStyle = obterCorGrafico('--gs-text-primary', '#0f2742');
+            ctx.font = '700 22px Inter, sans-serif';
+            ctx.fillText(total.toFixed(1).replace('.', ',') + ' kg', cx, cy - 5);
+            ctx.fillStyle = obterCorGrafico('--gs-text-secondary', '#64748b');
+            ctx.font = '500 11px Inter, sans-serif';
+            ctx.fillText('desperdiçados', cx, cy + 17);
 
-            ctx.font = '12px var(--gs-font-sans)';
-            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-secondary').trim() || '#64748b';
-            ctx.fillText('Total desperdiçado', centerX, centerY + 15);
-
-            // Legenda
-            const legendY = canvas.height - 60;
-            let legendX = 20;
+            const cols = width < 420 ? 1 : 2;
+            const colWidth = (width - 40) / cols;
+            const startY = Math.min(height - 62, cy + radius + 30);
             labels.forEach((label, i) => {
-                if (legendX > canvas.width - 150) {
-                    legendX = 20;
-                }
-
-                const color = colors[i % colors.length];
-                const percent = ((values[i] / total) * 100).toFixed(1);
-
-                // Quadradinho de cor
-                ctx.fillStyle = color;
-                ctx.fillRect(legendX, legendY, 12, 12);
-
-                // Texto
-                ctx.font = '11px var(--gs-font-sans)';
-                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-primary').trim() || '#1e293b';
+                const col = i % cols;
+                const row = Math.floor(i / cols);
+                const x = 20 + col * colWidth;
+                const y = startY + row * 25;
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.beginPath();
+                ctx.arc(x + 5, y + 6, 4, 0, Math.PI * 2);
+                ctx.fill();
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(`${label} (${percent}%)`, legendX + 18, legendY + 6);
-
-                legendX += ctx.measureText(`${label} (${percent}%)`).width + 30;
+                ctx.font = '500 11px Inter, sans-serif';
+                ctx.fillStyle = obterCorGrafico('--gs-text-secondary', '#64748b');
+                const percent = ((Math.max(0, values[i] || 0) / total) * 100).toFixed(1).replace('.', ',');
+                const legenda = String(label) + ' · ' + percent + '%';
+                ctx.fillText(legenda.length > 28 ? legenda.slice(0, 26) + '…' : legenda, x + 16, y + 6);
             });
         }
 

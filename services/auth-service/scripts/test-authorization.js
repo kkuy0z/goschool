@@ -6,7 +6,7 @@ const path = require("node:path");
 const mysql = require("mysql2/promise");
 const jwt = require("jsonwebtoken");
 
-const ROOT = path.resolve(__dirname, "../../../..");
+const ROOT = path.resolve(__dirname, "../../..");
 const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
 const HOST = "127.0.0.1";
 

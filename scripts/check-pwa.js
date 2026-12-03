@@ -35,7 +35,7 @@ function collectHtmlFiles(directory) {
 const profileHtmlFiles = collectHtmlFiles(path.join(root, "public/perfis"));
 for (const file of profileHtmlFiles) {
   const html = fs.readFileSync(file, "utf8");
-  const relativeFile = path.relative(root, file).replace(/\\\\/g, "/");
+  const relativeFile = path.relative(root, file).replace(/\\/g, "/");
   if (!/<html\\b[^>]*\\blang=["']pt-BR["']/i.test(html)) {
     errors.push(`Página sem idioma pt-BR declarado: ${relativeFile}`);
   }

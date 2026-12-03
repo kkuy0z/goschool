@@ -967,6 +967,7 @@ const DIAS_CARDAPIO = [
   "quinta",
   "sexta",
   "sabado",
+  "domingo",
 ];
 const CATEGORIAS_CARDAPIO = ["cafe_manha", "almoco", "lanche"];
 const ALERGENICOS_CARDAPIO = [
@@ -1001,6 +1002,7 @@ function diaAtualCardapio() {
     thursday: "quinta",
     friday: "sexta",
     saturday: "sabado",
+    sunday: "domingo",
   }[dia];
 }
 
@@ -1309,7 +1311,10 @@ app.get("/api/cardapio/semana", async (req, res) => {
     );
     const cardapio = Object.fromEntries(DIAS_CARDAPIO.map((dia) => [dia, []]));
     normalizadas.forEach((item) => {
-      if (item.dia_semana) cardapio[item.dia_semana].push(item);
+      const dia = String(item.dia_semana || "").trim().toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(cardapio, dia)) {
+        cardapio[dia].push(item);
+      }
     });
     res.json({ sucesso: true, cardapio });
   } catch (e) {

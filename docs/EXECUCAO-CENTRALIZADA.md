@@ -12,7 +12,7 @@ O GoSchool pode ser executado em um único computador servidor. Os demais comput
 ## Preparação
 
 1. Clone o repositório no computador servidor.
-2. Na pasta raiz, copie `.env.example` para `.env`.
+2. Na pasta raiz, copie `.env.docker.example` para `.env`.
 3. Preencha o arquivo `.env` com as credenciais do MySQL Railway, URL AMQPS do CloudAMQP, Google Client ID, JWT_SECRET e chaves VAPID quando aplicáveis.
 4. Não compartilhe nem versione o arquivo `.env`.
 5. No Google Cloud Console, configure a origem JavaScript autorizada correspondente ao endereço usado pelos computadores clientes. Para autenticação e cookies Secure, publique por HTTPS com certificado válido.

@@ -17,7 +17,6 @@ const XLSX = require("xlsx");
 const amqp = require("amqplib");
 const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
 const { startOutboxWorker } = require("./workers/outbox-worker");
-const { startChamadaConsumer } = require("./workers/chamada-consumer");
 const pushNotifications = require("./notifications/push-notifications");
 const { OAuth2Client } = require("google-auth-library");
 

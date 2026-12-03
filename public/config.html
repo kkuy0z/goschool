@@ -119,23 +119,23 @@
 
                 <section class="config-section config-section-danger" aria-labelledby="conta-title">
                     <header class="config-section-header">
-                        <h2 id="conta-title">Excluir Conta</h2>
+                        <h2 id="conta-title">Encerramento da conta</h2>
                     </header>
                     <div class="config-danger-content">
-                        <p>Esta ação é irreversível. Todos os seus dados, reservas e histórico serão permanentemente removidos.</p>
+                        <p>Você pode solicitar o encerramento da sua conta. A instituição analisará o pedido e verificará quais dados podem ser excluídos ou precisam ser mantidos por obrigação legal. O envio não apaga seus dados automaticamente.</p>
                         <button type="button" class="btn-danger" id="btnExcluirConta">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polyline points="3 6 5 6 21 6"></polyline>
                                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                             </svg>
-                            Excluir Minha Conta
+                            Solicitar encerramento da conta
                         </button>
                     </div>
                 </section>
 
             <section class="config-section" aria-labelledby="privacidade-title">
                 <header class="config-section-header"><h2 id="privacidade-title">Privacidade e dados pessoais</h2></header>
-                <p class="config-section-desc">Consulte uma cópia dos dados disponíveis neste serviço ou registre uma solicitação de correção ou exclusão para análise da instituição.</p>
+                <p class="config-section-desc">Consulte uma cópia dos dados disponíveis neste serviço ou registre uma solicitação de correção de dados. Para encerrar sua conta, utilize a opção específica acima.</p>
                 <div class="form-actions">
                     <button type="button" class="btn-secondary" id="btnExportarDados">Baixar meus dados</button>
                 </div>
@@ -144,12 +144,11 @@
                         <label class="form-label" for="privacidadeTipo">Tipo de solicitação</label>
                         <select class="form-select" id="privacidadeTipo" required>
                             <option value="correcao">Correção de dados</option>
-                            <option value="exclusao">Solicitação de exclusão ou anonimização</option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="privacidadeDescricao">Descreva o pedido</label>
-                        <textarea class="form-textarea" id="privacidadeDescricao" rows="4" minlength="10" maxlength="2000" required placeholder="Explique quais dados precisam ser corrigidos ou por que solicita a exclusão/anonimização."></textarea>
+                        <textarea class="form-textarea" id="privacidadeDescricao" rows="4" minlength="10" maxlength="2000" required placeholder="Informe quais dados pessoais estão incorretos e como devem ser corrigidos."></textarea>
                     </div>
                     <div class="form-actions"><button type="submit" class="btn-primary" id="btnEnviarPrivacidade">Registrar solicitação</button></div>
                     <p id="privacidadeStatus" class="config-section-desc" role="status" aria-live="polite"></p>
@@ -467,7 +466,7 @@
     </div>
 
 <script src="/api.js"></script>
-<script src="/config.js?v=3" defer></script>
+<script src="/config.js?v=4" defer></script>
 
 <script src="/preferences.js" defer></script>
     <script src="/admin-sidebar.js?v=2" defer></script>

@@ -159,7 +159,7 @@
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a[href]");
-    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    if (!link || link.hasAttribute("data-no-loading") || link.classList.contains("login-back") || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
     const rawHref = link.getAttribute("href");
     if (!rawHref || rawHref.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(rawHref)) return;
     let destination;

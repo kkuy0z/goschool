@@ -657,3 +657,103 @@ html[data-theme="escuro"] .content-wrapper :is(.blue,.violet,.amber,.summary-ico
   background: #1e3a5f !important;
   color: #fff !important;
 }
+
+
+/* Correção de contraste: painel do aluno em tema escuro. */
+html[data-theme="escuro"] {
+  color-scheme: dark;
+  --aluno-dark-bg: #0b1120;
+  --aluno-dark-surface: #151f32;
+  --aluno-dark-elevated: #1b2940;
+  --aluno-dark-border: #334155;
+  --aluno-dark-text: #f8fafc;
+  --aluno-dark-muted: #cbd5e1;
+}
+html[data-theme="escuro"] body,
+html[data-theme="escuro"] .main-content,
+html[data-theme="escuro"] .content-wrapper {
+  background: var(--aluno-dark-bg) !important;
+  background-color: var(--aluno-dark-bg) !important;
+  color: var(--aluno-dark-text) !important;
+}
+html[data-theme="escuro"] .sidebar,
+html[data-theme="escuro"] .top-header,
+html[data-theme="escuro"] .summary-card,
+html[data-theme="escuro"] .shortcut-card,
+html[data-theme="escuro"] .notice-card,
+html[data-theme="escuro"] .academic-subject-card,
+html[data-theme="escuro"] .academic-empty,
+html[data-theme="escuro"] #academicRecords,
+html[data-theme="escuro"] #academicNotices {
+  background: var(--aluno-dark-surface) !important;
+  background-color: var(--aluno-dark-surface) !important;
+  color: var(--aluno-dark-text) !important;
+  border-color: var(--aluno-dark-border) !important;
+}
+html[data-theme="escuro"] .welcome-panel {
+  background: var(--aluno-dark-elevated) !important;
+  background-color: var(--aluno-dark-elevated) !important;
+  background-image: none !important;
+  color: var(--aluno-dark-text) !important;
+  border-color: var(--aluno-dark-border) !important;
+}
+html[data-theme="escuro"] .summary-icon,
+html[data-theme="escuro"] .shortcut-icon,
+html[data-theme="escuro"] .blue,
+html[data-theme="escuro"] .violet,
+html[data-theme="escuro"] .amber {
+  background: #1e3a5f !important;
+  background-color: #1e3a5f !important;
+  color: #f8fafc !important;
+}
+html[data-theme="escuro"] .content-wrapper h1,
+html[data-theme="escuro"] .content-wrapper h2,
+html[data-theme="escuro"] .content-wrapper h3,
+html[data-theme="escuro"] .content-wrapper h4,
+html[data-theme="escuro"] .content-wrapper strong,
+html[data-theme="escuro"] .content-wrapper b,
+html[data-theme="escuro"] .content-wrapper label,
+html[data-theme="escuro"] .content-wrapper th,
+html[data-theme="escuro"] .content-wrapper td,
+html[data-theme="escuro"] .content-wrapper .summary-value,
+html[data-theme="escuro"] .content-wrapper .academic-subject-score {
+  color: var(--aluno-dark-text) !important;
+}
+html[data-theme="escuro"] .content-wrapper p,
+html[data-theme="escuro"] .content-wrapper small,
+html[data-theme="escuro"] .content-wrapper span,
+html[data-theme="escuro"] .content-wrapper .summary-label,
+html[data-theme="escuro"] .content-wrapper .summary-note,
+html[data-theme="escuro"] .content-wrapper .academic-message,
+html[data-theme="escuro"] .content-wrapper .academic-subject-meta,
+html[data-theme="escuro"] .content-wrapper .academic-attendance-line,
+html[data-theme="escuro"] .content-wrapper .today-label {
+  color: var(--aluno-dark-muted) !important;
+}
+html[data-theme="escuro"] #academicRecords article,
+html[data-theme="escuro"] #academicNotices article {
+  background-color: var(--aluno-dark-elevated) !important;
+  color: var(--aluno-dark-text) !important;
+  border-color: var(--aluno-dark-border) !important;
+}
+html[data-theme="escuro"] .academic-progress {
+  background: var(--aluno-dark-border) !important;
+}
+html[data-theme="escuro"] .academic-progress span {
+  background: #38bdf8 !important;
+}
+html[data-theme="escuro"] .academic-progress.attendance span {
+  background: #22c55e !important;
+}
+html[data-theme="escuro"] .card-link,
+html[data-theme="escuro"] .logout-btn,
+html[data-theme="escuro"] .hamburger-btn {
+  background-color: transparent !important;
+  color: var(--aluno-dark-text) !important;
+  border-color: var(--aluno-dark-border) !important;
+}
+html[data-theme="escuro"] .header-profile,
+html[data-theme="escuro"] .breadcrumb,
+html[data-theme="escuro"] .shortcut-arrow {
+  color: var(--aluno-dark-muted) !important;
+}

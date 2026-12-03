@@ -23,6 +23,16 @@ const services = [
   { name: "privacy-service", directory: "privacy-service", port: 4009, env: "PRIVACY_PORT" },
 ];
 
+const sessionRoutes = [
+  { service: "auth-service", port: 4001, path: "/api/me" },
+  { service: "notifications-service", port: 4002, path: "/api/notificacoes" },
+  { service: "settings-service", port: 4005, path: "/api/configuracoes" },
+  { service: "meals-service", port: 4006, path: "/api/cardapio/categorias" },
+  { service: "academic-service", port: 4007, path: "/api/academico/meus-dados" },
+  { service: "academic-service", port: 4007, path: "/api/professor/dashboard" },
+  { service: "privacy-service", port: 4009, path: "/api/privacidade/dados" },
+];
+
 const protectedRoutes = [
   { service: "users-service", port: 4003, path: "/api/admin/turmas" },
   { service: "reservations-service", port: 4004, path: "/api/reservas" },
@@ -161,6 +171,19 @@ async function request(url, token) {
   return fetch(url, { headers, signal: AbortSignal.timeout(5000) });
 }
 
+async function testSessionBoundaries() {
+  for (const route of sessionRoutes) {
+    const direct = `http://${HOST}:${route.port}${route.path}`;
+    const anonymous = await request(direct);
+    assert.equal(anonymous.status, 401, `${route.service} deve exigir sessão em ${route.path}`);
+
+    const throughGateway = `http://${HOST}:3000${route.path}`;
+    const gatewayAnonymous = await request(throughGateway);
+    assert.equal(gatewayAnonymous.status, 401, `Gateway deve exigir sessão em ${route.path}`);
+    process.stdout.write(`[PASS] ${route.service}: sessão obrigatória em ${route.path}\n`);
+  }
+}
+
 async function testAuthorization(users) {
   const studentToken = tokenFor(users.aluno);
   const teacherToken = tokenFor(users.professor);
@@ -194,6 +217,7 @@ async function testAuthorization(users) {
     startServices();
     await Promise.all(services.map(waitForHealth));
     process.stdout.write("[PASS] Saúde dos 10 serviços HTTP\n");
+    await testSessionBoundaries();
     await testAuthorization(users);
     process.stdout.write("[PASS] Autorização entre serviços concluída\n");
   } finally {

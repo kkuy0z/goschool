@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS academico_avisos (
 CREATE TABLE IF NOT EXISTS academico_notificacoes (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   aluno_id BIGINT UNSIGNED NOT NULL,
-  tipo ENUM('risco_recuperacao','aviso_docente') NOT NULL,
+  tipo ENUM('risco_recuperacao','aviso_docente','falta_registrada') NOT NULL,
   disciplina VARCHAR(80) NULL,
   titulo VARCHAR(180) NOT NULL,
   mensagem VARCHAR(1000) NOT NULL,

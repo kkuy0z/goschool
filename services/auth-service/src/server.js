@@ -4079,20 +4079,36 @@ app.put("/api/configuracoes", requireSessionUser, async (req, res) => {
   }
 });
 
-app.get("/api/admin/estoque", requireAdmin, async (_req, res) => {
+app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
+  const periodos = { hoje: 0, semana: 7, mes: 30, ano: 365 };
+  const periodo = Object.prototype.hasOwnProperty.call(periodos, req.query.periodo)
+    ? req.query.periodo
+    : "mes";
+  const categoria = String(req.query.categoria || "todos").trim().slice(0, 80);
+  const periodoSql = periodos[periodo] === 0
+    ? "DATE(m.criado_em)=CURDATE()"
+    : "m.criado_em>=DATE_SUB(NOW(),INTERVAL " + periodos[periodo] + " DAY)";
+  const categoriaSql = categoria === "todos" ? "" : " AND i.categoria=?";
+  const params = categoria === "todos" ? [] : [categoria];
   try {
     const [items] = await pool.execute(
-      "SELECT id,nome,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome",
+      "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome",
     );
     const [moves] = await pool.execute(
-      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.criado_em,i.nome AS item_nome,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE m.criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) ORDER BY m.criado_em DESC LIMIT 100",
+      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " ORDER BY m.criado_em DESC LIMIT 200",
+      params,
     );
     const [mt] = await pool.execute(
-      "SELECT tipo,COALESCE(SUM(quantidade),0) total FROM estoque_movimentos WHERE criado_em>=DATE_SUB(NOW(),INTERVAL 30 DAY) GROUP BY tipo",
+      "SELECT m.tipo,COALESCE(SUM(m.quantidade),0) total FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " GROUP BY m.tipo",
+      params,
     );
     const totals = { entrada: 0, saida: 0, perda: 0 };
     mt.forEach((x) => (totals[x.tipo] = Number(x.total)));
     totals.total = totals.entrada + totals.saida + totals.perda;
+    const [chartRows] = await pool.execute(
+      "SELECT i.id,i.nome,i.unidade,SUM(CASE WHEN m.tipo='entrada' THEN m.quantidade ELSE 0 END) entradas,SUM(CASE WHEN m.tipo='saida' THEN m.quantidade ELSE 0 END) saidas,SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perdas FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " GROUP BY i.id,i.nome,i.unidade ORDER BY i.nome",
+      params,
+    );
     const [w] = await pool.execute(
       "SELECT COALESCE(SUM(alimentos_preparados_kg),0) preparado,COALESCE(SUM(alimentos_descartados_kg),0) descartado FROM desperdicio_registros WHERE data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)",
     );
@@ -4101,6 +4117,9 @@ app.get("/api/admin/estoque", requireAdmin, async (_req, res) => {
       active = items.filter((x) => Boolean(x.ativo));
     return res.json({
       sucesso: true,
+      periodo,
+      categoria,
+      categorias: [...new Set(items.map((x) => x.categoria).filter(Boolean))].sort(),
       itens: items.map((x) => ({
         ...x,
         id: Number(x.id),
@@ -4112,12 +4131,20 @@ app.get("/api/admin/estoque", requireAdmin, async (_req, res) => {
         ...x,
         quantidade: Number(x.quantidade),
       })),
+      graficos: {
+        labels: chartRows.map((x) => x.nome + " (" + x.unidade + ")"),
+        entradas: chartRows.map((x) => Number(x.entradas)),
+        saidas: chartRows.map((x) => Number(x.saidas)),
+        perdas: chartRows.map((x) => Number(x.perdas)),
+        taxaSaida: chartRows.map((x) => Number(x.entradas) > 0 ? Number(((Number(x.saidas) / Number(x.entradas)) * 100).toFixed(1)) : 0),
+        taxaDesperdicio: chartRows.map((x) => Number(x.entradas) > 0 ? Number(((Number(x.perdas) / Number(x.entradas)) * 100).toFixed(1)) : 0),
+      },
       resumo: {
         itens: items.length,
         baixo: active.filter(
           (x) => Number(x.estoque_atual) <= Number(x.estoque_minimo),
         ).length,
-        saldo: active.reduce((s, x) => s + Number(x.estoque_atual), 0),
+        saldo: active.reduce((sum, x) => sum + Number(x.estoque_atual), 0),
         desperdicioPercentual: prep
           ? Number(((discard / prep) * 100).toFixed(1))
           : 0,
@@ -4131,17 +4158,20 @@ app.get("/api/admin/estoque", requireAdmin, async (_req, res) => {
     console.error("[estoque] GET:", e.message);
     return res.status(500).json({
       sucesso: false,
-      erro: "Falha ao consultar estoque. Confira a migração de estoque.",
+      erro: "Falha ao consultar estoque. Confira as migrações de estoque.",
     });
   }
 });
 app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
   const nome = String(req.body?.nome || "").trim(),
+    categoria = String(req.body?.categoria || "outros").trim(),
     unidade = String(req.body?.unidade || "un"),
     min = Number(req.body?.estoque_minimo ?? 0);
   if (
     nome.length < 2 ||
     nome.length > 160 ||
+    !categoria ||
+    categoria.length > 80 ||
     !["kg", "g", "L", "mL", "un", "pacote"].includes(unidade) ||
     !Number.isFinite(min) ||
     min < 0
@@ -4152,8 +4182,8 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
     });
   try {
     const [r] = await pool.execute(
-      "INSERT INTO estoque_itens(nome,unidade,estoque_minimo) VALUES(?,?,?)",
-      [nome, unidade, min],
+      "INSERT INTO estoque_itens(nome,categoria,unidade,estoque_minimo) VALUES(?,?,?,?)",
+      [nome, categoria, unidade, min],
     );
     return res.status(201).json({
       sucesso: true,

@@ -28,7 +28,9 @@
     "start:events": "npm run start --workspace=events-service",
     "workers:dev": "concurrently \"npm run start --workspace=events-service\" \"npm run worker:cardapio --workspace=meals-service\" \"npm run worker:chamada --workspace=academic-service\"",
     "test:infrastructure": "npm run test:infrastructure --workspace=events-service",
-    "test:authorization": "node services/auth-service/scripts/test-authorization.js"
+    "test:authorization": "node services/auth-service/scripts/test-authorization.js",
+    "test:db:bootstrap": "node scripts/test-db-bootstrap.js",
+    "test:e2e": "node scripts/test-e2e.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

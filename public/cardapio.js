@@ -89,9 +89,11 @@ async function carregarCardapioDia() {
 async function carregarCardapioSemanal() {
     try {
         const res = await Auth.apiCall('/api/cardapio/semana');
-        if (!res.ok) throw new Error('Erro ao carregar cardápio semanal');
-
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const detalhe = data.erro || data.message || `HTTP ${res.status}`;
+            throw new Error(`Erro ao carregar cardápio semanal: ${detalhe}`);
+        }
         if (data.sucesso && data.cardapio) {
             renderWeeklyMenu(data.cardapio);
         }
@@ -251,14 +253,15 @@ function renderWeeklyMenu(cardapioSemanal) {
     if (!containers.length) return;
 
     // Ordem dos dias da semana
-    const diasOrdem = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+    const diasOrdem = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
     const diasLabels = {
         'segunda': 'Segunda-feira',
         'terca': 'Terça-feira',
         'quarta': 'Quarta-feira',
         'quinta': 'Quinta-feira',
         'sexta': 'Sexta-feira',
-        'sabado': 'Sábado'
+        'sabado': 'Sábado',
+        'domingo': 'Domingo'
     };
 
     // Obter dia atual

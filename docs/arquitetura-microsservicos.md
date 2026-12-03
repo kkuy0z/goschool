@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O repositório já possui um gateway Express e o serviço `auth-service`, mas as rotas de autenticação, usuários, cardápio, reservas, notificações, configurações, desperdício, estoque e importação DED ainda estão concentradas em `services/auth-service/src/server.js`. A interface está em `public/`.
+O repositório possui dois serviços implantados: `gateway` e `auth-service`. O `auth-service` foi organizado internamente em `infrastructure/`, `notifications/` e `workers/`, mas ainda concentra as rotas HTTP de autenticação, usuários, cardápio, reservas, notificações, configurações, desperdício, estoque e importação DED em `src/server.js`. Portanto, a arquitetura está em uma etapa de transição: a separação de pastas e responsabilidades internas foi iniciada, mas os domínios ainda não são todos microsserviços independentes. A interface PWA permanece em `public/`.
 
 A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes até que cada domínio esteja migrado e validado.
 
@@ -44,7 +44,8 @@ tests/                          # testes unitários e integração
 
 - [x] Criar manifesto, ícone e service worker inicial para o shell público.
 - [ ] Registrar o service worker em todas as páginas HTML servidas.
-- [ ] Separar domínios do backend em serviços independentes e mover dependências.
+- [x] Organizar workers, infraestrutura de mensageria e notificações em módulos internos do auth-service.
+- [ ] Extrair domínios do backend em processos independentes e mover dependências.
 - [ ] Configurar roteamento do gateway para cada serviço.
 - [ ] Adicionar testes de contrato, saúde e integração.
 - [ ] Validar instalação, atualização e funcionamento offline em Edge e Firefox.

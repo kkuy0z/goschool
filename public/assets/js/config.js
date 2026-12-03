@@ -217,7 +217,11 @@
     if (nameEl && name) nameEl.textContent = name;
     const back = document.getElementById("configBack");
     if (back) {
-      const home = { aluno: "/aluno.html", professor: "/professor.html", adm: "/adm.html" };
+      const home = {
+        aluno: "/perfis/aluno/aluno.html",
+        professor: "/perfis/professor/professor.html",
+        adm: "/perfis/administrador/adm.html"
+      };
       back.href = home[currentUser?.tipo] || "/";
     }
     document.getElementById("btn-logout")?.addEventListener("click", () => Auth.logout());

@@ -130,12 +130,14 @@
     setProgress(2);
 
     const started = Date.now();
+    const duration = 5200;
     progressTimer = window.setInterval(() => {
       const elapsed = Date.now() - started;
-      const next = Math.min(94, 2 + 92 * (1 - Math.exp(-elapsed / 2200)));
-      setProgress(next);
-      if (next >= 94) window.clearInterval(progressTimer);
-    }, 90);
+      const ratio = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - ratio, 2);
+      setProgress(2 + 98 * eased);
+      if (ratio >= 1) window.clearInterval(progressTimer);
+    }, 50);
   }
 
   function hide() {

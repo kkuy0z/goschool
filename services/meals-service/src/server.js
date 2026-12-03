@@ -9,7 +9,7 @@ const mysql = require("mysql2/promise");
 const multer = require("multer");
 const XLSX = require("xlsx");
 const amqp = require("amqplib");
-const { enqueueOutboxEvent } = require("../../auth-service/src/infrastructure/messaging/outbox");
+const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.MEALS_PORT || 4006);

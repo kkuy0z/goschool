@@ -12,6 +12,11 @@ Cada pasta em `services/` representa um processo executável e implantável de f
 | `users-service` | 4003 | Cadastro institucional, usuários e turmas | Extraído; requer novo serviço no Render |
 | `reservations-service` | 4004 | Consulta, criação e cancelamento de reservas | Extraído; requer novo serviço no Render |
 | `settings-service` | 4005 | Preferências e alergias do usuário | Extraído; requer novo serviço no Render |
+| `meals-service` | 4006 | Cardápio, alergias alimentares e importação Excel | Extraído; requer novo serviço no Render |
+| `academic-service` | 4007 | DED, notas, frequência, avisos e chamadas | Extraído; requer novo serviço no Render |
+| `operations-service` | 4008 | Estoque e desperdício | Extraído; requer novo serviço no Render |
+| `privacy-service` | 4009 | Solicitações de privacidade e dados LGPD | Extraído; requer novo serviço no Render |
+| `events-service` | Worker | Publicação Outbox para RabbitMQ | Extraído; requer worker dedicado no Render |
 
 ## Estrutura atual
 
@@ -40,6 +45,11 @@ services/
 - `/api/admin/usuarios` e `/api/admin/turmas` são encaminhadas ao `users-service`; as rotas correspondentes foram removidas do `auth-service`.
 - `/api/reservas` e subrotas são encaminhadas ao `reservations-service`; as rotas correspondentes foram removidas do `auth-service`.
 - `/api/configuracoes` e subrotas são encaminhadas ao `settings-service`; as rotas correspondentes foram removidas do `auth-service`.
+- `/api/cardapio` é encaminhada ao `meals-service`; o worker de importações Excel acompanha o domínio.
+- `/api/academico`, `/api/ded`, `/api/professor/dashboard`, `/api/admin/academico` e `/api/usuario/alergias` são encaminhadas ao `academic-service`.
+- `/api/admin/estoque` e `/api/desperdicio` são encaminhadas ao `operations-service`.
+- `/api/privacidade` e `/api/admin/privacidade` são encaminhadas ao `privacy-service`.
+- `events-service` publica a Outbox no RabbitMQ; `academic-service` consome eventos de chamada e `meals-service` processa importações.
 - As demais rotas ainda não extraídas continuam no `auth-service`.
 - Os caminhos públicos foram preservados para não exigir alterações na PWA.
 

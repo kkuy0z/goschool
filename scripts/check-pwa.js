@@ -5,20 +5,20 @@ const root = process.cwd();
 const requiredFiles = [
   "public/manifest.json",
   "public/sw.js",
-  "public/pwa-register.js",
+  "public/assets/js/pwa-register.js",
   "public/icons/pwa.svg",
 ];
 const requiredPages = [
-  "public/inicio.html",
-  "public/login.html",
-  "public/adm.html",
-  "public/aluno.html",
-  "public/professor.html",
-  "public/config.html",
-  "public/reservas.html",
-  "public/cardapio.html",
-  "public/desperdicio.html",
-  "public/estoque.html",
+  "public/perfis/compartilhado/inicio.html",
+  "public/perfis/compartilhado/login.html",
+  "public/perfis/administrador/adm.html",
+  "public/perfis/aluno/aluno.html",
+  "public/perfis/professor/professor.html",
+  "public/perfis/compartilhado/config.html",
+  "public/perfis/compartilhado/reservas.html",
+  "public/perfis/compartilhado/cardapio.html",
+  "public/perfis/administrador/desperdicio.html",
+  "public/perfis/administrador/estoque.html",
 ];
 
 const errors = [];
@@ -34,6 +34,8 @@ try {
 }
 
 if (manifest) {
+  const startPage = path.join(root, "public", String(manifest.start_url || "").replace(/^\\//, ""));
+  if (manifest.start_url && !fs.existsSync(startPage)) errors.push(`Página inicial do manifest não encontrada: ${manifest.start_url}`);
   for (const field of ["name", "short_name", "start_url", "scope", "display", "icons"]) {
     if (!manifest[field] || (Array.isArray(manifest[field]) && !manifest[field].length)) {
       errors.push(`Campo obrigatório ausente no manifest: ${field}`);
@@ -62,7 +64,7 @@ if (fs.existsSync(swPath)) {
   }
 }
 
-const registerPath = path.join(root, "public/pwa-register.js");
+const registerPath = path.join(root, "public/assets/js/pwa-register.js");
 if (fs.existsSync(registerPath)) {
   const register = fs.readFileSync(registerPath, "utf8");
   if (!register.includes('navigator.serviceWorker.register("/sw.js"')) {

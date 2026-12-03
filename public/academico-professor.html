@@ -128,16 +128,6 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
               max="10"
               step=".01"
               required /></label
-          ><label
-            >Média mínima<input
-              id="mediaMinima"
-              type="number"
-              min=".01"
-              max="10"
-              step=".01"
-              value="6"
-              required
-          /></label>
           <label
             >Frequência (%)<input
               id="frequencia"
@@ -148,6 +138,7 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
               required
           /></label>
         </div>
+        <p class="muted">A média mínima definida pela administração é aplicada automaticamente aos alertas de recuperação.</p>
         <h3>Avaliação (opcional)</h3>
         <div class="grid">
           <label
@@ -285,7 +276,6 @@ button[type=submit]{display:inline-flex;align-items:center;justify-content:cente
               disciplina: $("disciplina").value,
               periodoLetivo: $("periodo").value,
               nota: $("nota").value,
-              mediaMinima: $("mediaMinima").value,
               frequenciaPercentual: $("frequencia").value,
               avaliacao: av,
               frequencias,

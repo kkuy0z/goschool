@@ -29,7 +29,10 @@ const privacyTarget = serviceTarget("PRIVACY_SERVICE_URL", "PRIVACY_SERVICE_HOST
 
 app.disable("x-powered-by");
 // Cabeçalhos de segurança sem impor CSP que bloquearia recursos externos já usados pelo frontend.
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+}));
 
 app.get("/health", (_req, res) => {
   res.json({

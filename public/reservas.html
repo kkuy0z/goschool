@@ -441,6 +441,13 @@ html[data-theme="escuro"] .calendar-event.confirmada{background:#153629;border-c
 html[data-theme="escuro"] .calendar-event.pendente{background:#3a2e16;border-color:#6b5429;border-left-color:#d8a63d;color:#ffe2a0}
 html[data-theme="escuro"] .calendar-event.rejeitada,html[data-theme="escuro"] .calendar-event.cancelada,html[data-theme="escuro"] .calendar-event.erro{background:#29323d;border-color:#455363;border-left-color:#8292a3;color:#d4dde7}
 @media(max-width:700px){.reserva-live-card{padding:12px!important}.calendar-grid{grid-template-columns:46px repeat(5,minmax(138px,1fr));min-width:736px}.live-heading{align-items:flex-start;flex-direction:column}}
+
+/* Mais respiro para os horários da lateral, inclusive no primeiro e último horário */
+.calendar-grid{grid-template-columns:64px repeat(5,minmax(145px,1fr))}
+.calendar-time-rail .calendar-time{right:7px;min-width:43px;text-align:right;font-size:.7rem;line-height:18px;white-space:nowrap;transform:translateY(-50%)}
+.calendar-time-rail .calendar-time:first-child{transform:translateY(0)}
+.calendar-time-rail .calendar-time:last-child{transform:translateY(-100%)}
+@media(max-width:700px){.calendar-grid{grid-template-columns:58px repeat(5,minmax(138px,1fr));min-width:796px}.calendar-time-rail .calendar-time{right:6px;font-size:.68rem}}
 </style>
 <style id="live-details-refinement">
 .calendar-event{right:0!important;width:auto!important;margin:0!important;border-radius:0!important;cursor:pointer;appearance:none;-webkit-appearance:none}

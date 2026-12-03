@@ -2407,6 +2407,7 @@ app.get(
             : raw
           : {
               escalaNotas: 10,
+              mediaMinima: 6,
               frequencia: "aulas",
               limiteFaltas: null,
               criteriosRecuperacao: "",
@@ -2432,6 +2433,7 @@ app.put(
         .status(400)
         .json({ sucesso: false, erro: "Configuração inválida." });
     const escalaNotas = Number(c.escalaNotas),
+      mediaMinima = Number(c.mediaMinima ?? 6),
       limiteFaltas =
         c.limiteFaltas === "" || c.limiteFaltas == null
           ? null
@@ -2440,6 +2442,10 @@ app.put(
       return res
         .status(400)
         .json({ sucesso: false, erro: "Escala de notas inválida." });
+    if (!Number.isFinite(mediaMinima) || mediaMinima <= 0 || mediaMinima > 10)
+      return res
+        .status(400)
+        .json({ sucesso: false, erro: "Média mínima inválida. Use um valor entre 0 e 10." });
     if (
       limiteFaltas !== null &&
       (!Number.isInteger(limiteFaltas) ||
@@ -2451,6 +2457,7 @@ app.put(
         .json({ sucesso: false, erro: "Limite de faltas inválido." });
     const configuracao = {
       escalaNotas,
+      mediaMinima,
       frequencia: ["aulas", "periodos", "dias"].includes(c.frequencia)
         ? c.frequencia
         : "aulas",
@@ -3298,8 +3305,8 @@ app.post(
     const disciplina = String(b.disciplina || "").trim();
     const periodo = String(b.periodoLetivo || "").trim();
     const nota = Number(b.nota);
-    const mediaMinima =
-      b.mediaMinima == null || b.mediaMinima === "" ? 6 : Number(b.mediaMinima);
+    let mediaMinima = 6;
+    let risco = false;
     const frequencia = Number(b.frequenciaPercentual);
     const avaliacao =
       b.avaliacao && typeof b.avaliacao === "object" ? b.avaliacao : null;
@@ -3313,9 +3320,6 @@ app.post(
       !Number.isFinite(nota) ||
       nota < 0 ||
       nota > 10 ||
-      !Number.isFinite(mediaMinima) ||
-      mediaMinima <= 0 ||
-      mediaMinima > 10 ||
       !Number.isFinite(frequencia) ||
       frequencia < 0 ||
       frequencia > 100
@@ -3339,10 +3343,21 @@ app.post(
         .status(400)
         .json({ sucesso: false, erro: "Dados da avaliação inválidos." });
     }
-    const risco = nota < mediaMinima || frequencia < 75;
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
+      const [configRows] = await conn.execute(
+        "SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1",
+      );
+      let configuracaoAcademica = configRows[0]?.configuracao || {};
+      if (typeof configuracaoAcademica === "string") {
+        configuracaoAcademica = JSON.parse(configuracaoAcademica);
+      }
+      mediaMinima = Number(configuracaoAcademica.mediaMinima ?? 6);
+      if (!Number.isFinite(mediaMinima) || mediaMinima <= 0 || mediaMinima > 10) {
+        throw new Error("A média mínima institucional está inválida. Peça à administração para revisar as regras acadêmicas.");
+      }
+      risco = nota < mediaMinima || frequencia < 75;
       const [student] =
         req.sessionUser.tipo === "adm"
           ? await conn.execute(

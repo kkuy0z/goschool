@@ -22,6 +22,31 @@ const requiredPages = [
 ];
 
 const errors = [];
+
+function collectHtmlFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) return collectHtmlFiles(entryPath);
+    return entry.isFile() && entry.name.toLowerCase().endsWith(".html") ? [entryPath] : [];
+  });
+}
+
+const profileHtmlFiles = collectHtmlFiles(path.join(root, "public/perfis"));
+for (const file of profileHtmlFiles) {
+  const html = fs.readFileSync(file, "utf8");
+  const relativeFile = path.relative(root, file).replace(/\\\\/g, "/");
+  if (!/<html\\b[^>]*\\blang=["']pt-BR["']/i.test(html)) {
+    errors.push(`Página sem idioma pt-BR declarado: ${relativeFile}`);
+  }
+  if (!/<title\\b[^>]*>\\s*[^<]+\\s*<\\/title>/i.test(html)) {
+    errors.push(`Página sem título HTML válido: ${relativeFile}`);
+  }
+  if (/<title\\b[^>]*>\\s*GOSchool/i.test(html)) {
+    errors.push(`Padronize a marca no título para GoSchool: ${relativeFile}`);
+  }
+}
+
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(root, file))) errors.push(`Arquivo obrigatório ausente: ${file}`);
 }

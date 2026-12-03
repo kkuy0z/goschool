@@ -331,10 +331,44 @@ html[data-theme="escuro"] .reserva-tabs{background:#111923!important;border-colo
  .reserva-head .btn-secondary,.reserva-head .btn-primary{flex:1 1 0!important;justify-content:center!important}
 }
 </style>
+
+<style>
+/* Agenda de reservas em formato de tabela */
+.reserva-live-card{padding:18px 20px!important}
+.reserva-live-card .live-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid #e4edf4
+}
+.reserva-live-card .live-heading h2{margin:0!important;font-size:1.12rem!important;font-weight:800!important}
+.reserva-live-card .live-heading p{margin:4px 0 0;color:#71869a;font-size:.82rem}
+.reserva-live-card .live-indicator{
+ display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+ padding:6px 10px;border:1px solid #ccefe1;border-radius:20px;
+ background:#effbf5;color:#18794e;font-size:.75rem;font-weight:700
+}
+.reserva-live-card .live-indicator i{width:7px;height:7px;border-radius:50%;background:#20b982;box-shadow:0 0 0 3px #20b98222}
+.live-reservations-table{min-width:780px!important;border-collapse:separate!important;border-spacing:0!important}
+.live-reservations-table thead th{position:sticky;top:0;z-index:1;background:#edf6fc!important;padding:11px 13px!important}
+.live-reservations-table tbody tr:nth-child(even) td{background:#f8fbfd}
+.live-reservations-table tbody tr:hover td{background:#eef7fc!important}
+.live-reservations-table tbody td{padding:12px 13px!important;vertical-align:middle}
+.live-reservations-table tbody td:first-child{font-weight:700;color:#254d6d}
+.live-reservations-table .table-empty{padding:30px!important;text-align:center}
+html[data-theme="escuro"] .reserva-live-card .live-heading{border-color:#303b49}
+html[data-theme="escuro"] .reserva-live-card .live-heading p{color:#aebccc}
+html[data-theme="escuro"] .reserva-live-card .live-indicator{background:#123326;color:#9be3bf;border-color:#24563e}
+html[data-theme="escuro"] .live-reservations-table tbody tr:nth-child(even) td{background:#19212b!important}
+html[data-theme="escuro"] .live-reservations-table tbody tr:hover td{background:#202a36!important}
+@media(max-width:700px){
+ .reserva-live-card{padding:14px 12px!important}
+ .reserva-live-card .live-heading{align-items:flex-start;flex-direction:column}
+ .reserva-live-card .live-heading h2{font-size:1rem!important}
+}
+</style>
 </head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
-<main class="reserva-body"><div class="reserva-toolbar-compact"><span id="hello">Suas reservas</span><div class="reserva-filter-tools"><label for="filterResource">Espaço</label><select class="form-select" id="filterResource"><option value="">Todos os espaços</option></select><button class="btn-secondary" id="refresh" type="button">↻ Atualizar</button></div></div><nav class="reserva-tabs" role="tablist" aria-label="Abas de reservas"><button class="reserva-tab active" id="tabMine" type="button" role="tab" aria-selected="true" aria-controls="panelMine">Minhas reservas</button><button class="reserva-tab" id="tabLive" type="button" role="tab" aria-selected="false" aria-controls="panelLive">Agenda da escola <span class="live-dot"></span></button></nav><div class="reserva-sections"><section id="panelMine" class="reserva-panel" role="tabpanel" aria-labelledby="tabMine"><section class="reserva-table-card"><h2>Minhas próximas solicitações</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="mineRows"><tr><td colspan="6" class="table-empty">Carregando…</td></tr></tbody></table></div></section></section><section id="panelLive" class="reserva-panel" role="tabpanel" aria-labelledby="tabLive" hidden><section class="reserva-table-card"><h2>Próximas reservas da escola</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="weekRows"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></section><p class="live-note"><span></span> A agenda é atualizada automaticamente.</p></section></div>
+<main class="reserva-body"><div class="reserva-toolbar-compact"><span id="hello">Suas reservas</span><div class="reserva-filter-tools"><label for="filterResource">Espaço</label><select class="form-select" id="filterResource"><option value="">Todos os espaços</option></select><button class="btn-secondary" id="refresh" type="button">↻ Atualizar</button></div></div><nav class="reserva-tabs" role="tablist" aria-label="Abas de reservas"><button class="reserva-tab active" id="tabMine" type="button" role="tab" aria-selected="true" aria-controls="panelMine">Minhas reservas</button><button class="reserva-tab" id="tabLive" type="button" role="tab" aria-selected="false" aria-controls="panelLive">Reservas Ao Vivo <span class="live-dot"></span></button></nav><div class="reserva-sections"><section id="panelMine" class="reserva-panel" role="tabpanel" aria-labelledby="tabMine"><section class="reserva-table-card"><h2>Minhas próximas solicitações</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="mineRows"><tr><td colspan="6" class="table-empty">Carregando…</td></tr></tbody></table></div></section></section><section id="panelLive" class="reserva-panel" role="tabpanel" aria-labelledby="tabLive" hidden><section class="reserva-table-card reserva-live-card"><div class="live-heading"><div><h2>Reservas Ao Vivo</h2><p>Acompanhe os espaços reservados e as atividades programadas pela escola.</p></div><span class="live-indicator"><i></i> Atualização automática</span></div><div class="table-scroll"><table class="reservas-table live-reservations-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="weekRows"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></section><p class="live-note"><span></span> A agenda é atualizada automaticamente.</p></section></div>
 
 </main></section>
 <div class="reserva-modal" id="modal" hidden><section class="reserva-modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><header class="reserva-modal-head"><h2 id="modalTitle">Pedir um espaço</h2><button class="modal-close" id="close" type="button" aria-label="Fechar">×</button></header><form id="form"><div class="reserva-form"><label class="wide">Espaço *<select class="form-select" id="resource" required><option value="">Selecione</option></select></label><label class="wide">Para que será usado? *<input class="form-input" id="titleInput" required maxlength="180"></label><label>Data da reserva *<input class="form-input" id="reserveDate" type="date" required></label><label>Turno *<select class="form-select" id="shift" required><option value="">Selecione</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label><div class="wide"><strong>Horários escolares *</strong><p id="periodHelp" class="slot-hint">Clique nos cards para selecionar um ou mais horários.</p></div><div class="wide" id="slotBoard" aria-live="polite"></div><label class="wide">Detalhes (opcional)<textarea class="form-input" id="purpose" rows="3" maxlength="4000"></textarea></label><div class="wide" id="message" role="alert"></div></div><footer class="reserva-modal-foot"><button class="btn-secondary" id="dismiss" type="button">Fechar</button><button class="btn-primary" id="submit" type="submit">Enviar pedido</button></footer></form></section></div>

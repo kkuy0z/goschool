@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\" \"npm run dev --workspace=notifications-service\" \"npm run dev --workspace=users-service\" \"npm run dev --workspace=reservations-service\" \"npm run dev --workspace=settings-service\" \"npm run dev --workspace=meals-service\" \"npm run dev --workspace=academic-service\" \"npm run dev --workspace=operations-service\" \"npm run dev --workspace=privacy-service\" \"npm run dev --workspace=events-service\" \"npm run worker:cardapio --workspace=meals-service\" \"npm run worker:chamada --workspace=academic-service\"",
-    "start": "npm run start --workspace=gateway",
+    "start": "docker compose up --build",
     "start:auth": "npm run start --workspace=auth-service",
     "lint": "npx --yes eslint@9 .",
     "check:syntax": "node scripts/check-syntax.js",
@@ -30,7 +30,10 @@
     "test:infrastructure": "npm run test:infrastructure --workspace=events-service",
     "test:authorization": "node services/auth-service/scripts/test-authorization.js",
     "test:db:bootstrap": "node scripts/test-db-bootstrap.js",
-    "test:e2e": "node scripts/test-e2e.js"
+    "test:e2e": "node scripts/test-e2e.js",
+    "stop": "docker compose down",
+    "logs": "docker compose logs --tail=100 -f",
+    "status": "docker compose ps"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

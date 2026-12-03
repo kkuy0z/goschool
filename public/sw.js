@@ -1,10 +1,12 @@
-const CACHE_NAME = "goschool-shell-v2";
+const CACHE_NAME = "goschool-shell-v3";
 const APP_SHELL = [
   "/",
   "/inicio.html",
   "/login.html",
   "/manifest.webmanifest",
   "/icons/goschool.svg",
+  "/icons/pwa.svg",
+  "/logo-simplificada.png",
   "/design-system.css",
   "/global-theme.css",
   "/auth.js",

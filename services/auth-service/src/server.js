@@ -1817,6 +1817,86 @@ app.get(
   },
 );
 
+
+app.get("/api/cardapio/admin/alunos", exigirAdminCardapio, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 ORDER BY nome",
+    );
+    return res.json({ sucesso: true, alunos: rows });
+  } catch (e) {
+    console.error("[cardapio] alunos para restrições:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os alunos." });
+  }
+});
+
+app.get("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async (req, res) => {
+  const alunoId = Number(req.params.id);
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0)
+    return res.status(400).json({ sucesso: false, erro: "Aluno inválido." });
+  try {
+    const [alunos] = await pool.execute(
+      "SELECT id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",
+      [alunoId],
+    );
+    if (!alunos.length) return res.status(404).json({ sucesso: false, erro: "Aluno não encontrado." });
+    const [rows] = await pool.execute(
+      "SELECT r.id,r.nome,ur.observacao FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1 ORDER BY r.nome",
+      [alunoId],
+    );
+    return res.json({ sucesso: true, restricoes: rows });
+  } catch (e) {
+    console.error("[cardapio] restrições do aluno:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar as restrições do aluno." });
+  }
+});
+
+app.put("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async (req, res) => {
+  const alunoId = Number(req.params.id);
+  const ids = Array.isArray(req.body?.restricaoIds) ? req.body.restricaoIds.map(Number) : null;
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0 || !ids ||
+      ids.some((id) => !Number.isSafeInteger(id) || id <= 0))
+    return res.status(400).json({ sucesso: false, erro: "Informe um aluno e restrições válidos." });
+  const uniqueIds = [...new Set(ids)];
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [alunos] = await conn.execute(
+      "SELECT id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 FOR UPDATE",
+      [alunoId],
+    );
+    if (!alunos.length) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso: false, erro: "Aluno não encontrado." });
+    }
+    if (uniqueIds.length) {
+      const [validas] = await conn.execute(
+        "SELECT id FROM restricoes_alimentares WHERE ativo=1 AND id IN (" + uniqueIds.map(() => "?").join(",") + ")",
+        uniqueIds,
+      );
+      if (validas.length !== uniqueIds.length) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso: false, erro: "Uma ou mais restrições não estão disponíveis." });
+      }
+    }
+    await conn.execute("DELETE FROM usuario_restricoes WHERE usuario_id=?", [alunoId]);
+    for (const restricaoId of uniqueIds) {
+      await conn.execute(
+        "INSERT INTO usuario_restricoes(usuario_id,restricao_id) VALUES(?,?)",
+        [alunoId, restricaoId],
+      );
+    }
+    await conn.commit();
+    return res.json({ sucesso: true, mensagem: "Restrições do aluno atualizadas.", restricaoIds: uniqueIds });
+  } catch (e) {
+    await conn.rollback();
+    console.error("[cardapio] salvar restrições do aluno:", e.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível salvar as restrições do aluno." });
+  } finally {
+    conn.release();
+  }
+});
+
 app.post(
   "/api/cardapio/admin/restricoes",
   exigirAdminCardapio,

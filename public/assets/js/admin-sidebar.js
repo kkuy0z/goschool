@@ -13,7 +13,7 @@
     ["/perfis/compartilhado/config.html","⚙","Configurações"]
   ];
   const path = location.pathname;
-  // A sidebar compartilhada só é permitida nas três páginas do painel.
+  // A sidebar administrativa é exibida apenas nas páginas que usam este layout.
   const paginasComSidebar = [
     "/perfis/administrador/adm.html",
     "/perfis/administrador/usuarios.html",

@@ -282,7 +282,10 @@ app.use((req, _res, next) => {
 
   // Imagens, fontes e mídias continuam na raiz pública; corrige caminhos relativos
   // que passaram a ser resolvidos a partir dos novos diretórios de perfil.
-  if (pathname.startsWith("/perfis/")) {
+  // Nunca reescreve páginas HTML canônicas: elas precisam ser servidas
+  // diretamente de public/perfis, inclusive a start_url do manifest PWA.
+  // A compatibilidade de caminhos relativos antigos fica restrita a assets.
+  if (pathname.startsWith("/perfis/") && !pathname.toLowerCase().endsWith(".html")) {
     const relativePath = pathname.split("/").slice(3).join("/");
     if (relativePath && !relativePath.split("/").includes("..")) {
       req.url = "/" + relativePath + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");

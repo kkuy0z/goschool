@@ -5,7 +5,7 @@ Este inventário foi levantado a partir das rotas atualmente registradas em `ser
 | Domínio | Rotas atuais | Serviço de destino |
 | --- | --- | --- |
 | Identidade e sessão | `/auth/google/callback`, `/api/auth/config`, `/api/me`, `/api/logout` | `auth-service` |
-| Usuários e turmas | `/api/admin/usuarios`, `/api/admin/turmas` | `users-service` |
+| Usuários e turmas | `/api/admin/usuarios`, `/api/admin/turmas` | `users-service` (extraído) |
 | Cardápio e worker | `/api/cardapio/*` | `meals-service` |
 | Reservas | `/api/reservas/*` | `reservations-service` |
 | Notificações | `/api/notificacoes/*` | `notifications-service` |
@@ -15,10 +15,10 @@ Este inventário foi levantado a partir das rotas atualmente registradas em `ser
 
 ## Ordem sugerida
 
-1. Extrair primeiro o cardápio, pois já possui worker dedicado.
+1. Extrair cardápio, pois já possui worker dedicado.
 2. Extrair reservas e notificações com seus contratos HTTP e testes.
 3. Extrair configurações, desperdício e estoque.
-4. Extrair usuários/turmas e importação DED.
+4. Extrair importação DED (usuários/turmas já extraídos).
 5. Manter autenticação no serviço de identidade; depois disso, remover do monólito apenas as rotas já migradas.
 6. Só então remover dependências do serviço antigo e dividir as configurações de execução.
 

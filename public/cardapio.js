@@ -43,7 +43,7 @@ async function inicializarCardapio() {
 // Configurar abas do menu lateral
 function configurarAbas() {
     const role = String(currentUserRole || 'ALUNO').toLowerCase();
-    document.querySelectorAll('.menu-item[data-auth-role]').forEach(item => {
+    document.querySelectorAll('[data-auth-role]').forEach(item => {
         const permitted = item.dataset.authRole.split(',').map(value => value.trim().toLowerCase());
         item.hidden = !permitted.includes(role);
     });
@@ -87,18 +87,28 @@ async function carregarCardapioDia() {
 
 // Carregar cardápio semanal via API
 async function carregarCardapioSemanal() {
+    const containers = [document.getElementById('weeklyMenuContainer'), document.getElementById('weeklyMenuPreview')].filter(Boolean);
+    containers.forEach(container => {
+        container.innerHTML = '<div class="empty-state"><p>Carregando cardápio semanal...</p></div>';
+    });
     try {
-        const res = await Auth.apiCall('/api/cardapio/semana');
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            const detalhe = data.erro || data.message || `HTTP ${res.status}`;
-            throw new Error(`Erro ao carregar cardápio semanal: ${detalhe}`);
+        const response = await Auth.apiCall('/api/cardapio/semana');
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.sucesso || !data.cardapio) {
+            throw new Error(data.erro || data.message || ('HTTP ' + response.status));
         }
-        if (data.sucesso && data.cardapio) {
-            renderWeeklyMenu(data.cardapio);
-        }
-    } catch (err) {
-        console.error('[Cardápio] Erro ao carregar cardápio semanal:', err);
+        renderWeeklyMenu(data.cardapio);
+    } catch (error) {
+        console.error('[Cardápio] Erro ao carregar cardápio semanal:', error);
+        containers.forEach(container => {
+            container.innerHTML = '';
+            const state = document.createElement('div');
+            state.className = 'empty-state';
+            const message = document.createElement('p');
+            message.textContent = error.message || 'Não foi possível carregar o cardápio semanal.';
+            state.append(message);
+            container.append(state);
+        });
     }
 }
 

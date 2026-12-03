@@ -384,6 +384,7 @@ async function cleanup() {
     try {
       await db.execute("DELETE FROM reservas WHERE titulo='Reserva CI E2E'");
       await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
+      await db.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao='Teste CI E2E'");
@@ -394,6 +395,10 @@ async function cleanup() {
       if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
       if (student?.id) await db.execute("UPDATE usuarios SET turma_id=NULL WHERE id=?", [student.id]);
       if (turmaId) await db.execute("DELETE FROM turmas WHERE id=?", [turmaId]);
+      await db.execute(
+        "DELETE FROM usuarios WHERE email IN (?,?,?)",
+        ["ci-e2e-admin@goschool.test", "ci-e2e-teacher@goschool.test", "ci-e2e-student@goschool.test"],
+      );
       await db.end();
     } catch (error) {
       console.error("[WARN] Limpeza de fixtures:", error.message);

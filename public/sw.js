@@ -3,7 +3,7 @@ const APP_SHELL = [
   "/",
   "/inicio.html",
   "/login.html",
-  "/manifest.webmanifest",
+  "/manifest.json",
   "/icons/goschool.svg",
   "/icons/pwa.svg",
   "/logo-simplificada.png",

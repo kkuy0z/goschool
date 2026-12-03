@@ -45,7 +45,7 @@ async function testRabbitMQ() {
   const queue = `goschool.integration.${randomUUID()}`;
 
   try {
-    await channel.assertQueue(queue, { durable: false, autoDelete: true });
+    await channel.assertQueue(queue, { durable: false, exclusive: true, autoDelete: true });
     const received = new Promise((resolve, reject) => {
       const timeout = setTimeout(
         () => reject(new Error("Timeout aguardando mensagem RabbitMQ")),

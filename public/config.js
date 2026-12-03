@@ -732,6 +732,7 @@
         if (!response.ok || data.sucesso === false) throw new Error(data.erro || "Não foi possível carregar as regras acadêmicas.");
         const cfg = data.configuracao || {};
         el("academicoEscala").value = cfg.escalaNotas ?? 10;
+        el("academicoMediaMinima").value = cfg.mediaMinima ?? 6;
         el("academicoFreq").value = cfg.frequencia || "aulas";
         el("academicoLimite").value = cfg.limiteFaltas ?? "";
         el("academicoRec").value = cfg.criteriosRecuperacao || "";
@@ -745,6 +746,7 @@
       if (button) button.disabled = true;
       const configuracao = {
         escalaNotas: el("academicoEscala").value,
+        mediaMinima: el("academicoMediaMinima").value,
         frequencia: el("academicoFreq").value,
         limiteFaltas: el("academicoLimite").value,
         criteriosRecuperacao: el("academicoRec").value,

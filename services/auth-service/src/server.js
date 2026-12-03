@@ -19,6 +19,7 @@ const { enqueueOutboxEvent } = require("./outbox");
 const { startOutboxWorker } = require("./outbox-worker");
 const { startChamadaConsumer } = require("./chamada-consumer");
 const { OAuth2Client } = require("google-auth-library");
+const pushNotifications = require("./push-notifications");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.AUTH_PORT || 4001);
@@ -3673,6 +3674,45 @@ app.patch("/api/academico/notificacoes/:id/lida", async (req, res) => {
     return res
       .status(401)
       .json({ sucesso: false, erro: "Faça login para continuar." });
+  }
+});
+
+/* Inscrição de dispositivos para receber avisos mesmo com o site fechado. */
+app.get("/api/notificacoes/push/public-key", requireSessionUser, (_req, res) => {
+  const publicKey = pushNotifications.getPublicKey();
+  if (!publicKey) return res.status(503).json({ sucesso: false, erro: "Notificações automáticas ainda não foram configuradas." });
+  return res.json({ sucesso: true, publicKey });
+});
+
+app.post("/api/notificacoes/push/subscribe", requireSessionUser, async (req, res) => {
+  const subscription = req.body?.subscription;
+  const endpoint = String(subscription?.endpoint || "");
+  const p256dh = String(subscription?.keys?.p256dh || "");
+  const auth = String(subscription?.keys?.auth || "");
+  if (!endpoint.startsWith("https://") || endpoint.length > 2048 || !p256dh || !auth || p256dh.length > 255 || auth.length > 255) {
+    return res.status(400).json({ sucesso: false, erro: "Inscrição do navegador inválida." });
+  }
+  try {
+    await pool.execute(
+      "INSERT INTO notificacoes_push_dispositivos (usuario_id,endpoint,p256dh,auth,ativo) VALUES (?,?,?,?,1) ON DUPLICATE KEY UPDATE usuario_id=VALUES(usuario_id),p256dh=VALUES(p256dh),auth=VALUES(auth),ativo=1",
+      [req.sessionUser.id, endpoint, p256dh, auth],
+    );
+    return res.json({ sucesso: true });
+  } catch (error) {
+    console.error("[push] subscription:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível ativar os avisos neste dispositivo." });
+  }
+});
+
+app.delete("/api/notificacoes/push/subscribe", requireSessionUser, async (req, res) => {
+  const endpoint = String(req.body?.endpoint || "");
+  if (!endpoint || endpoint.length > 2048) return res.status(400).json({ sucesso: false, erro: "Dispositivo inválido." });
+  try {
+    await pool.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=? AND endpoint=?", [req.sessionUser.id, endpoint]);
+    return res.json({ sucesso: true });
+  } catch (error) {
+    console.error("[push] unsubscribe:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível desativar os avisos neste dispositivo." });
   }
 });
 

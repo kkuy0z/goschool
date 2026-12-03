@@ -3734,6 +3734,25 @@ app.delete("/api/notificacoes/push/subscribe", requireSessionUser, async (req, r
   }
 });
 
+app.post("/api/notificacoes/push/test", requireSessionUser, async (req, res) => {
+  if (!pushNotifications.getPublicKey()) {
+    return res.status(503).json({ sucesso: false, erro: "Os avisos automáticos ainda não foram configurados." });
+  }
+  try {
+    await pushNotifications.sendToUser(pool, req.sessionUser.id, {
+      title: "GoSchool",
+      body: "Os avisos automáticos estão funcionando neste dispositivo.",
+      tag: "goschool-push-test",
+      url: "/config.html"
+    });
+    return res.json({ sucesso: true });
+  } catch (error) {
+    console.error("[push] test:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível enviar o aviso de teste." });
+  }
+});
+
+
 /* Notificações persistentes: cada usuário só consulta e altera as próprias. */
 app.get("/api/notificacoes", requireSessionUser, async (req, res) => {
   try {

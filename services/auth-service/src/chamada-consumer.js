@@ -1,4 +1,5 @@
 const amqp = require("amqplib");
+const pushNotifications = require("./push-notifications");
 
 const QUEUE = process.env.RABBITMQ_OUTBOX_QUEUE || "goschool.academico.events";
 
@@ -76,13 +77,29 @@ async function processarMensagem(pool, channel, message) {
     return;
   }
 
-  if (evento.eventType !== "academico.chamada.registrada") {
-    channel.ack(message);
-    return;
-  }
-
   try {
-    await registrarFaltas(pool, evento);
+    if (evento.eventType === "notificacao.push.solicitada") {
+      const dados = evento.data || {};
+      const usuarioId = Number(dados.usuarioId);
+      if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0 || !dados.titulo || !dados.mensagem) {
+        throw new Error("Evento de notificação sem destinatário ou conteúdo válido.");
+      }
+      // A notificação já está persistida no MySQL pela transação de origem.
+      // O push é complementar: falhas não removem o aviso da central interna.
+      await pushNotifications.sendToUser(pool, usuarioId, {
+        title: String(dados.titulo).slice(0, 180),
+        body: String(dados.mensagem).slice(0, 1000),
+        tag: String(dados.tag || evento.eventId).slice(0, 190),
+        url: String(dados.url || "/aluno.html"),
+      });
+      channel.ack(message);
+      return;
+    }
+
+    if (evento.eventType === "academico.chamada.registrada") {
+      await registrarFaltas(pool, evento);
+    }
+    // Eventos que não pertencem a este consumidor são confirmados sem ação.
     channel.ack(message);
   } catch (error) {
     console.error(

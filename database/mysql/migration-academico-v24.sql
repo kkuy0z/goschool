@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS desempenho_academico (
   professor_id BIGINT UNSIGNED NOT NULL,
   disciplina VARCHAR(80) NOT NULL,
   nota DECIMAL(6,2) NOT NULL,
-  media_minima DECIMAL(6,2) NOT NULL DEFAULT 60.00,
+  media_minima DECIMAL(6,2) NOT NULL DEFAULT 6.00,
   frequencia_percentual DECIMAL(5,2) NOT NULL DEFAULT 100.00,
   risco_recuperacao BOOLEAN NOT NULL DEFAULT FALSE,
   periodo_letivo VARCHAR(20) NOT NULL,

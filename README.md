@@ -18,31 +18,35 @@ O Gateway é a única entrada HTTP pública. Os serviços são separados por dom
 
 Três workers processam a Outbox, as importações do cardápio e os eventos de chamada. Consulte [services/README.md](services/README.md) e [docs/arquitetura-microsservicos.md](docs/arquitetura-microsservicos.md) para detalhes de rotas, serviços e implantação.
 
-## Requisitos locais
+## Requisitos para executar em outro computador
 
-- Node.js 22 ou superior
-- MySQL 8
-- RabbitMQ 4
-- Credenciais de OAuth do Google para testar o login institucional
+- Node.js 22 ou superior (inclui npm).
+- Acesso à internet.
+- Uma instância MySQL acessível pela rede (por exemplo, Railway).
+- Uma instância RabbitMQ acessível pela rede (por exemplo, CloudAMQP).
+- Credenciais OAuth do Google para testar o login institucional.
+
+**Não é necessário instalar Docker, MySQL ou RabbitMQ no computador de demonstração** quando o banco e a fila já estiverem hospedados. O computador precisa apenas do Node.js/npm e de um arquivo `.env` apontando para os serviços remotos.
 
 ## Configuração
 
 1. Copie `.env.example` para `.env`.
-2. Configure as credenciais MySQL, `JWT_SECRET`, `RABBITMQ_URL`, Google OAuth e as chaves VAPID para Web Push.
-3. Instale os workspaces na raiz:
+2. Substitua todos os valores de exemplo pelas credenciais reais do MySQL hospedado, RabbitMQ hospedado, `JWT_SECRET`, Google OAuth e chaves VAPID.
+3. Não compartilhe nem envie o arquivo `.env` ao GitHub. Ele contém credenciais privadas.
+4. Instale todos os workspaces na raiz:
 
 ```bash
 npm ci
 ```
 
-4. Prepare o banco de desenvolvimento aplicando o schema e as migrações correspondentes ao ambiente.
-5. Inicie os dez serviços HTTP e os três workers:
+5. Prepare o banco aplicando o schema e as migrações correspondentes ao ambiente.
+6. Inicie os dez serviços HTTP e os três workers:
 
 ```bash
 npm run dev
 ```
 
-O Gateway fica na porta 3000. Os serviços internos usam as portas 4001 a 4009. Todos devem compartilhar o mesmo segredo JWT e as configurações de MySQL/RabbitMQ.
+O Gateway fica na porta 3000. Os serviços internos usam as portas 4001 a 4009. Todos devem compartilhar o mesmo segredo JWT e as configurações de MySQL/RabbitMQ. Para acessar a demonstração em outro computador, basta executar o mesmo procedimento nesse computador e usar o endereço de rede do computador que está hospedando o Gateway; os serviços remotos de banco e fila não precisam ser instalados novamente.
 
 ## Testes automatizados
 

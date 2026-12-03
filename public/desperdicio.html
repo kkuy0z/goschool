@@ -596,7 +596,7 @@
                 return alpha >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
             }
 
-            const rgb = valor.match(/^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+            const rgb = valor.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
             if (rgb) {
                 return alpha >= 1
                     ? `rgb(${rgb[1]}, ${rgb[2]}, ${rgb[3]})`

@@ -498,11 +498,25 @@
   }
 
   function initPrivacy() {
-    const status = document.getElementById("privacidadeStatus");
+    const status = document.getElementById("privacidadeFeedback");
+    const formStatus = document.getElementById("privacidadeStatus");
     const history = document.getElementById("privacidadeHistorico");
     const exportButton = document.getElementById("btnExportarDados");
     const form = document.getElementById("formPrivacidade");
+    const privacyModal = document.getElementById("modalSolicitacaoPrivacidade");
+    const openPrivacyModal = document.getElementById("btnAbrirSolicitacaoPrivacidade");
+    const cancelPrivacyModal = document.getElementById("btnCancelarSolicitacaoPrivacidade");
     const say = (message) => { if (status) status.textContent = message; };
+    const sayForm = (message) => { if (formStatus) formStatus.textContent = message; };
+
+    openPrivacyModal?.addEventListener("click", () => {
+      sayForm("");
+      privacyModal?.showModal();
+    });
+    cancelPrivacyModal?.addEventListener("click", () => privacyModal?.close());
+    privacyModal?.addEventListener("click", (event) => {
+      if (event.target === privacyModal) privacyModal.close();
+    });
 
     exportButton?.addEventListener("click", async () => {
       exportButton.disabled = true;
@@ -594,7 +608,7 @@
       const tipo = document.getElementById("privacidadeTipo")?.value;
       const descricao = document.getElementById("privacidadeDescricao")?.value.trim() || "";
       if (descricao.length < 10 || descricao.length > 2000) {
-        say("Descreva o pedido em pelo menos 10 caracteres.");
+        sayForm("Descreva o pedido em pelo menos 10 caracteres.");
         return;
       }
       if (button) button.disabled = true;
@@ -607,9 +621,10 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível registrar o pedido.");
         form.reset();
+        privacyModal?.close();
         say(data.mensagem || "Solicitação registrada.");
         await loadRequests();
-      } catch (error) { say(error.message || "Erro ao registrar solicitação."); }
+      } catch (error) { sayForm(error.message || "Erro ao registrar solicitação."); }
       finally { if (button) button.disabled = false; }
     });
     loadRequests();

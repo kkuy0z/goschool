@@ -17,11 +17,14 @@ O backend envia avisos pelo Web Push quando registra:
 
 Execute no banco MySQL usado pelo GoSchool, caso ainda não tenham sido aplicadas:
 
-1. `database/mysql/migration-academico-v24.sql` — tabelas de desempenho, avisos e notificações acadêmicas.
-2. `database/mysql/migration-rabbitmq-outbox.sql` — fila de saída transacional exigida pelo RF17.
-3. `database/mysql/migration-notificacoes-push.sql` — inscrições dos navegadores.
+1. `database/mysql/migration-notificacoes.sql` — central interna de notificações.
+2. `database/mysql/migration-academico-v24.sql` — tabelas de desempenho, avisos e notificações acadêmicas.
+3. `database/mysql/migration-rabbitmq-outbox.sql` — fila de saída transacional exigida pelo RF17.
+4. `database/mysql/migration-notificacoes-push.sql` — inscrições dos navegadores.
 
-A tabela `notificacoes` existente continua sendo usada para alertas alimentares; `academico_notificacoes` armazena alertas de recuperação e avisos docentes. A tabela de push guarda apenas as inscrições dos dispositivos.
+Se a migração acadêmica v2.4 já foi executada antes desta atualização, execute também `database/mysql/migration-academico-notificacoes-faltas.sql` para atualizar os tipos aceitos pela tabela acadêmica.
+
+A tabela `notificacoes` armazena alertas alimentares; `academico_notificacoes` armazena alertas de recuperação, avisos docentes e registros de falta. A tabela de push guarda apenas as inscrições dos dispositivos.
 
 ## 2. Chaves VAPID
 

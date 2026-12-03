@@ -124,6 +124,7 @@
                                     Salvando...
                                 </span>
                             </button>
+                            <button type="button" class="btn-secondary" id="btnAbrirSolicitacaoPrivacidade">Solicitar correção de dados</button>
                             <button type="button" class="btn-danger" id="btnExcluirConta">Encerrar conta</button>
                         </div>
                     </form>
@@ -141,26 +142,37 @@
                     </div>
                 </dialog>
 
+                <dialog id="modalSolicitacaoPrivacidade" class="account-close-modal" aria-labelledby="modalSolicitacaoPrivacidadeTitulo">
+                    <div class="account-close-modal-content">
+                        <h2 id="modalSolicitacaoPrivacidadeTitulo">Solicitação de correção de dados</h2>
+                        <p>Descreva quais dados pessoais estão incorretos e informe como devem ser corrigidos. A solicitação será encaminhada à instituição para análise.</p>
+                        <form id="formPrivacidade" class="config-form" novalidate>
+                            <div class="form-group">
+                                <label class="form-label" for="privacidadeTipo">Tipo de solicitação</label>
+                                <select class="form-select" id="privacidadeTipo" required>
+                                    <option value="correcao">Correção de dados</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="privacidadeDescricao">Descreva o pedido</label>
+                                <textarea class="form-textarea" id="privacidadeDescricao" rows="4" minlength="10" maxlength="2000" required placeholder="Informe quais dados pessoais estão incorretos e como devem ser corrigidos."></textarea>
+                            </div>
+                            <p id="privacidadeStatus" class="config-section-desc" role="status" aria-live="polite"></p>
+                            <div class="account-close-modal-actions">
+                                <button type="button" class="btn-secondary" id="btnCancelarSolicitacaoPrivacidade">Cancelar</button>
+                                <button type="submit" class="btn-primary" id="btnEnviarPrivacidade">Registrar solicitação</button>
+                            </div>
+                        </form>
+                    </div>
+                </dialog>
+
             <section class="config-section" aria-labelledby="privacidade-title">
                 <header class="config-section-header"><h2 id="privacidade-title">Privacidade e dados pessoais</h2></header>
                 <p class="config-section-desc">Consulte uma cópia dos dados disponíveis neste serviço ou registre uma solicitação de correção de dados. Para encerrar sua conta, utilize a opção específica acima.</p>
                 <div class="form-actions">
                     <button type="button" class="btn-secondary" id="btnExportarDados">Baixar meus dados</button>
                 </div>
-                <form id="formPrivacidade" class="config-form" novalidate>
-                    <div class="form-group">
-                        <label class="form-label" for="privacidadeTipo">Tipo de solicitação</label>
-                        <select class="form-select" id="privacidadeTipo" required>
-                            <option value="correcao">Correção de dados</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="privacidadeDescricao">Descreva o pedido</label>
-                        <textarea class="form-textarea" id="privacidadeDescricao" rows="4" minlength="10" maxlength="2000" required placeholder="Informe quais dados pessoais estão incorretos e como devem ser corrigidos."></textarea>
-                    </div>
-                    <div class="form-actions"><button type="submit" class="btn-primary" id="btnEnviarPrivacidade">Registrar solicitação</button></div>
-                    <p id="privacidadeStatus" class="config-section-desc" role="status" aria-live="polite"></p>
-                </form>
+                <p id="privacidadeFeedback" class="config-section-desc" role="status" aria-live="polite"></p>
                 <div class="config-section-desc" id="privacidadeHistorico" aria-live="polite">Carregando solicitações...</div>
             </section>
             </div>

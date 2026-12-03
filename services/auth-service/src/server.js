@@ -967,7 +967,6 @@ const DIAS_CARDAPIO = [
   "quinta",
   "sexta",
   "sabado",
-  "domingo",
 ];
 const CATEGORIAS_CARDAPIO = ["cafe_manha", "almoco", "lanche"];
 const ALERGENICOS_CARDAPIO = [
@@ -1002,7 +1001,6 @@ function diaAtualCardapio() {
     thursday: "quinta",
     friday: "sexta",
     saturday: "sabado",
-    sunday: "domingo",
   }[dia];
 }
 
@@ -1303,7 +1301,7 @@ app.get("/api/cardapio/hoje", async (req, res) => {
 app.get("/api/cardapio/semana", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado','domingo'), f.horario, f.id",
+      "SELECT f.* FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'), f.horario, f.id",
     );
     const normalizadas = await registrarAlertasAlergia(
       req.cardapioUser.id,

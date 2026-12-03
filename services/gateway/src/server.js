@@ -8,6 +8,7 @@ dotenv.config({
 
 const express = require("express");
 const { createProxyMiddleware } = require("http-proxy-middleware");
+const helmet = require("helmet");
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.GATEWAY_PORT || 3000);
@@ -27,6 +28,8 @@ const operationsTarget = serviceTarget("OPERATIONS_SERVICE_URL", "OPERATIONS_SER
 const privacyTarget = serviceTarget("PRIVACY_SERVICE_URL", "PRIVACY_SERVICE_HOSTPORT", "http://127.0.0.1:4009");
 
 app.disable("x-powered-by");
+// Cabeçalhos de segurança sem impor CSP que bloquearia recursos externos já usados pelo frontend.
+app.use(helmet({ contentSecurityPolicy: false }));
 
 app.get("/health", (_req, res) => {
   res.json({

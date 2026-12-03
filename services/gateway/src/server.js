@@ -273,6 +273,16 @@ app.use((req, _res, next) => {
     const destination = [...pageAliases.entries()].find(([oldPath]) => oldPath.endsWith(".html") && oldPath.slice(1) === basename)?.[1];
     if (destination) {
       req.url = destination + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
+      return next();
+    }
+  }
+
+  // Imagens, fontes e mídias continuam na raiz pública; corrige caminhos relativos
+  // que passaram a ser resolvidos a partir dos novos diretórios de perfil.
+  if (pathname.startsWith("/perfis/")) {
+    const relativePath = pathname.split("/").slice(3).join("/");
+    if (relativePath && !relativePath.split("/").includes("..")) {
+      req.url = "/" + relativePath + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
     }
   }
   next();

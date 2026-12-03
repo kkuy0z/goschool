@@ -69,7 +69,7 @@ A suíte não executa login Google real nem automação visual do navegador. Os 
 
 ## API e segurança
 
-A especificação OpenAPI está em [docs/api/openapi.json](docs/api/openapi.json). As rotas protegidas validam a sessão no próprio serviço; a interface não substitui a autorização do backend. Segredos e credenciais devem permanecer em variáveis de ambiente e nunca ser versionados.
+A especificação OpenAPI está em [docs/api/openapi.json](docs/api/openapi.json). As rotas protegidas validam a sessão no próprio serviço; a interface não substitui a autorização do backend. Segredos e credenciais devem permanecer em variáveis de ambiente e nunca ser versionados. As importações de planilhas usam SheetJS 0.20.3 da distribuição oficial; não substitua essa dependência pelo pacote npm público 0.18.5, que permanece vulnerável.
 
 ## Implantação
 

@@ -325,6 +325,7 @@
     </main>
 
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="/api.js"></script>
     <script>
       // Menu lateral responsivo, seguindo o comportamento do painel administrativo.
@@ -360,7 +361,6 @@
       })();
 
     </script>
-    <script src="/desperdicio.js"></script>
 
     <script>
         // Estado do dashboard
@@ -536,273 +536,187 @@
             document.getElementById('kpi-economia').textContent = `R$ ${kpis.economiaEstimada || 0}`;
         }
 
-        function atualizarGraficos(graficos) {
-            // Gráfico de evolução (linha) - Canvas nativo
-            const canvasEvolucao = document.getElementById('chart-evolucao');
-            if (canvasEvolucao) {
-                desenharGraficoLinha(canvasEvolucao, graficos.evolucao || { labels: [], data: [] });
-            }
+        let graficoEvolucao = null;
+        let graficoDistribuicao = null;
 
-            // Gráfico de distribuição (rosca) - Canvas nativo
-            const canvasDistribuicao = document.getElementById('chart-distribuicao');
-            if (canvasDistribuicao) {
-                desenharGraficoRosca(canvasDistribuicao, graficos.distribuicao || { labels: [], data: [] });
-            }
+        const coresGraficos = ['#7c3aed', '#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
+
+        function obterCorCSS(variavel, fallback) {
+            return getComputedStyle(document.documentElement).getPropertyValue(variavel).trim() || fallback;
         }
 
-        // Normaliza cores do CSS para formatos aceitos pela Canvas API.
-        function normalizarCorCanvas(cor, alpha = 1) {
-            let valor = String(cor || '').trim();
-            if (/^[0-9a-f]{3,8}$/i.test(valor)) valor = '#' + valor;
+        const pluginEstadoVazio = {
+            id: 'estadoVazioGoSchool',
+            afterDraw(chart, args, options) {
+                const dataset = chart.data.datasets?.[0];
+                const valores = dataset?.data || [];
+                const temDados = valores.some(valor => Number(valor) > 0);
+                if (temDados) return;
 
-            const hex = valor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-            if (hex) {
-                let codigo = hex[1];
-                if (codigo.length === 3) codigo = codigo.split('').map(c => c + c).join('');
-                const numero = parseInt(codigo, 16);
-                const r = (numero >> 16) & 255;
-                const g = (numero >> 8) & 255;
-                const b = numero & 255;
-                return alpha >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
-            }
-
-            const rgb = valor.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-            if (rgb) {
-                return alpha >= 1
-                    ? `rgb(${rgb[1]}, ${rgb[2]}, ${rgb[3]})`
-                    : `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
-            }
-
-            return alpha >= 1 ? '#0e8fc7' : `rgba(14, 143, 199, ${alpha})`;
-        }
-
-        // Gráfico de linha nativo (Canvas API)
-        function desenharGraficoLinha(canvas, dados) {
-            const ctx = canvas.getContext('2d');
-            const labels = dados.labels || [];
-            const values = dados.data || [];
-
-            // Limpar canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const padding = 50;
-            const chartWidth = canvas.width - 2 * padding;
-            const chartHeight = canvas.height - 2 * padding;
-
-            if (labels.length === 0 || values.length === 0) {
-                // Desenhar estado vazio
-                ctx.font = '14px var(--gs-font-sans)';
-                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-muted').trim() || '#94a3b8';
+                const { ctx, chartArea } = chart;
+                if (!chartArea) return;
+                ctx.save();
                 ctx.textAlign = 'center';
-                ctx.fillText('Sem dados para exibir', canvas.width / 2, canvas.height / 2);
-                return;
-            }
-
-            const maxValue = Math.max(...values, 1);
-            const minValue = Math.min(...values);
-            const valueRange = maxValue - minValue || 1;
-
-            // Obter cores do design system
-            const primaryColor = normalizarCorCanvas(getComputedStyle(document.documentElement).getPropertyValue('--gs-primary').trim() || '#0e8fc7');
-            const primaryLight = getComputedStyle(document.documentElement).getPropertyValue('--gs-primary-bg').trim() || 'rgba(124, 58, 237, 0.1)';
-            const textColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-secondary').trim() || '#64748b';
-            const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--gs-border').trim() || '#e2e8f0';
-
-            // Desenhar grade
-            ctx.strokeStyle = gridColor;
-            ctx.lineWidth = 1;
-
-            // Linhas horizontais
-            for (let i = 0; i <= 4; i++) {
-                const y = padding + (chartHeight / 4) * i;
-                ctx.beginPath();
-                ctx.moveTo(padding, y);
-                ctx.lineTo(canvas.width - padding, y);
-                ctx.stroke();
-
-                // Labels Y
-                const val = maxValue - (valueRange / 4) * i;
-                ctx.font = '11px var(--gs-font-sans)';
-                ctx.fillStyle = textColor;
-                ctx.textAlign = 'right';
-                ctx.fillText(val.toFixed(1), padding - 8, y + 4);
-            }
-
-            // Linhas verticais e labels X
-            for (let i = 0; i < labels.length; i++) {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                ctx.beginPath();
-                ctx.moveTo(x, padding);
-                ctx.lineTo(x, canvas.height - padding);
-                ctx.stroke();
-
-                ctx.font = '11px var(--gs-font-sans)';
-                ctx.fillStyle = textColor;
-                ctx.textAlign = 'center';
-                ctx.fillText(labels[i], x, canvas.height - padding + 20);
-            }
-
-            // Desenhar área preenchida
-            ctx.beginPath();
-            ctx.moveTo(padding, canvas.height - padding);
-
-            values.forEach((val, i) => {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                const y = canvas.height - padding - ((val - minValue) / valueRange) * chartHeight;
-                if (i === 0) {
-                    ctx.lineTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.lineTo(padding + chartWidth, canvas.height - padding);
-            ctx.closePath();
-
-            // Gradient para preenchimento
-            const gradient = ctx.createLinearGradient(0, padding, 0, canvas.height - padding);
-            gradient.addColorStop(0, normalizarCorCanvas(primaryColor, 0.18));
-            gradient.addColorStop(1, normalizarCorCanvas(primaryColor, 0));
-
-            ctx.fillStyle = gradient;
-            ctx.fill();
-
-            // Desenhar linha
-            ctx.beginPath();
-            ctx.strokeStyle = primaryColor;
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-
-            values.forEach((val, i) => {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                const y = canvas.height - padding - ((val - minValue) / valueRange) * chartHeight;
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-            ctx.stroke();
-
-            // Desenhar pontos
-            ctx.fillStyle = primaryColor;
-            values.forEach((val, i) => {
-                const x = padding + (chartWidth / (labels.length - 1 || 1)) * i;
-                const y = canvas.height - padding - ((val - minValue) / valueRange) * chartHeight;
-                ctx.beginPath();
-                ctx.arc(x, y, 5, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Ponto branco interno
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.arc(x, y, 2, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = primaryColor;
-            });
-        }
-
-        // Gráfico de rosca nativo (Canvas API)
-        function desenharGraficoRosca(canvas, dados) {
-            const ctx = canvas.getContext('2d');
-            const labels = dados.labels || [];
-            const values = dados.data || [];
-
-            // Limpar canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
-            const radius = Math.min(centerX, centerY) - 30;
-            const innerRadius = radius * 0.6;
-
-            if (labels.length === 0 || values.length === 0) {
-                ctx.font = '14px var(--gs-font-sans)';
-                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-muted').trim() || '#94a3b8';
-                ctx.textAlign = 'center';
-                ctx.fillText('Sem dados para exibir', centerX, centerY);
-                return;
-            }
-
-            const total = values.reduce((a, b) => a + b, 0);
-            const colors = [
-                '#7c3aed', // Roxo
-                '#2563eb', // Azul
-                '#f59e0b', // Laranja
-                '#10b981', // Verde
-                '#ef4444', // Vermelho
-                '#8b5cf6', // Violeta
-                '#ec4899', // Rosa
-                '#06b6d4'  // Ciano
-            ];
-
-            let currentAngle = -Math.PI / 2;
-
-            values.forEach((value, i) => {
-                const sliceAngle = (value / total) * Math.PI * 2;
-                const color = colors[i % colors.length];
-
-                // Desenhar fatia
-                ctx.beginPath();
-                ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
-                ctx.arc(centerX, centerY, innerRadius, currentAngle + sliceAngle, currentAngle, true);
-                ctx.closePath();
-                ctx.fillStyle = color;
-                ctx.fill();
-
-                // Desenhar label se a fatia for grande o suficiente
-                if (sliceAngle > 0.3) {
-                    const labelAngle = currentAngle + sliceAngle / 2;
-                    const labelX = centerX + Math.cos(labelAngle) * (radius + innerRadius) / 2;
-                    const labelY = centerY + Math.sin(labelAngle) * (radius + innerRadius) / 2;
-
-                    ctx.font = 'bold 12px var(--gs-font-sans)';
-                    ctx.fillStyle = '#ffffff';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(labels[i], labelX, labelY);
-                }
-
-                currentAngle += sliceAngle;
-            });
-
-            // Texto central
-            ctx.font = 'bold 20px var(--gs-font-sans)';
-            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-primary').trim() || '#1e293b';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(`${total} kg`, centerX, centerY - 10);
-
-            ctx.font = '12px var(--gs-font-sans)';
-            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-secondary').trim() || '#64748b';
-            ctx.fillText('Total desperdiçado', centerX, centerY + 15);
-
-            // Legenda
-            const legendY = canvas.height - 60;
-            let legendX = 20;
-            labels.forEach((label, i) => {
-                if (legendX > canvas.width - 150) {
-                    legendX = 20;
-                }
-
-                const color = colors[i % colors.length];
-                const percent = ((values[i] / total) * 100).toFixed(1);
-
-                // Quadradinho de cor
-                ctx.fillStyle = color;
-                ctx.fillRect(legendX, legendY, 12, 12);
-
-                // Texto
-                ctx.font = '11px var(--gs-font-sans)';
-                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--gs-text-primary').trim() || '#1e293b';
-                ctx.textAlign = 'left';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(`${label} (${percent}%)`, legendX + 18, legendY + 6);
+                ctx.fillStyle = obterCorCSS('--gs-text-muted', '#94a3b8');
+                ctx.font = '14px Arial, sans-serif';
+                ctx.fillText('Sem dados para exibir', (chartArea.left + chartArea.right) / 2, (chartArea.top + chartArea.bottom) / 2);
+                ctx.restore();
+            }
+        };
 
-                legendX += ctx.measureText(`${label} (${percent}%)`).width + 30;
+        const pluginTextoCentral = {
+            id: 'textoCentralDesperdicio',
+            afterDraw(chart) {
+                if (chart.config.type !== 'doughnut') return;
+                const valores = chart.data.datasets?.[0]?.data || [];
+                const total = valores.reduce((soma, valor) => soma + Number(valor || 0), 0);
+                if (!total) return;
+
+                const { ctx, chartArea } = chart;
+                if (!chartArea) return;
+                const x = (chartArea.left + chartArea.right) / 2;
+                const y = (chartArea.top + chartArea.bottom) / 2;
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = obterCorCSS('--gs-text-primary', '#1e293b');
+                ctx.font = '700 20px Arial, sans-serif';
+                ctx.fillText(`${total.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`, x, y - 9);
+                ctx.fillStyle = obterCorCSS('--gs-text-secondary', '#64748b');
+                ctx.font = '12px Arial, sans-serif';
+                ctx.fillText('Total desperdiçado', x, y + 15);
+                ctx.restore();
+            }
+        };
+
+        function atualizarGraficos(graficos) {
+            if (typeof Chart === 'undefined') {
+                console.error('[Desperdício] Chart.js não foi carregado.');
+                return;
+            }
+
+            const texto = obterCorCSS('--gs-text-secondary', '#64748b');
+            const grade = obterCorCSS('--gs-border', '#e2e8f0');
+            const primaria = obterCorCSS('--gs-primary', '#0e8fc7');
+            const evolucao = graficos?.evolucao || { labels: [], data: [] };
+            const distribuicao = graficos?.distribuicao || { labels: [], data: [] };
+
+            if (graficoEvolucao) graficoEvolucao.destroy();
+            graficoEvolucao = new Chart(document.getElementById('chart-evolucao'), {
+                type: 'line',
+                data: {
+                    labels: evolucao.labels || [],
+                    datasets: [{
+                        label: 'Desperdício (kg)',
+                        data: evolucao.data || [],
+                        borderColor: primaria,
+                        backgroundColor: primaria.startsWith('#') ? primaria + '26' : 'rgba(14, 143, 199, 0.15)',
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: primaria,
+                        pointBorderColor: obterCorCSS('--gs-surface', '#ffffff'),
+                        pointBorderWidth: 2,
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: contexto => `${Number(contexto.parsed.y || 0).toLocaleString('pt-BR')} kg`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: texto, maxRotation: 0, autoSkip: true },
+                            border: { color: grade }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: texto },
+                            grid: { color: grade },
+                            border: { display: false },
+                            title: { display: true, text: 'Kg', color: texto }
+                        }
+                    }
+                },
+                plugins: [pluginEstadoVazio]
+            });
+
+            graficoDistribuicao = new Chart(document.getElementById('chart-distribuicao'), {
+                type: 'doughnut',
+                data: {
+                    labels: distribuicao.labels || [],
+                    datasets: [{
+                        label: 'Desperdício (kg)',
+                        data: distribuicao.data || [],
+                        backgroundColor: (distribuicao.labels || []).map((_, indice) => coresGraficos[indice % coresGraficos.length]),
+                        borderColor: obterCorCSS('--gs-surface', '#ffffff'),
+                        borderWidth: 3,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: texto,
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                padding: 16,
+                                boxWidth: 8
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: contexto => {
+                                    const valores = contexto.dataset.data || [];
+                                    const total = valores.reduce((soma, valor) => soma + Number(valor || 0), 0);
+                                    const valor = Number(contexto.parsed || 0);
+                                    const percentual = total ? (valor / total * 100).toFixed(1) : '0.0';
+                                    return ` ${contexto.label}: ${valor.toLocaleString('pt-BR')} kg (${percentual}%)`;
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [pluginEstadoVazio, pluginTextoCentral]
             });
         }
+
+        // Atualiza cores e grades quando o usuário alterna entre tema claro e escuro.
+        const observadorTemaGraficos = new MutationObserver(() => {
+            if (!graficoEvolucao || !graficoDistribuicao) return;
+            const texto = obterCorCSS('--gs-text-secondary', '#64748b');
+            const grade = obterCorCSS('--gs-border', '#e2e8f0');
+            [graficoEvolucao, graficoDistribuicao].forEach(grafico => {
+                if (grafico.options.scales?.x) {
+                    grafico.options.scales.x.ticks.color = texto;
+                    grafico.options.scales.x.border.color = grade;
+                }
+                if (grafico.options.scales?.y) {
+                    grafico.options.scales.y.ticks.color = texto;
+                    grafico.options.scales.y.grid.color = grade;
+                    grafico.options.scales.y.title.color = texto;
+                }
+                if (grafico.options.plugins.legend?.labels) grafico.options.plugins.legend.labels.color = texto;
+                grafico.update('none');
+            });
+        });
+        observadorTemaGraficos.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
         function atualizarAlertas(alertas) {
             const lista = document.getElementById('lista-alertas');

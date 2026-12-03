@@ -832,42 +832,124 @@ function switchTab(tabId) {
 async function carregarRestricoesTab() {
     const container = document.getElementById('restrictionsContent');
     if (!container) return;
+    if (currentUserRole === 'ALUNO') return carregarRestricoesAluno(container);
+    if (currentUserRole === 'ADM') return carregarRestricoesAdmin(container);
+    container.textContent = 'As restrições alimentares são administradas pela coordenação.';
+}
 
-    // O endpoint antigo /api/usuario/alergias não existe neste serviço.
-    // O aluno usa a rota própria de restrições; o administrador já tem
-    // os alergênicos do cardápio em allAllergens e não precisa consultá-la.
-    if (currentUserRole === 'ALUNO') {
-        await carregarRestricoesAluno(container);
-        return;
-    }
+async function carregarRestricoesAdmin(container) {
+    container.innerHTML = '<div class="card"><p class="form-hint">Carregando restrições e alunos...</p></div>';
+    try {
+        const responses = await Promise.all([
+            Auth.apiCall('/api/cardapio/admin/restricoes'),
+            Auth.apiCall('/api/cardapio/admin/alunos')
+        ]);
+        const data = await Promise.all(responses.map(response => response.json()));
+        if (!responses[0].ok || !responses[1].ok) {
+            throw new Error(data[0].erro || data[1].erro || 'Não foi possível carregar os dados.');
+        }
+        const restrictions = data[0].restricoes || [];
+        const students = data[1].alunos || [];
+        container.innerHTML = '<section class="restriction-section"><h3 class="restriction-section-title">Restrições cadastradas</h3><p class="form-hint">Cadastre alergias e restrições que poderão ser associadas aos alunos.</p><form id="newRestrictionForm" class="form-grid"><label>Nome da restrição<input id="newRestrictionName" maxlength="120" required placeholder="Ex.: Intolerância à lactose"></label><label>Descrição<input id="newRestrictionDescription" maxlength="500" placeholder="Descrição (opcional)"></label><button type="submit" class="btn-primary">Cadastrar restrição</button><p id="newRestrictionFeedback" class="form-hint" role="status"></p></form><div id="restrictionCatalog" class="restriction-tags" role="list"></div></section><section class="restriction-section"><h3 class="restriction-section-title">Restrições por aluno</h3><p class="form-hint">Selecione um aluno e marque as restrições que devem gerar alertas no cardápio.</p><form id="adminStudentRestrictionForm" class="form-grid"><label for="restrictionStudentSelect">Aluno</label><select id="restrictionStudentSelect" required><option value="">Selecione um aluno</option></select><div id="adminStudentRestrictionOptions" class="allergen-checkboxes">Selecione um aluno para consultar as restrições.</div><button type="submit" class="btn-primary" disabled>Salvar restrições do aluno</button><p id="adminStudentRestrictionFeedback" class="form-hint" role="status"></p></form></section>';
 
-    if (currentUserRole === 'PROFESSOR') {
-        container.innerHTML = `
-            <section class="restriction-section">
-                <h3 class="restriction-section-title">Alergias dos Alunos</h3>
-                <div class="card">
-                    <div class="placeholder-content">
-                        <p>Visualização detalhada das alergias dos alunos será implementada em breve.</p>
-                    </div>
-                </div>
-            </section>
-        `;
-        return;
-    }
+        const catalog = document.getElementById('restrictionCatalog');
+        if (!restrictions.length) catalog.textContent = 'Nenhuma restrição cadastrada.';
+        restrictions.forEach(item => {
+            const tag = document.createElement('span');
+            tag.className = 'restriction-tag';
+            tag.textContent = item.nome + (Number(item.ativo) ? '' : ' (inativa)');
+            catalog.append(tag);
+        });
+        const select = document.getElementById('restrictionStudentSelect');
+        students.forEach(student => {
+            const option = document.createElement('option');
+            option.value = student.id;
+            option.textContent = student.nome + (student.email ? ' — ' + student.email : '');
+            select.append(option);
+        });
 
-    if (currentUserRole === 'ADM') {
-        container.innerHTML = `
-            <section class="restriction-section">
-                <h3 class="restriction-section-title">Gerenciar Alergênicos do Sistema</h3>
-                <p class="form-hint">Lista de alergênicos disponíveis para marcação nos cardápios.</p>
-                <div class="restriction-tags" role="list" aria-label="Alergênicos do sistema">
-                    ${allAllergens.map(a => `
-                        <span class="restriction-tag" role="listitem">${escapeHtml(a)}</span>
-                    `).join('')}
-                </div>
-                <p class="form-hint">Para adicionar novos alergênicos, edite a base de dados diretamente.</p>
-            </section>
-        `;
+        const createForm = document.getElementById('newRestrictionForm');
+        createForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            const feedback = document.getElementById('newRestrictionFeedback');
+            const button = createForm.querySelector('button[type="submit"]');
+            button.disabled = true;
+            try {
+                const response = await Auth.apiCall('/api/cardapio/admin/restricoes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
+                    body: JSON.stringify({
+                        nome: document.getElementById('newRestrictionName').value.trim(),
+                        descricao: document.getElementById('newRestrictionDescription').value.trim()
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.erro || 'Não foi possível cadastrar.');
+                await carregarRestricoesAdmin(container);
+            } catch (error) {
+                feedback.textContent = error.message || 'Não foi possível cadastrar.';
+                button.disabled = false;
+            }
+        });
+
+        const options = document.getElementById('adminStudentRestrictionOptions');
+        const saveButton = document.querySelector('#adminStudentRestrictionForm button[type="submit"]');
+        select.addEventListener('change', async () => {
+            options.textContent = 'Carregando restrições do aluno...';
+            saveButton.disabled = true;
+            if (!select.value) {
+                options.textContent = 'Selecione um aluno para consultar as restrições.';
+                return;
+            }
+            try {
+                const response = await Auth.apiCall('/api/cardapio/admin/alunos/' + encodeURIComponent(select.value) + '/restricoes');
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.erro || 'Não foi possível consultar o aluno.');
+                const selected = new Set((result.restricoes || []).map(item => Number(item.id)));
+                options.innerHTML = '';
+                const activeRestrictions = restrictions.filter(item => Number(item.ativo));
+                if (!activeRestrictions.length) options.textContent = 'Cadastre ao menos uma restrição antes de associá-la ao aluno.';
+                activeRestrictions.forEach(item => {
+                    const label = document.createElement('label');
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.value = item.id;
+                    checkbox.checked = selected.has(Number(item.id));
+                    const caption = document.createElement('span');
+                    caption.textContent = item.nome;
+                    label.append(checkbox, caption);
+                    options.append(label);
+                });
+                saveButton.disabled = false;
+            } catch (error) {
+                options.textContent = error.message || 'Não foi possível consultar as restrições.';
+            }
+        });
+
+        document.getElementById('adminStudentRestrictionForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!select.value) return;
+            const feedback = document.getElementById('adminStudentRestrictionFeedback');
+            saveButton.disabled = true;
+            feedback.textContent = 'Salvando...';
+            try {
+                const restricaoIds = Array.from(options.querySelectorAll('input:checked')).map(input => Number(input.value));
+                const response = await Auth.apiCall('/api/cardapio/admin/alunos/' + encodeURIComponent(select.value) + '/restricoes', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
+                    body: JSON.stringify({ restricaoIds })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.erro || 'Não foi possível salvar.');
+                feedback.textContent = result.mensagem || 'Restrições atualizadas.';
+            } catch (error) {
+                feedback.textContent = error.message || 'Não foi possível salvar.';
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+    } catch (error) {
+        container.textContent = error.message || 'Não foi possível carregar as restrições.';
     }
 }
 

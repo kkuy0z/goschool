@@ -10,6 +10,9 @@ const ROOT = path.resolve(__dirname, "..");
 const amqp = require(require.resolve("amqplib", {
   paths: [path.join(ROOT, "services/events-service")],
 }));
+const XLSX = require(require.resolve("xlsx", {
+  paths: [path.join(ROOT, "services/operations-service")],
+}));
 const HOST = "127.0.0.1";
 const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
 const CSRF = "goschool-e2e-csrf-token";
@@ -346,6 +349,37 @@ async function testReservations() {
   process.stdout.write("[PASS] Reservas: catálogo, criação, conflito, listagem e cancelamento\n");
 }
 
+async function testDed() {
+  const [classes] = await db.execute("SELECT nome FROM turmas WHERE id=? LIMIT 1", [turmaId]);
+  const response = await api("POST", "/api/ded/importacoes", admin, {
+    turma: classes[0].nome,
+    disciplina: "Desenvolvimento de Sistemas",
+    bimestre: "1º Trimestre",
+    ano_letivo: new Date().getFullYear(),
+    cabecalhos: ["Código", "Aluno", "Prova 1", "Total de faltas"],
+    registros: [
+      { "Código": "", "Aluno": "Pontuação máxima", "Prova 1": 10, "Total de faltas": 0 },
+      { "Código": "", "Aluno": "CI Aluno 123456", "Prova 1": 8, "Total de faltas": 1 },
+    ],
+    origem: "E2E automatizado",
+  });
+  expectStatus(response, 201, "DED: importar registros");
+  assert.equal(Number(response.data.notas_importadas), 1);
+  assert.equal(Number(response.data.totais_faltas_importados), 1);
+
+  const [grade] = await db.execute(
+    "SELECT id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND descricao='Prova 1'",
+    [student.id, "Desenvolvimento de Sistemas"],
+  );
+  assert.ok(grade.length, "DED deve persistir a nota importada");
+  const [absence] = await db.execute(
+    "SELECT id FROM academico_registros WHERE nome_aluno=? AND categoria='Faltas (DED)' AND criado_por=?",
+    ["CI Aluno", admin.id],
+  );
+  assert.ok(absence.length, "DED deve persistir o total de faltas");
+  process.stdout.write("[PASS] DED: importação, correspondência de aluno, nota e faltas\n");
+}
+
 async function testCardapioWorker() {
   const importName = "ci-e2e-cardapio-" + Date.now();
   const [created] = await db.execute(
@@ -497,11 +531,37 @@ async function testOperations() {
   expectStatus(stock, 200, "Estoque: consultar painel");
   assert.ok(stock.data.itens.some((row) => Number(row.id) === Number(item.data.id)));
 
-  const [wasteInsert] = await db.execute(
-    "INSERT INTO desperdicio_registros (data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES (CURDATE(),'Teste CI E2E',10,1,?)",
-    [admin.id],
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.json_to_sheet([{
+    data: new Date().toISOString().slice(0, 10),
+    refeicao: "Teste Import E2E",
+    alimentos_preparados_kg: 10,
+    alimentos_descartados_kg: 1,
+  }]);
+  XLSX.utils.book_append_sheet(workbook, sheet, "Desperdício");
+  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  const form = new FormData();
+  form.append(
+    "arquivo",
+    new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "desperdicio-ci-e2e.xlsx",
   );
-  assert.ok(wasteInsert.insertId);
+  const upload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: form,
+    signal: AbortSignal.timeout(10000),
+  });
+  const uploadData = await upload.json();
+  expectStatus({ status: upload.status, data: uploadData }, 200, "Desperdício: importar planilha Excel");
+  assert.equal(uploadData.sucesso, true);
+  const [importedWaste] = await db.execute(
+    "SELECT id FROM desperdicio_registros WHERE refeicao='Teste Import E2E'",
+  );
+  assert.equal(importedWaste.length, 1);
   const waste = await api("GET", "/api/desperdicio/dashboard?periodo=mes", admin);
   expectStatus(waste, 200, "Desperdício: consultar dashboard");
   assert.ok(waste.data, "Dashboard de desperdício deve retornar dados");
@@ -550,7 +610,10 @@ async function cleanup() {
       await db.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
-      await db.execute("DELETE FROM desperdicio_registros WHERE refeicao='Teste CI E2E'");
+      await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
+      await db.execute("DELETE FROM academico_avaliacoes WHERE aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
+      await db.execute("DELETE FROM academico_registros WHERE nome_aluno='CI Aluno' AND criado_por=?", [admin?.id || 0]);
+      await db.execute("DELETE FROM ded_importacoes WHERE criado_por=? AND turma LIKE 'CI E2E %'", [admin?.id || 0]);
       await db.execute("DELETE FROM refeicoes WHERE nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%'");
       await db.execute("DELETE FROM cardapio_importacoes WHERE arquivo_nome LIKE 'ci-e2e-cardapio-%'");
       await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
@@ -596,6 +659,7 @@ async function cleanup() {
     await testCardapioWorker();
     await testReservations();
     await testAcademic();
+    await testDed();
     await testOperations();
     await testNotificationsAndPrivacy();
     process.stdout.write("[PASS] E2E: todos os módulos cobertos pelo roteiro concluíram\n");

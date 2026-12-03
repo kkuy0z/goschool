@@ -554,12 +554,18 @@
     }
 
     const closeAccountButton = document.getElementById("btnExcluirConta");
-    closeAccountButton?.addEventListener("click", async () => {
-      const confirmed = window.confirm(
-        "Deseja registrar uma solicitação de encerramento da conta? A instituição analisará o pedido. Seus dados não serão apagados automaticamente."
-      );
-      if (!confirmed) return;
-      closeAccountButton.disabled = true;
+    const closeAccountModal = document.getElementById("modalEncerrarConta");
+    const cancelCloseAccount = document.getElementById("btnCancelarEncerramento");
+    const confirmCloseAccount = document.getElementById("btnConfirmarEncerramento");
+
+    closeAccountButton?.addEventListener("click", () => closeAccountModal?.showModal());
+    cancelCloseAccount?.addEventListener("click", () => closeAccountModal?.close());
+    closeAccountModal?.addEventListener("click", (event) => {
+      if (event.target === closeAccountModal) closeAccountModal.close();
+    });
+
+    confirmCloseAccount?.addEventListener("click", async () => {
+      confirmCloseAccount.disabled = true;
       say("Registrando solicitação de encerramento...");
       try {
         const response = await Auth.apiCall("/api/privacidade/solicitacoes", {
@@ -572,12 +578,13 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.sucesso !== true) throw new Error(data.erro || "Não foi possível registrar a solicitação.");
+        closeAccountModal?.close();
         say(data.mensagem || "Solicitação de encerramento registrada.");
         await loadRequests();
       } catch (error) {
         say(error.message || "Erro ao solicitar encerramento da conta.");
       } finally {
-        closeAccountButton.disabled = false;
+        confirmCloseAccount.disabled = false;
       }
     });
 

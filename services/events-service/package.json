@@ -5,7 +5,8 @@
   "main": "src/worker.js",
   "scripts": {
     "dev": "node --watch src/worker.js",
-    "start": "node src/worker.js"
+    "start": "node src/worker.js",
+    "test:infrastructure": "node scripts/test-infrastructure.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

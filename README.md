@@ -16,9 +16,12 @@
 7. Acesse `http://localhost:3000`.
 
 ## Serviços
-- Gateway: porta 3000; serve os arquivos de `public` e encaminha as rotas de autenticação.
-- Auth Service: porta 4001; valida o token Google, consulta o cadastro institucional e emite sessão JWT em cookie HttpOnly.
-- MySQL: fonte de cadastro institucional e papel do usuário.
+- Gateway: porta 3000; serve a PWA e encaminha as requisições aos serviços internos.
+- Auth Service: porta 4001; valida Google OAuth, consulta o cadastro institucional e emite a sessão JWT em cookie HttpOnly. Também mantém temporariamente os domínios ainda não extraídos.
+- Notifications Service: porta 4002; gerencia a central de notificações e os dispositivos Web Push. As rotas `/api/notificacoes` são encaminhadas pelo Gateway.
+- MySQL: banco compartilhado durante a migração; cada serviço acessa somente as tabelas do seu domínio.
+
+Para iniciar os três processos localmente, configure `NOTIFICATIONS_SERVICE_URL=http://127.0.0.1:4002` e execute `npm run dev` na raiz. Em produção, crie um Web Service separado para `services/notifications-service` e configure `NOTIFICATIONS_SERVICE_URL` no Gateway, além das variáveis MySQL, JWT e VAPID no serviço de notificações. Veja `services/README.md`.
 
 Em produção, use HTTPS e defina `NODE_ENV=production` para ativar o atributo Secure do cookie. Nunca publique o arquivo `.env` ou credenciais reais.
 

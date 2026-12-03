@@ -306,6 +306,31 @@ html[data-theme="escuro"] .reserva-tabs{background:#111923!important;border-colo
 }
 
 </style>
+<style>
+/* Cabeçalho compacto sem ultrapassar a largura da página */
+.reserva-head{
+  box-sizing:border-box!important;
+  width:calc(100% - 48px)!important;
+  max-width:1440px!important;
+  min-width:0!important;
+  min-height:62px!important;
+  margin:12px 24px 0!important;
+  padding:10px 16px!important;
+  gap:12px!important;
+  flex-wrap:nowrap!important;
+}
+.reserva-head>div:first-child{flex:1 1 auto!important;min-width:0!important}
+.reserva-head h1{font-size:1rem!important;line-height:1.2!important;overflow-wrap:anywhere}
+.reserva-head p{font-size:.8rem!important;line-height:1.35!important;margin-top:3px!important}
+.reserva-head>div:last-child{flex:0 0 auto!important;min-width:0!important;gap:8px!important}
+.reserva-head .btn-secondary,.reserva-head .btn-primary{padding:8px 11px!important;white-space:nowrap!important;font-size:.82rem!important}
+@media(max-width:760px){
+ .reserva-head{width:calc(100% - 20px)!important;margin:8px 10px 0!important;padding:11px 12px!important;flex-wrap:wrap!important}
+ .reserva-head>div:first-child{flex:1 1 100%!important}
+ .reserva-head>div:last-child{width:100%!important;display:flex!important}
+ .reserva-head .btn-secondary,.reserva-head .btn-primary{flex:1 1 0!important;justify-content:center!important}
+}
+</style>
 </head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>

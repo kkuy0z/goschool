@@ -1,4 +1,4 @@
-const CACHE_NAME = "goschool-shell-v1";
+const CACHE_NAME = "goschool-shell-v2";
 const APP_SHELL = [
   "/",
   "/inicio.html",
@@ -46,13 +46,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // CSS, JavaScript e demais recursos: priorizar sempre a versão publicada.
+  // O cache é usado apenas quando a rede estiver indisponível.
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+    fetch(request).then((response) => {
       if (response.ok && response.type === "basic") {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
       }
       return response;
-    }))
+    }).catch(() => caches.match(request))
   );
 });

@@ -9,7 +9,11 @@
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\"",
     "start": "npm run start --workspace=gateway",
-    "start:auth": "npm run start --workspace=auth-service"
+    "start:auth": "npm run start --workspace=auth-service",
+    "lint": "npx --yes eslint@9 .",
+    "check:syntax": "node scripts/check-syntax.js",
+    "format": "npx --yes prettier@3 --write \"services/**/*.js\" \"public/**/*.js\" \"scripts/**/*.js\"",
+    "format:check": "npx --yes prettier@3 --check eslint.config.js scripts/check-syntax.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

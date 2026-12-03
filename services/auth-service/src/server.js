@@ -3731,6 +3731,81 @@ app.post("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) =
   }
 });
 
+/* RF19 — administração das solicitações de privacidade */
+app.get("/api/admin/privacidade/solicitacoes", requireAdmin, async (req, res) => {
+  const status = String(req.query.status || "").trim();
+  const tipo = String(req.query.tipo || "").trim();
+  const statuses = ["recebida", "em_analise", "atendida", "indeferida"];
+  if (status && !statuses.includes(status)) {
+    return res.status(400).json({ sucesso: false, erro: "Filtro de status inválido." });
+  }
+  if (tipo && !["correcao", "exclusao"].includes(tipo)) {
+    return res.status(400).json({ sucesso: false, erro: "Filtro de tipo inválido." });
+  }
+  try {
+    const conditions = [];
+    const params = [];
+    if (status) { conditions.push("s.status = ?"); params.push(status); }
+    if (tipo) { conditions.push("s.tipo = ?"); params.push(tipo); }
+    const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+    const [rows] = await pool.execute(
+      `SELECT s.id,s.usuario_id,s.tipo,s.descricao,s.status,s.resposta,
+              s.analisado_por,s.analisado_em,s.criado_em,s.atualizado_em,
+              u.nome AS usuario_nome,u.email AS usuario_email,
+              a.nome AS analisador_nome
+       FROM privacidade_solicitacoes s
+       LEFT JOIN usuarios u ON u.id=s.usuario_id
+       LEFT JOIN usuarios a ON a.id=s.analisado_por
+       ${where}
+       ORDER BY CASE s.status WHEN 'recebida' THEN 0 WHEN 'em_analise' THEN 1 ELSE 2 END,
+                s.criado_em DESC
+       LIMIT 200`,
+      params,
+    );
+    return res.json({ sucesso: true, solicitacoes: rows });
+  } catch (error) {
+    console.error("[admin/privacidade] list:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar as solicitações. Verifique a migração RF19." });
+  }
+});
+
+app.patch("/api/admin/privacidade/solicitacoes/:id", requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const status = String(req.body?.status || "").trim();
+  const resposta = String(req.body?.resposta || "").trim();
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ sucesso: false, erro: "Identificador de solicitação inválido." });
+  }
+  if (!["em_analise", "atendida", "indeferida"].includes(status)) {
+    return res.status(400).json({ sucesso: false, erro: "Selecione um status válido." });
+  }
+  if (resposta.length > 2000 || (status !== "em_analise" && resposta.length < 3)) {
+    return res.status(400).json({ sucesso: false, erro: "Informe uma resposta de até 2.000 caracteres. Para concluir ou indeferir, a resposta deve ter pelo menos 3 caracteres." });
+  }
+  try {
+    const [result] = await pool.execute(
+      `UPDATE privacidade_solicitacoes
+       SET status=?, resposta=?, analisado_por=?, analisado_em=NOW()
+       WHERE id=? AND status IN ('recebida','em_analise')`,
+      [status, resposta || null, req.auth.sub, id],
+    );
+    if (!result.affectedRows) {
+      const [existing] = await pool.execute(
+        "SELECT id,status FROM privacidade_solicitacoes WHERE id=? LIMIT 1",
+        [id],
+      );
+      if (!existing.length) {
+        return res.status(404).json({ sucesso: false, erro: "Solicitação não encontrada." });
+      }
+      return res.status(409).json({ sucesso: false, erro: "Esta solicitação já foi finalizada e não pode ser alterada." });
+    }
+    return res.json({ sucesso: true, mensagem: "Análise da solicitação atualizada." });
+  } catch (error) {
+    console.error("[admin/privacidade] update:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar a solicitação." });
+  }
+});
+
 app.get("/api/configuracoes", requireSessionUser, async (req, res) => {
   try {
     const [rows] = await pool.execute(

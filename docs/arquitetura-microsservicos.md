@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O repositório possui três processos de backend: `gateway`, `auth-service` e `notifications-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `auth-service` ainda concentra usuários/turmas, cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
+O repositório possui quatro processos de backend: `gateway`, `auth-service`, `notifications-service` e `users-service`. O domínio de notificações foi extraído para processo independente, com validação própria de sessão e CSRF, acesso ao MySQL e envio Web Push. O `users-service` já assumiu cadastro institucional, usuários e turmas. O `auth-service` ainda concentra cardápio, reservas, acadêmico/DED, configurações, desperdício e estoque, além de identidade e sessão. A arquitetura segue em migração: apenas os domínios explicitamente extraídos e roteados pelo Gateway são microsserviços ativos. A interface PWA permanece em `public/`.
 
 A migração deve ocorrer por etapas, preservando os caminhos HTTP existentes até que cada domínio esteja migrado e validado.
 
@@ -17,6 +17,7 @@ services/
   gateway/                      # entrada HTTP, roteamento e arquivos da PWA
   auth-service/                 # identidade, sessão e rotas ainda não extraídas
   notifications-service/        # central de notificações e Web Push
+  users-service/                # cadastro institucional, usuários e turmas
   users-service/                # usuários, perfis e turmas
   academic-service/             # dados acadêmicos e importação DED
   meals-service/                # cardápio e worker
@@ -48,7 +49,9 @@ tests/                          # testes unitários e integração
 - [x] Organizar workers, infraestrutura de mensageria e notificações em módulos internos do auth-service.
 - [x] Extrair central de notificações e Web Push para processo independente.
 - [x] Configurar roteamento do Gateway para notifications-service.
-- [ ] Extrair usuários/turmas, acadêmico/DED, cardápio, reservas, configurações, desperdício e estoque.
+- [x] Extrair usuários/turmas para users-service e remover suas rotas do auth-service.
+- [x] Configurar roteamento do Gateway para users-service.
+- [ ] Extrair acadêmico/DED, cardápio, reservas, configurações, desperdício e estoque.
 - [ ] Adicionar testes de contrato, saúde e integração.
 - [ ] Validar instalação, atualização e funcionamento offline em Edge e Firefox.
 

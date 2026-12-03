@@ -13,52 +13,68 @@
   ],
   "tags": [
     {
-      "name": "Sistema"
+      "name": "Sistema",
+      "description": "Verificações públicas e endpoints básicos do sistema."
     },
     {
-      "name": "auth"
+      "name": "auth",
+      "description": "Configuração e autenticação institucional via Google OAuth."
     },
     {
-      "name": "me"
+      "name": "me",
+      "description": "Consulta dos dados da sessão autenticada."
     },
     {
-      "name": "perfil"
+      "name": "perfil",
+      "description": "Atualização dos dados do perfil do usuário."
     },
     {
-      "name": "logout"
+      "name": "logout",
+      "description": "Encerramento da sessão autenticada."
     },
     {
-      "name": "admin"
+      "name": "admin",
+      "description": "Operações administrativas restritas à Coordenação."
     },
     {
-      "name": "cardapio"
+      "name": "cardapio",
+      "description": "Consulta e administração do cardápio escolar."
     },
     {
-      "name": "ded"
+      "name": "ded",
+      "description": "Importação e consulta de dados educacionais."
     },
     {
-      "name": "academico"
+      "name": "academico",
+      "description": "Notas, frequência, avaliações e registros acadêmicos."
     },
     {
-      "name": "professor"
+      "name": "professor",
+      "description": "Painel e operações disponíveis aos professores."
     },
     {
-      "name": "usuario"
+      "name": "usuario",
+      "description": "Dados e preferências vinculados ao usuário."
     },
     {
-      "name": "reservas"
+      "name": "reservas",
+      "description": "Consulta e gerenciamento de reservas de espaços e recursos."
     },
     {
-      "name": "notificacoes"
+      "name": "notificacoes",
+      "description": "Central de notificações e assinaturas de notificações push."
     },
     {
-      "name": "privacidade"
+      "name": "privacidade",
+      "description": "Exportação de dados e solicitações de privacidade."
     },
     {
-      "name": "configuracoes"
+      "name": "configuracoes",
+      "description": "Preferências e configurações pessoais."
     },
     {
-      "name": "desperdicio"
+      "name": "desperdicio",
+      "description": "Registros e indicadores de desperdício alimentar."
     }
   ],
   "components": {
@@ -95,7 +111,8 @@
           "500": {
             "description": "Falha interna."
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/auth/config": {
@@ -121,7 +138,8 @@
           "500": {
             "description": "Falha interna."
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/google/callback": {
@@ -158,7 +176,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/me": {

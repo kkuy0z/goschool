@@ -10,7 +10,7 @@ const express = require("express");
 const { createProxyMiddleware } = require("http-proxy-middleware");
 
 const app = express();
-const PORT = Number(process.env.GATEWAY_PORT || 3000);
+const PORT = Number(process.env.PORT || process.env.GATEWAY_PORT || 3000);
 const authTarget = process.env.AUTH_SERVICE_URL || "http://127.0.0.1:4001";
 const notificationsTarget = process.env.NOTIFICATIONS_SERVICE_URL || "http://127.0.0.1:4002";
 const usersTarget = process.env.USERS_SERVICE_URL || "http://127.0.0.1:4003";

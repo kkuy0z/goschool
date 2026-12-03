@@ -462,6 +462,12 @@ html[data-theme="escuro"] .live-detail-item dt{color:#aebccc!important}
 html[data-theme="escuro"] .live-delete{background:#321f23!important;color:#ffb9b9!important;border-color:#704047!important}
 @media(max-width:520px){.live-details-body{padding:12px}.live-detail-item dl{grid-template-columns:1fr}.live-detail-wide{grid-column:auto}}
 </style>
+<style id="calendar-break-visual">
+.calendar-break{position:absolute;left:0;right:0;z-index:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:repeating-linear-gradient(135deg,#f2f5f8,#f2f5f8 5px,#e9eef2 5px,#e9eef2 10px);border-top:1px dashed #c6d2dc;border-bottom:1px dashed #c6d2dc;pointer-events:none}
+.calendar-break span{font-size:9px;line-height:1;color:#718399;background:#f4f7f9;padding:1px 4px;border-radius:3px;white-space:nowrap}
+html[data-theme="escuro"] .calendar-break{background:repeating-linear-gradient(135deg,#202a36,#202a36 5px,#263240 5px,#263240 10px);border-color:#455363}
+html[data-theme="escuro"] .calendar-break span{background:#202a36;color:#aebccc}
+</style>
 </head><body class="admin-sidebar-page">
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
@@ -516,7 +522,8 @@ function renderLiveCalendar(rows){
   const dayName=day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
   const dateLabel=day.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   const lines=schedule.map(t=>'<div class="calendar-hour-line" style="top:'+((toMinutes(t)-first)*scale)+'px"></div>').join("");
-  return '<div class="calendar-day"><header><strong>'+dayName+'</strong><span>'+dateLabel+'</span></header><div class="calendar-track" style="height:'+totalHeight+'px">'+lines+events+'</div></div>';
+  const breaks=[["09:30","09:45"],["15:30","15:45"]].map(([start,end])=>'<div class="calendar-break" style="top:'+((toMinutes(start)-first)*scale)+'px;height:'+((toMinutes(end)-toMinutes(start))*scale)+'px"><span>Intervalo</span></div>').join("");
+  return '<div class="calendar-day"><header><strong>'+dayName+'</strong><span>'+dateLabel+'</span></header><div class="calendar-track" style="height:'+totalHeight+'px">'+lines+breaks+events+'</div></div>';
  }).join("");
  const any=rows.some(x=>days.some(d=>dateKey(d)===dateKey(x.data_inicio)));
  root.innerHTML='<div class="calendar-scroll"><div class="calendar-grid"><div class="calendar-time-rail"><div class="calendar-day-spacer"></div><div class="calendar-axis" style="height:'+totalHeight+'px">'+axis+'</div></div>'+columns+'</div></div>'+(any?"":'<p class="calendar-empty">Não há reservas programadas para os próximos dias.</p>');

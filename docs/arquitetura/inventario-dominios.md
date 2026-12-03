@@ -7,7 +7,7 @@ Este inventário foi levantado a partir das rotas atualmente registradas em `ser
 | Identidade e sessão | `/auth/google/callback`, `/api/auth/config`, `/api/me`, `/api/logout` | `auth-service` |
 | Usuários e turmas | `/api/admin/usuarios`, `/api/admin/turmas` | `users-service` (extraído) |
 | Cardápio e worker | `/api/cardapio/*` | `meals-service` |
-| Reservas | `/api/reservas/*` | `reservations-service` |
+| Reservas | `/api/reservas/*` | `reservations-service` (extraído) |
 | Notificações | `/api/notificacoes/*` | `notifications-service` |
 | Preferências | `/api/configuracoes/*` | `settings-service` |
 | Desperdício e estoque | `/api/desperdicio/*`, `/api/admin/estoque/*` | `operations-service` |

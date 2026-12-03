@@ -10,6 +10,7 @@ Cada pasta em `services/` representa um processo executável e implantável de f
 | `auth-service` | 4001 | Google OAuth, sessão, identidade e rotas ainda não extraídas | Ativo |
 | `notifications-service` | 4002 | Central de notificações, leitura e Web Push | Implementado; requer novo serviço no Render |
 | `users-service` | 4003 | Cadastro institucional, usuários e turmas | Extraído; requer novo serviço no Render |
+| `reservations-service` | 4004 | Consulta, criação e cancelamento de reservas | Extraído; requer novo serviço no Render |
 
 ## Estrutura atual
 
@@ -36,6 +37,7 @@ services/
 
 - `/api/notificacoes` e subrotas são encaminhadas ao `notifications-service`.
 - `/api/admin/usuarios` e `/api/admin/turmas` são encaminhadas ao `users-service`; as rotas correspondentes foram removidas do `auth-service`.
+- `/api/reservas` e subrotas são encaminhadas ao `reservations-service`; as rotas correspondentes foram removidas do `auth-service`.
 - As demais rotas ainda não extraídas continuam no `auth-service`.
 - Os caminhos públicos foram preservados para não exigir alterações na PWA.
 
@@ -48,7 +50,7 @@ GATEWAY_PORT=3000
 AUTH_PORT=4001
 AUTH_SERVICE_URL=http://127.0.0.1:4001
 NOTIFICATIONS_PORT=4002
-NOTIFICATIONS_SERVICE_URL=http://127.0.0.1:4002\nUSERS_PORT=4003\nUSERS_SERVICE_URL=http://127.0.0.1:4003
+NOTIFICATIONS_SERVICE_URL=http://127.0.0.1:4002\nUSERS_PORT=4003\nUSERS_SERVICE_URL=http://127.0.0.1:4003\nRESERVATIONS_PORT=4004\nRESERVATIONS_SERVICE_URL=http://127.0.0.1:4004
 JWT_SECRET=mesmo-segredo-forte-usado-pelo-auth-service
 MYSQL_HOST=127.0.0.1
 MYSQL_PORT=3306
@@ -64,7 +66,7 @@ Instale dependências na raiz com `npm install` e execute `npm run dev` para ini
 
 ## Render
 
-O Gateway precisa das variáveis `NOTIFICATIONS_SERVICE_URL` e `USERS_SERVICE_URL` apontando para as URLs internas/privadas dos Web Services correspondentes. Crie os serviços com Root Directory `services/notifications-service` e `services/users-service`, Build Command `npm install` e Start Command `npm start`. Ambos precisam das variáveis MySQL, `JWT_SECRET` e `NODE_ENV=production`; notificações também precisa das variáveis VAPID. Não exponha o serviço diretamente ao público; o tráfego deve passar pelo Gateway.
+O Gateway precisa das variáveis `NOTIFICATIONS_SERVICE_URL`, `USERS_SERVICE_URL` e `RESERVATIONS_SERVICE_URL` apontando para as URLs internas/privadas dos Web Services correspondentes. Crie os serviços com Root Directory `services/notifications-service` e `services/users-service`, Build Command `npm install` e Start Command `npm start`. Ambos precisam das variáveis MySQL, `JWT_SECRET` e `NODE_ENV=production`; notificações também precisa das variáveis VAPID. Não exponha o serviço diretamente ao público; o tráfego deve passar pelo Gateway.
 
 ## Próximas extrações
 

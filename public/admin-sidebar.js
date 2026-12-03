@@ -9,10 +9,11 @@
     ["/admin-area.html?area=privacidade","⚖","Privacidade e segurança"],
     ["/admin-area.html?area=configuracoes","⚙","Configurações"]
   ];
-  const path = location.pathname + location.search;
+  const pathname = location.pathname;
+  const path = pathname + location.search;
   // A sidebar compartilhada só é permitida nas três páginas do painel.
   const paginasComSidebar = ["/adm.html", "/usuarios.html", "/desperdicio.html", "/turmas.html", "/ded-importar.html", "/admin-area.html"];
-  if (!paginasComSidebar.includes(path)) return;
+  if (!paginasComSidebar.includes(pathname)) return;
   const isReservations = path === "/admin-area.html?area=reservas";
   const mount = () => {
     if (document.querySelector(".admin-shared-sidebar")) return;

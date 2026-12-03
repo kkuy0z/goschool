@@ -2718,7 +2718,35 @@
           "500": {
             "description": "Falha interna."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "periodo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hoje",
+                "semana",
+                "mes",
+                "ano"
+              ],
+              "default": "mes"
+            },
+            "description": "Janela usada nos relatórios de movimentação."
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "todos"
+            },
+            "description": "Filtra os movimentos pela categoria do item."
+          }
+        ]
       }
     },
     "/api/admin/estoque/itens": {

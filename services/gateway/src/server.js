@@ -29,6 +29,7 @@ const authPaths = [
   "/api/professor",
   "/api/configuracoes",
   "/api/cardapio",
+  "/api/notificacoes",
   "/api/reservas",
   "/api/desperdicio",
   "/api/ded",
@@ -71,7 +72,7 @@ const notificationsProxy = createProxyMiddleware({
   ws: false,
   pathFilter: (requestPath) => {
     const pathname = requestPath.split("?")[0];
-    return pathname === "/api/notificacoes" || pathname.startsWith("/api/notificacoes/");
+    return Boolean(process.env.NOTIFICATIONS_SERVICE_URL) && (pathname === "/api/notificacoes" || pathname.startsWith("/api/notificacoes/"));
   },
   on: {
     error: (_error, _req, res) => {

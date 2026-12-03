@@ -17,6 +17,7 @@ const usersTarget = process.env.USERS_SERVICE_URL || "http://127.0.0.1:4003";
 const reservationsTarget = process.env.RESERVATIONS_SERVICE_URL || "http://127.0.0.1:4004";
 const settingsTarget = process.env.SETTINGS_SERVICE_URL || "http://127.0.0.1:4005";
 const mealsTarget = process.env.MEALS_SERVICE_URL || "http://127.0.0.1:4006";
+const academicTarget = process.env.ACADEMIC_SERVICE_URL || "http://127.0.0.1:4007";
 
 app.disable("x-powered-by");
 
@@ -30,13 +31,10 @@ app.get("/health", (_req, res) => {
 const authPaths = [
   "/api/auth",
   "/api/admin",
-  "/api/professor",
   "/api/configuracoes",
   "/api/notificacoes",
   "/api/reservas",
   "/api/desperdicio",
-  "/api/ded",
-  "/api/academico",
   "/api/me",
   "/api/perfil",
   "/api/privacidade",
@@ -117,6 +115,26 @@ const mealsProxy = createProxyMiddleware({
   },
 });
 
+
+const academicProxy = createProxyMiddleware({
+  target: academicTarget,
+  changeOrigin: true,
+  ws: false,
+  pathFilter: (requestPath) => {
+    const pathname = requestPath.split("?")[0];
+    return pathname === "/api/academico" || pathname.startsWith("/api/academico/") ||
+      pathname === "/api/ded" || pathname.startsWith("/api/ded/") ||
+      pathname === "/api/professor/dashboard" ||
+      pathname === "/api/admin/academico" || pathname.startsWith("/api/admin/academico/") ||
+      pathname === "/api/usuario/alergias";
+  },
+  on: {
+    error: (_error, _req, res) => {
+      if (res && typeof res.status === "function") res.status(502).json({ erro: "Serviço acadêmico indisponível." });
+    },
+  },
+});
+
 const authProxy = createProxyMiddleware({
   target: authTarget,
   changeOrigin: true,
@@ -165,6 +183,7 @@ app.use(usersProxy);
 app.use(reservationsProxy);
 app.use(settingsProxy);
 app.use(mealsProxy);
+app.use(academicProxy);
 app.use(authProxy);
 
 // O frontend fica em uma única pasta (public). Estas rotas preservam os
@@ -215,4 +234,5 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`Reservations Service target: ${reservationsTarget}`);
   console.log(`Settings Service target: ${settingsTarget}`);
   console.log(`Meals Service target: ${mealsTarget}`);
+  console.log(`Academic Service target: ${academicTarget}`);
 });

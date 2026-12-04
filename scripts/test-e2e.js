@@ -650,6 +650,11 @@ async function testNotificationsAndPrivacy() {
   const exported = await api("GET", "/api/privacidade/dados", student);
   expectStatus(exported, 200, "Privacidade: exportar dados");
   assert.equal(Number(exported.data.dados_pessoais.id), student.id);
+  assert.ok(Array.isArray(exported.data.reservas), "Exportação deve incluir reservas próprias");
+  assert.ok(Array.isArray(exported.data.notificacoes), "Exportação deve incluir notificações próprias");
+  assert.ok(Array.isArray(exported.data.dados_academicos.avaliacoes), "Exportação deve incluir avaliações do aluno");
+  assert.ok(Array.isArray(exported.data.dados_academicos.frequencia), "Exportação deve incluir frequência do aluno");
+  assert.ok(Array.isArray(exported.data.dados_academicos.avisos), "Exportação deve incluir avisos docentes destinados ao aluno");
 
   const request = await api("POST", "/api/privacidade/solicitacoes", student, {
     tipo: "correcao",

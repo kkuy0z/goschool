@@ -826,7 +826,7 @@ async function cleanup() {
       waitForWorker("cardapio-worker", "aguardando importações Excel"),
       waitForWorker("operations-worker", '"event":"ready"'),
     ]);
-    process.stdout.write("[PASS] E2E: os três workers iniciaram e conectaram ao RabbitMQ\n");
+    process.stdout.write("[PASS] E2E: os quatro workers iniciaram e conectaram ao RabbitMQ\n");
     await testAuthAndUsers();
     await testSettings();
     await testMeals();

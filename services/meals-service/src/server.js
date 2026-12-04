@@ -12,7 +12,7 @@ const amqp = require("amqplib");
 const { enqueueOutboxEvent } = require("./infrastructure/messaging/outbox");
 
 const app = express();
-const PORT = Number(process.env.PORT || process.env.MEALS_PORT || 4006);
+const PORT = Number(process.env.MEALS_PORT || 4006);
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = "goschool_session";
 const pool = createMySqlPool({ connectionLimit: 10 })

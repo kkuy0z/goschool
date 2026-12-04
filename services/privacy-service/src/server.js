@@ -1,14 +1,9 @@
 const path=require("path"),crypto=require("crypto");
 require("dotenv").config({path:path.resolve(__dirname,"../../../.env")});
+const { createMySqlPool } = require("./mysql-config");
 const express=require("express"),cookieParser=require("cookie-parser"),helmet=require("helmet"),jwt=require("jsonwebtoken"),mysql=require("mysql2/promise");
 const app=express(),PORT=Number(process.env.PORT||process.env.PRIVACY_PORT||4009),JWT_SECRET=process.env.JWT_SECRET,COOKIE_NAME="goschool_session";
-const pool=mysql.createPool({host:process.env.MYSQL_HOST||"127.0.0.1",port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:process.env.MYSQL_DATABASE||"goschool",
-  ssl: process.env.MYSQL_SSL === "true"
-    ? {
-        ca: process.env.MYSQL_SSL_CA || undefined,
-        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
-      }
-    : undefined,waitForConnections:true,connectionLimit:8});
+const pool=createMySqlPool({ connectionLimit: 8 })
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
 app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"privacy-service"});}catch{res.status(503).json({status:"degraded",service:"privacy-service"});}});

@@ -1,6 +1,6 @@
 # Arquitetura GoSchool — microsserviços
 
-O backend é composto por dez serviços HTTP e três workers independentes. O Gateway é a única entrada HTTP pública e encaminha as rotas para o serviço responsável. A interface PWA permanece em `public/`.
+O backend é composto por dez serviços HTTP e quatro workers independentes. O Gateway é a única entrada HTTP pública e encaminha as rotas para o serviço responsável. A interface PWA permanece em `public/`.
 
 ## Serviços HTTP
 
@@ -24,6 +24,7 @@ O backend é composto por dez serviços HTTP e três workers independentes. O Ga
 | Outbox Publisher | `services/events-service/src/worker.js` | Publicar eventos confirmados no RabbitMQ |
 | Cardápio Import Worker | `services/meals-service/src/workers/cardapio-worker.js` | Consumir importações de planilhas do cardápio |
 | Chamada Consumer | `services/academic-service/src/workers/chamada-worker.js` | Consumir eventos acadêmicos e registrar notificações de falta |
+| Operações Import Worker | `services/operations-service/src/worker.js` | Consumir importações de estoque e desperdício |
 
 ## Comunicação e persistência
 

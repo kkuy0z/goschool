@@ -7,6 +7,7 @@ const amqp = require("amqplib");
 
 const QUEUE = process.env.RABBITMQ_OPERATIONS_QUEUE || "goschool.operacoes.import";
 const MAX_ATTEMPTS = 5;
+const RETRY_DELAY_MS = 3000;
 const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || "127.0.0.1",
   port: Number(process.env.MYSQL_PORT || 3306),
@@ -17,20 +18,24 @@ const pool = mysql.createPool({
   connectionLimit: 5,
 });
 
+let stopping = false;
+let activeConnection = null;
+let activeChannel = null;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function processImport(message) {
   const id = Number(message.importacaoId);
-  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Identificador de importação inválido.");
+  if (!Number.isSafeInteger(id) || id <= 0) return { terminal: true };
 
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
     const [imports] = await conn.execute(
-      "SELECT id,tipo,status,payload_json,tentativas FROM operacoes_importacoes WHERE id=? FOR UPDATE",
+      "SELECT id,tipo,status,payload_json FROM operacoes_importacoes WHERE id=? FOR UPDATE",
       [id],
     );
     const task = imports[0];
-    if (!task) throw new Error("Importação não encontrada.");
-    if (task.status === "concluida" || task.status === "falhou") {
+    if (!task || task.status === "concluida" || task.status === "falhou") {
       await conn.commit();
       return { terminal: true };
     }
@@ -83,6 +88,7 @@ async function processImport(message) {
       [payload.length, id],
     );
     await conn.commit();
+    console.log(JSON.stringify({ level: "info", service: "operations-worker", event: "import_completed", importacaoId: id, type: task.tipo, rows: payload.length }));
     return { terminal: true };
   } catch (error) {
     await conn.rollback();
@@ -107,35 +113,68 @@ async function processImport(message) {
   }
 }
 
-async function main() {
-  if (!process.env.RABBITMQ_URL) throw new Error("RABBITMQ_URL não configurada.");
+async function consumeConnection() {
   const connection = await amqp.connect(process.env.RABBITMQ_URL);
-  connection.on("error", (error) => console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "rabbit_connection_error", error: error.message })));
+  activeConnection = connection;
+  connection.on("error", (error) => {
+    console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "rabbit_connection_error", error: error.message }));
+  });
+  const closed = new Promise((resolve) => connection.once("close", resolve));
   const channel = await connection.createChannel();
+  activeChannel = channel;
   await channel.assertQueue(QUEUE, { durable: true });
   channel.prefetch(1);
   console.log(JSON.stringify({ level: "info", service: "operations-worker", event: "ready", queue: QUEUE }));
-  channel.consume(QUEUE, async (msg) => {
+  await channel.consume(QUEUE, async (msg) => {
     if (!msg) return;
     let payload;
     try {
       payload = JSON.parse(msg.content.toString("utf8"));
+    } catch (error) {
+      console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "invalid_message", error: error.message }));
+      channel.nack(msg, false, false);
+      return;
+    }
+    try {
       await processImport(payload);
       channel.ack(msg);
     } catch (error) {
-      console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "processing_error", error: error.message }));
-      channel.nack(msg, false, true);
+      console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "processing_error", importacaoId: payload.importacaoId || null, error: error.message }));
+      try { channel.nack(msg, false, true); } catch {}
     }
   });
-  const shutdown = async () => {
-    try { await channel.close(); } catch {}
-    try { await connection.close(); } catch {}
-    await pool.end();
-    process.exit(0);
-  };
-  process.on("SIGTERM", shutdown);
-  process.on("SIGINT", shutdown);
+  await closed;
+  activeChannel = null;
+  activeConnection = null;
 }
+
+async function main() {
+  if (!process.env.RABBITMQ_URL) throw new Error("RABBITMQ_URL não configurada.");
+  while (!stopping) {
+    try {
+      await consumeConnection();
+    } catch (error) {
+      console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "connection_retry", error: error.message }));
+      try { if (activeChannel) await activeChannel.close(); } catch {}
+      try { if (activeConnection) await activeConnection.close(); } catch {}
+      activeChannel = null;
+      activeConnection = null;
+    }
+    if (!stopping) await sleep(RETRY_DELAY_MS);
+  }
+}
+
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  try { if (activeChannel) await activeChannel.close(); } catch {}
+  try { if (activeConnection) await activeConnection.close(); } catch {}
+  await pool.end();
+  process.exit(0);
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 
 main().catch(async (error) => {
   console.error(JSON.stringify({ level: "fatal", service: "operations-worker", error: error.message }));

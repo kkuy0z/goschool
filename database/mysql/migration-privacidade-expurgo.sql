@@ -1,3 +1,6 @@
+-- GoSchool — migração de dados e integridade do módulo.
+USE goschool;
+
 -- RF19 — trilha de auditoria para anonimização de contas inativas.
 CREATE TABLE IF NOT EXISTS privacidade_expurgos (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

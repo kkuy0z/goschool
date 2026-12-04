@@ -7,8 +7,8 @@
     "services/*"
   ],
   "scripts": {
-    "dev": "node ./node_modules/concurrently/dist/bin/concurrently.js \"npm run dev --workspace=gateway\" \"npm run dev --workspace=auth-service\" \"npm run start --workspace=users-service\" \"npm run start:production --workspace=academic-service\" \"npm run start:production --workspace=operations-service\"",
-    "start": "node ./node_modules/concurrently/dist/bin/concurrently.js \"npm run start --workspace=gateway\" \"npm run start --workspace=auth-service\" \"npm run start --workspace=users-service\" \"npm run start:production --workspace=academic-service\" \"npm run start:production --workspace=operations-service\"",
+    "dev": "node scripts/start-all.js",
+    "start": "node scripts/start-all.js",
     "start:auth": "npm run start --workspace=auth-service",
     "lint": "npx --yes eslint@9 .",
     "check:syntax": "node scripts/check-syntax.js",

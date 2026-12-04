@@ -61,22 +61,85 @@ async function requireSessionUser(req,res,next){
 
 app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
   try {
+    const userId = Number(req.sessionUser.id);
     const [users] = await pool.execute(
       `SELECT id,nome,email,tipo,ativo,turma_id,consentimento_responsavel,
               consentimento_em,responsavel_nome,responsavel_vinculo,criado_em,atualizado_em
        FROM usuarios WHERE id=? LIMIT 1`,
-      [req.sessionUser.id],
+      [userId],
     );
     const [settings] = await pool.execute(
       "SELECT preferencias,alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
-      [req.sessionUser.id],
+      [userId],
     );
-    const row = settings[0] || {};
+    const [reservations] = await pool.execute(
+      "SELECT id,titulo,finalidade,data_inicio,data_fim,status,criado_em FROM reservas WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
+      [userId],
+    );
+    const [notifications] = await pool.execute(
+      "SELECT id,tipo,titulo,mensagem,chave_evento,lida_em,criado_em FROM notificacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
+      [userId],
+    );
+    const [privacyRequests] = await pool.execute(
+      "SELECT id,tipo,descricao,status,resposta,analisado_em,criado_em,atualizado_em FROM privacidade_solicitacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 500",
+      [userId],
+    );
+
+    const academic = {};
+    if (req.sessionUser.tipo === "aluno") {
+      const [grades] = await pool.execute(
+        "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
+        [userId],
+      );
+      const [attendance] = await pool.execute(
+        "SELECT disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE aluno_id=? ORDER BY data_aula DESC",
+        [userId],
+      );
+      const [performance] = await pool.execute(
+        "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
+        [userId],
+      );
+      const [academicNotifications] = await pool.execute(
+        "SELECT tipo,disciplina,titulo,mensagem,lida_em,criado_em FROM academico_notificacoes WHERE aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
+        [userId],
+      );
+      const [notices] = await pool.execute(
+        `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor
+         FROM academico_avisos a
+         LEFT JOIN usuarios u ON u.id=a.professor_id
+         WHERE a.aluno_id=? OR a.turma_id=(SELECT turma_id FROM usuarios WHERE id=?)
+         ORDER BY a.publicado_em DESC LIMIT 1000`,
+        [userId, userId],
+      );
+      Object.assign(academic, {
+        avaliacoes: grades,
+        frequencia: attendance,
+        desempenho: performance,
+        notificacoes: academicNotifications,
+        avisos: notices,
+      });
+    } else if (req.sessionUser.tipo === "professor") {
+      const [grades] = await pool.execute(
+        "SELECT aluno_id,disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE professor_id=? ORDER BY criado_em DESC LIMIT 2000",
+        [userId],
+      );
+      const [attendance] = await pool.execute(
+        "SELECT aluno_id,disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE professor_id=? ORDER BY data_aula DESC LIMIT 2000",
+        [userId],
+      );
+      const [notices] = await pool.execute(
+        "SELECT id,turma_id,aluno_id,disciplina,titulo,mensagem,publicado_em FROM academico_avisos WHERE professor_id=? ORDER BY publicado_em DESC LIMIT 1000",
+        [userId],
+      );
+      Object.assign(academic, { avaliacoes_lancadas: grades, frequencia_lancada: attendance, avisos_publicados: notices });
+    }
+
     const parseJson = (value, fallback) => {
       if (!value) return fallback;
       if (typeof value !== "string") return value;
       try { return JSON.parse(value); } catch { return fallback; }
     };
+    const row = settings[0] || {};
     return res.json({
       sucesso: true,
       exportado_em: new Date().toISOString(),
@@ -85,11 +148,15 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         preferencias: parseJson(row.preferencias, {}),
         alergias: parseJson(row.alergias, []),
       },
-      observacao: "Esta exportação reúne os dados pessoais disponíveis no serviço de autenticação e configurações. Registros acadêmicos e operacionais podem estar em outros serviços e devem ser solicitados à instituição.",
+      reservas: reservations,
+      notificacoes: notifications,
+      dados_academicos: academic,
+      solicitacoes_privacidade: privacyRequests,
+      observacao: "A exportação reúne os dados pessoais e registros associados à conta autenticada disponíveis nos módulos integrados do GoSchool. Registros operacionais agregados e dados de terceiros não são incluídos.",
     });
   } catch (error) {
     console.error("[privacidade] export:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar seus dados." });
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar todos os dados associados à conta. Verifique se as migrações dos módulos foram aplicadas." });
   }
 });
 

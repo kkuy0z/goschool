@@ -211,14 +211,14 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
       });
     }
     const [result] = await conn.execute(
-      "INSERT INTO reservas (recurso_id,usuario_id,titulo,finalidade,data_inicio,data_fim,status) VALUES (?,?,?,?,?,?, 'PENDENTE')",
+      "INSERT INTO reservas (recurso_id,usuario_id,titulo,finalidade,data_inicio,data_fim,status) VALUES (?,?,?,?,?,?, 'CONFIRMADA')",
       [recursoId, req.reservaUser.id, titulo, finalidade || null, inicio, fim],
     );
     await conn.commit();
     return res.status(201).json({
       sucesso: true,
       id: Number(result.insertId),
-      mensagem: "Solicitação de reserva registrada.",
+      mensagem: "Reserva confirmada com sucesso.",
     });
   } catch (error) {
     await conn.rollback();

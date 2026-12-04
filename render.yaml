@@ -4,7 +4,7 @@
 
 services:
   - type: web
-    name: goschool-gateway
+    name: goschool
     runtime: node
     buildCommand: npm ci
     startCommand: npm run start --workspace=gateway
@@ -16,8 +16,8 @@ services:
         value: "10000"
       - key: AUTH_SERVICE_HOSTPORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           property: hostport
       - key: NOTIFICATIONS_SERVICE_HOSTPORT
         fromService:

@@ -507,8 +507,9 @@ async function testAcademic() {
 }
 
 async function testOperations() {
+  const itemName = "Item CI E2E " + Date.now();
   const item = await api("POST", "/api/admin/estoque/itens", admin, {
-    nome: "Item CI E2E " + Date.now(),
+    nome: itemName,
     categoria: "teste",
     unidade: "un",
     estoque_minimo: 1,
@@ -585,7 +586,7 @@ async function testOperations() {
 
   const stockWorkbook = XLSX.utils.book_new();
   const stockSheet = XLSX.utils.json_to_sheet([{
-    insumo: item.data.nome,
+    insumo: itemName,
     tipo: "saida",
     quantidade: 2,
     unidade: "un",

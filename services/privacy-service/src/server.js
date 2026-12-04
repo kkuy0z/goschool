@@ -119,19 +119,11 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         avisos: notices,
       });
     } else if (req.sessionUser.tipo === "professor") {
-      const [grades] = await pool.execute(
-        "SELECT aluno_id,disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE professor_id=? ORDER BY criado_em DESC LIMIT 2000",
-        [userId],
-      );
-      const [attendance] = await pool.execute(
-        "SELECT aluno_id,disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE professor_id=? ORDER BY data_aula DESC LIMIT 2000",
-        [userId],
-      );
       const [notices] = await pool.execute(
-        "SELECT id,turma_id,aluno_id,disciplina,titulo,mensagem,publicado_em FROM academico_avisos WHERE professor_id=? ORDER BY publicado_em DESC LIMIT 1000",
+        "SELECT disciplina,titulo,mensagem,publicado_em FROM academico_avisos WHERE professor_id=? ORDER BY publicado_em DESC LIMIT 1000",
         [userId],
       );
-      Object.assign(academic, { avaliacoes_lancadas: grades, frequencia_lancada: attendance, avisos_publicados: notices });
+      Object.assign(academic, { avisos_publicados: notices });
     }
 
     const parseJson = (value, fallback) => {

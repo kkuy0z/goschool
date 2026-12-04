@@ -455,7 +455,29 @@
                                 : '';
                             throw new Error((resultado.erro || 'Falha ao importar a planilha.') + detalhe);
                         }
-                        alert(resultado.mensagem || 'Planilha importada com sucesso.');
+                        const importacaoId = Number(resultado.importacao_id);
+                        if (!importacaoId) throw new Error('O servidor não retornou o identificador da importação.');
+                        btnImportExcel.innerHTML = '<span>Processando no servidor...</span>';
+                        const limite = Date.now() + 45000;
+                        let importacaoFinalizada = false;
+                        while (Date.now() < limite) {
+                            await new Promise(resolve => setTimeout(resolve, 700));
+                            const consulta = await Auth.apiCall('/api/desperdicio/importacoes/' + importacaoId);
+                            const estado = await consulta.json();
+                            if (!consulta.ok || !estado.sucesso) throw new Error(estado.erro || 'Não foi possível consultar a importação.');
+                            if (estado.importacao.status === 'concluida') {
+                                alert('Importação concluída: ' + estado.importacao.linhas_importadas + ' linha(s) processada(s).');
+                                importacaoFinalizada = true;
+                                break;
+                            }
+                            if (estado.importacao.status === 'falhou') {
+                                const detalhe = Array.isArray(estado.importacao.erros)
+                                    ? estado.importacao.erros.map(item => item.erro).join('\\n')
+                                    : '';
+                                throw new Error(detalhe || 'O processamento da planilha falhou.');
+                            }
+                        }
+                        if (!importacaoFinalizada) throw new Error('A importação continua em processamento. Consulte novamente em instantes.');
                         await carregarDashboard();
                     } catch (erro) {
                         alert(erro.message || 'Não foi possível importar a planilha.');

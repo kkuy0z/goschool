@@ -68,7 +68,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci
-    startCommand: npm run start --workspace=users-service
+    startCommand: npm run start:production --workspace=users-service
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

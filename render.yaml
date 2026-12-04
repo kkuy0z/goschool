@@ -60,8 +60,8 @@ services:
           name: goschool-privacy-service
           property: hostport
 
-  - type: pserv
-    name: goschool-auth-service
+  - type: web
+    name: goschool-auth
     runtime: node
     buildCommand: npm ci
     startCommand: npm run start --workspace=auth-service
@@ -105,48 +105,48 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
       - key: VAPID_PUBLIC_KEY
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: VAPID_PUBLIC_KEY
       - key: VAPID_PRIVATE_KEY
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: VAPID_PRIVATE_KEY
       - key: VAPID_SUBJECT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: VAPID_SUBJECT
 
   - type: pserv
@@ -161,33 +161,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
 
   - type: pserv
@@ -202,33 +202,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
 
   - type: pserv
@@ -243,33 +243,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
 
   - type: pserv
@@ -284,38 +284,38 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL
 
   - type: pserv
@@ -330,38 +330,38 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL
 
   - type: pserv
@@ -376,38 +376,38 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL
 
   - type: pserv
@@ -422,33 +422,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: JWT_SECRET
 
   - type: worker
@@ -463,33 +463,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL
 
   - type: worker
@@ -504,33 +504,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL
 
   - type: worker
@@ -545,33 +545,33 @@ services:
         value: "10000"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL
 
   - type: worker
@@ -584,31 +584,31 @@ services:
         value: "production"
       - key: MYSQL_HOST
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PORT
       - key: MYSQL_USER
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: MYSQL_DATABASE
       - key: RABBITMQ_URL
         fromService:
-          type: pserv
-          name: goschool-auth-service
+          type: web
+          name: goschool-auth
           envVarKey: RABBITMQ_URL

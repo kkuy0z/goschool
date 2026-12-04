@@ -452,33 +452,24 @@ function uploadError(req, res, next) {
   });
 }
 
-app.post("/api/desperdicio/importar-excel", requireAdmin, uploadError, async (req, res) => {
-  if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
-  let records;
+async function handleWasteSpreadsheet(req, res) {
   try {
-    records = readSheet(req.file);
-  } catch (error) {
-    return res.status(400).json({ sucesso: false, erro: error.message });
-  }
-
-  const valid = [];
-  const errors = [];
-  records.forEach((row, index) => {
-    const date = normalizeDate(valueFrom(row, ["data", "dataref", "dataregistro", "dia"]));
-    const meal = String(valueFrom(row, ["refeicao", "prato", "alimento", "nome"]) || "").trim();
-    const prepared = parseNumber(valueFrom(row, ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"]));
-    const discarded = parseNumber(valueFrom(row, ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"]));
-    if (!date || !meal || meal.length > 120 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
-      errors.push({ linha: index + 2, erro: "Data, refeição, preparado ou descartado inválido." });
-    } else {
-      valid.push({ data: date, refeicao: meal, preparado, descartado });
-    }
-  });
-  if (errors.length) {
-    return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
-  }
-
-  try {
+    if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
+    const records = readSheet(req.file);
+    const valid = [];
+    const errors = [];
+    records.forEach((row, index) => {
+      const date = normalizeDate(valueFrom(row, ["data", "dataref", "dataregistro", "dia"]));
+      const meal = String(valueFrom(row, ["refeicao", "prato", "alimento", "nome"]) || "").trim();
+      const prepared = parseNumber(valueFrom(row, ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"]));
+      const discarded = parseNumber(valueFrom(row, ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"]));
+      if (!date || !meal || meal.length > 120 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
+        errors.push({ linha: index + 2, erro: "Data, refeição, preparado ou descartado inválido." });
+      } else {
+        valid.push({ data: date, refeicao: meal, preparado, descartado });
+      }
+    });
+    if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
     const id = await enqueueOperationsImport("desperdicio", valid, req.auth.sub);
     return res.status(202).json({
       sucesso: true,
@@ -488,48 +479,44 @@ app.post("/api/desperdicio/importar-excel", requireAdmin, uploadError, async (re
       mensagem: "Planilha recebida e encaminhada para processamento. Consulte o status da importação.",
     });
   } catch (error) {
-    console.error("[desperdicio] enqueue:", error.message);
-    return res.status(503).json({ sucesso: false, erro: "Não foi possível encaminhar a importação. Tente novamente." });
+    console.error("[desperdicio] import handler:", error.stack || error.message);
+    if (res.headersSent) return;
+    const clientError = /arquivo|planilha|vazia|linhas|xlsx/i.test(error.message || "");
+    return res.status(clientError ? 400 : 503).json({
+      sucesso: false,
+      erro: clientError ? error.message : "Não foi possível encaminhar a importação. Tente novamente.",
+    });
   }
-});
+}
 
-app.post("/api/admin/estoque/importar-excel", requireAdmin, uploadError, async (req, res) => {
-  if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
-  let records;
+async function handleStockSpreadsheet(req, res) {
   try {
-    records = readSheet(req.file);
-  } catch (error) {
-    return res.status(400).json({ sucesso: false, erro: error.message });
-  }
-
-  const valid = [];
-  const errors = [];
-  records.forEach((row, index) => {
-    const item = String(valueFrom(row, ["insumo", "item", "ingrediente", "nome"]) || "").trim();
-    const rawType = normalizeHeader(valueFrom(row, ["tipo", "tipomovimentacao", "movimentacao"]));
-    const type = ["entrada", "abastecimento", "recebimento"].includes(rawType)
-      ? "entrada"
-      : ["saida", "saidaconsumo", "consumo", "saidauso"].includes(rawType)
-        ? "saida"
-        : ["perda", "desperdicio", "saidadesperdicio", "descarte", "vencido"].includes(rawType)
-          ? "perda"
-          : "";
-    const quantity = parseNumber(valueFrom(row, ["quantidade", "volume", "qtd"]));
-    const unitRaw = String(valueFrom(row, ["unidade", "unidadedemedida"]) || "").trim();
-    const unit = unitRaw.toLowerCase() === "ml" ? "mL" : unitRaw.toLowerCase() === "l" ? "L" : unitRaw.toLowerCase() === "kg" ? "kg" : unitRaw.toLowerCase() === "g" ? "g" : unitRaw.toLowerCase() === "unidade" ? "un" : unitRaw;
-    const date = normalizeDate(valueFrom(row, ["data", "datamovimentacao", "dataregistro"]));
-    const justification = String(valueFrom(row, ["justificativa", "motivo", "observacao"]) || "").trim();
-    if (!item || item.length > 160 || !type || !Number.isFinite(quantity) || quantity <= 0 || !allowedUnits.has(unit) || !date || justification.length > 240) {
-      errors.push({ linha: index + 2, erro: "Insumo, tipo, quantidade, unidade, data ou justificativa inválidos." });
-    } else {
-      valid.push({ item, tipo: type, quantidade: quantity, unidade: unit, data: date, justificativa });
-    }
-  });
-  if (errors.length) {
-    return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
-  }
-
-  try {
+    if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
+    const records = readSheet(req.file);
+    const valid = [];
+    const errors = [];
+    records.forEach((row, index) => {
+      const item = String(valueFrom(row, ["insumo", "item", "ingrediente", "nome"]) || "").trim();
+      const rawType = normalizeHeader(valueFrom(row, ["tipo", "tipomovimentacao", "movimentacao"]));
+      const type = ["entrada", "abastecimento", "recebimento"].includes(rawType)
+        ? "entrada"
+        : ["saida", "saidaconsumo", "consumo", "saidauso"].includes(rawType)
+          ? "saida"
+          : ["perda", "desperdicio", "saidadesperdicio", "descarte", "vencido"].includes(rawType)
+            ? "perda"
+            : "";
+      const quantity = parseNumber(valueFrom(row, ["quantidade", "volume", "qtd"]));
+      const unitRaw = String(valueFrom(row, ["unidade", "unidadedemedida"]) || "").trim();
+      const unit = unitRaw.toLowerCase() === "ml" ? "mL" : unitRaw.toLowerCase() === "l" ? "L" : unitRaw.toLowerCase() === "kg" ? "kg" : unitRaw.toLowerCase() === "g" ? "g" : unitRaw.toLowerCase() === "unidade" ? "un" : unitRaw;
+      const date = normalizeDate(valueFrom(row, ["data", "datamovimentacao", "dataregistro"]));
+      const justification = String(valueFrom(row, ["justificativa", "motivo", "observacao"]) || "").trim();
+      if (!item || item.length > 160 || !type || !Number.isFinite(quantity) || quantity <= 0 || !allowedUnits.has(unit) || !date || justification.length > 240) {
+        errors.push({ linha: index + 2, erro: "Insumo, tipo, quantidade, unidade, data ou justificativa inválidos." });
+      } else {
+        valid.push({ item, tipo: type, quantidade: quantity, unidade: unit, data: date, justificativa });
+      }
+    });
+    if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
     const id = await enqueueOperationsImport("estoque", valid, req.auth.sub);
     return res.status(202).json({
       sucesso: true,
@@ -539,10 +526,18 @@ app.post("/api/admin/estoque/importar-excel", requireAdmin, uploadError, async (
       mensagem: "Planilha recebida e encaminhada para processamento. Consulte o status da importação.",
     });
   } catch (error) {
-    console.error("[estoque] enqueue:", error.message);
-    return res.status(503).json({ sucesso: false, erro: "Não foi possível encaminhar a importação. Tente novamente." });
+    console.error("[estoque] import handler:", error.stack || error.message);
+    if (res.headersSent) return;
+    const clientError = /arquivo|planilha|vazia|linhas|xlsx/i.test(error.message || "");
+    return res.status(clientError ? 400 : 503).json({
+      sucesso: false,
+      erro: clientError ? error.message : "Não foi possível encaminhar a importação. Tente novamente.",
+    });
   }
-});
+}
+
+app.post("/api/desperdicio/importar-excel", requireAdmin, uploadError, handleWasteSpreadsheet);
+app.post("/api/admin/estoque/importar-excel", requireAdmin, uploadError, handleStockSpreadsheet);
 
 async function getImportStatus(req, res) {
   const id = Number(req.params.id);

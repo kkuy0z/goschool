@@ -1,6 +1,6 @@
 const path=require("path");const crypto=require("crypto");
 require("dotenv").config({path:path.resolve(__dirname,"../../../.env")});
-const express=require("express"),cookieParser=require("cookie-parser"),helmet=require("helmet"),jwt=require("jsonwebtoken"),mysql=require("mysql2/promise"),multer=require("multer"),XLSX=require("xlsx");
+const express=require("express"),cookieParser=require("cookie-parser"),helmet=require("helmet"),jwt=require("jsonwebtoken"),mysql=require("mysql2/promise"),multer=require("multer"),XLSX=require("xlsx"),amqp=require("amqplib");
 const app=express(),PORT=Number(process.env.PORT||process.env.OPERATIONS_PORT||4008),JWT_SECRET=process.env.JWT_SECRET,COOKIE_NAME="goschool_session";
 const pool=mysql.createPool({host:process.env.MYSQL_HOST||"127.0.0.1",port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:process.env.MYSQL_DATABASE||"goschool",waitForConnections:true,connectionLimit:10});
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());

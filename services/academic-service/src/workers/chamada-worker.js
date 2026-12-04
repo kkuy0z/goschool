@@ -2,7 +2,7 @@
 
 const path = require("node:path");
 require("dotenv").config({ path: path.resolve(__dirname, "../../../../.env") });
-const { createMySqlPool } = require("../mysql-config");
+const { createMySqlPool } = require("./mysql-config");
 
 const { startChamadaConsumer } = require("./chamada-consumer");
 

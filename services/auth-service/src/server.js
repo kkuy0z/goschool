@@ -1,3 +1,4 @@
+const { createMySqlPool } = require("./mysql-config");
 const path = require("path");
 const crypto = require("crypto");
 const dotenv = require("dotenv");
@@ -11,7 +12,6 @@ const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const jwt = require("jsonwebtoken");
-const mysql = require("mysql2/promise");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -24,21 +24,7 @@ const CSRF_COOKIE_NAME = "goschool_csrf";
 
 const oauth = new OAuth2Client(CLIENT_ID || undefined);
 
-const pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || "127.0.0.1",
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.MYSQL_USER,
-  password: process.env.MYSQL_PASSWORD,
-  database: process.env.MYSQL_DATABASE || "goschool",
-  ssl: process.env.MYSQL_SSL === "true"
-    ? {
-        ca: process.env.MYSQL_SSL_CA || undefined,
-        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
-      }
-    : undefined,
-  waitForConnections: true,
-  connectionLimit: 10,
-});
+const pool = createMySqlPool({ connectionLimit: 10 })
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");

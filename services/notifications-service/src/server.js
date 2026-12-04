@@ -1,12 +1,12 @@
-const { createMySqlPool } = require("./mysql-config");
 "use strict";
 
 const path = require("path");
 const crypto = require("crypto");
 const dotenv = require("dotenv");
 
-dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
+const { createMySqlPool } = require("./mysql-config");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
@@ -19,7 +19,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = "goschool_session";
 const CSRF_COOKIE_NAME = "goschool_csrf";
 
-const pool = createMySqlPool({ connectionLimit: 8 })
+const pool = createMySqlPool({ connectionLimit: 8 });
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");

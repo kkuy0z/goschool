@@ -1616,7 +1616,11 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
   }
 });
 
+if (require.main === module) {
+  const server = app.listen(PORT, "0.0.0.0", () => console.log(`Academic Service listening on :${PORT}`));
+  async function shutdown() { server.close(async () => { await pool.end(); process.exit(0); }); }
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
 
-const server=app.listen(PORT,"0.0.0.0",()=>console.log(`Academic Service listening on :${PORT}`));
-async function shutdown(){server.close(async()=>{await pool.end();process.exit(0);});}
-process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
+module.exports = { app, pool };

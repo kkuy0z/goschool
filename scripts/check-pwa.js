@@ -119,8 +119,12 @@ for (const page of requiredPages) {
 const gatewayPath = path.join(root, "services/gateway/src/server.js");
 if (fs.existsSync(gatewayPath)) {
   const gateway = fs.readFileSync(gatewayPath, "utf8");
-  if (!gateway.includes('!pathname.toLowerCase().endsWith(".html")')) {
-    errors.push("O Gateway não pode reescrever os caminhos das páginas HTML canônicas da PWA.");
+  if (
+    !gateway.includes('pathname.startsWith("/perfis/")') ||
+    !gateway.includes('pathname.toLowerCase().endsWith(".html")') ||
+    !gateway.includes("if (isCanonicalProfilePage) return next();")
+  ) {
+    errors.push("O Gateway precisa preservar os caminhos canônicos das páginas HTML da PWA.");
   }
 }
 

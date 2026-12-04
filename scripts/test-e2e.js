@@ -344,6 +344,8 @@ async function testReservations() {
   };
   const created = await api("POST", "/api/reservas", teacher, payload);
   expectStatus(created, 201, "Reservas: criar");
+  const [confirmed] = await db.execute("SELECT status FROM reservas WHERE id=? LIMIT 1", [created.data.id]);
+  assert.equal(confirmed[0]?.status, "CONFIRMADA", "A reserva deve ser confirmada imediatamente no MySQL");
   const conflict = await api("POST", "/api/reservas", teacher, payload);
   expectStatus(conflict, 409, "Reservas: impedir conflito");
   const listed = await api("GET", "/api/reservas", teacher);
@@ -507,6 +509,10 @@ async function testAcademic() {
 }
 
 async function testOperations() {
+  const deniedWaste = await api("POST", "/api/desperdicio/importar-excel", student, {});
+  expectStatus(deniedWaste, 403, "Desperdício: bloquear aluno");
+  const deniedStock = await api("POST", "/api/admin/estoque/importar-excel", teacher, {});
+  expectStatus(deniedStock, 403, "Estoque: bloquear professor");
   const itemName = "Item CI E2E " + Date.now();
   const item = await api("POST", "/api/admin/estoque/itens", admin, {
     nome: itemName,

@@ -491,23 +491,46 @@ async function testAcademic() {
 
   const deadline = Date.now() + 15000;
   let absenceNotification = false;
+  let outboxPublished = false;
+
   while (Date.now() < deadline) {
-    const [rows] = await db.execute(
-      "SELECT id FROM academico_notificacoes WHERE aluno_id=? AND tipo='falta_registrada' ORDER BY id DESC LIMIT 1",
+    const [notifications] = await db.execute(
+      `SELECT id
+       FROM academico_notificacoes
+       WHERE aluno_id = ?
+         AND tipo = 'falta_registrada'
+       ORDER BY id DESC
+       LIMIT 1`,
       [student.id],
     );
-    if (rows.length) {
-      absenceNotification = true;
+
+    const [events] = await db.execute(
+      `SELECT status
+       FROM outbox_eventos
+       WHERE tipo_evento = 'academico.chamada.registrada'
+       ORDER BY id DESC
+       LIMIT 1`,
+    );
+
+    absenceNotification = notifications.length > 0;
+    outboxPublished = events[0]?.status === "enviado";
+
+    if (absenceNotification && outboxPublished) {
       break;
     }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  assert.ok(absenceNotification, "Consumidor RabbitMQ deve registrar a notificação de falta");
 
-  const [published] = await db.execute(
-    "SELECT status FROM outbox_eventos WHERE tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
+  assert.ok(
+    absenceNotification,
+    "Consumidor RabbitMQ deve registrar a notificação de falta",
   );
-  assert.equal(published[0]?.status, "enviado", "Publisher deve confirmar o evento da Outbox");
+
+  assert.ok(
+    outboxPublished,
+    "Publisher deve confirmar o evento da Outbox dentro de 15 segundos",
+  );
 
   const panel = await timedApi("GET", "/api/academico/painel-aluno", student, undefined, 1500, "RNF20 painel acadêmico");
   expectStatus(panel, 200, "Acadêmico: painel do aluno");

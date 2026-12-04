@@ -543,6 +543,23 @@ async function testOperations() {
   expectStatus(stock, 200, "Estoque: consultar painel");
   assert.ok(stock.data.itens.some((row) => Number(row.id) === Number(item.data.id)));
 
+  const invalidForm = new FormData();
+  invalidForm.append(
+    "arquivo",
+    new Blob(["isto nao e um xlsx"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "arquivo-invalido.xlsx",
+  );
+  const invalidUpload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: invalidForm,
+    signal: AbortSignal.timeout(10000),
+  });
+  expectStatus({ status: invalidUpload.status, data: await invalidUpload.json() }, 400, "Desperdício: rejeitar arquivo corrompido");
+
   const workbook = XLSX.utils.book_new();
   const sheet = XLSX.utils.json_to_sheet([{
     data: new Date().toISOString().slice(0, 10),
@@ -585,6 +602,9 @@ async function testOperations() {
   }
   assert.ok(wasteImport, "Worker deve concluir a importação de desperdício");
   assert.equal(Number(wasteImport.linhas_importadas), 1);
+  const wasteStatus = await api("GET", "/api/desperdicio/importacoes/" + uploadData.importacao_id, admin);
+  expectStatus(wasteStatus, 200, "Desperdício: consultar status da importação");
+  assert.equal(wasteStatus.data.importacao.status, "concluida");
   const [importedWaste] = await db.execute(
     "SELECT id FROM desperdicio_registros WHERE refeicao='Teste Import E2E'",
   );
@@ -633,6 +653,9 @@ async function testOperations() {
   }
   assert.ok(stockImport, "Worker deve concluir a importação de estoque");
   assert.equal(Number(stockImport.linhas_importadas), 1);
+  const stockStatus = await api("GET", "/api/admin/estoque/importacoes/" + stockUploadData.importacao_id, admin);
+  expectStatus(stockStatus, 200, "Estoque: consultar status da importação");
+  assert.equal(stockStatus.data.importacao.status, "concluida");
   const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(stockBalance[0].estoque_atual), 3);
 

@@ -616,15 +616,11 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
   }
 });
 
-const server = app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Users Service listening on :${PORT}`);
-});
-
-async function shutdown() {
-  server.close(async () => {
-    await pool.end();
-    process.exit(0);
-  });
+if (require.main === module) {
+  const server = app.listen(PORT, "0.0.0.0", () => console.log(`Users Service listening on :${PORT}`));
+  async function shutdown() { server.close(async () => { await pool.end(); process.exit(0); }); }
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
+
+module.exports = { app, pool };

@@ -34,6 +34,47 @@ app.use(helmet({
   crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
 }));
 
+// Métricas por instância e logs estruturados sem URL, identificadores ou dados pessoais.
+const requestMetrics = { total: 0, byStatus: {}, totalDurationMs: 0, maxDurationMs: 0 };
+app.get("/internal/metrics", (req, res) => {
+  const token = process.env.METRICS_TOKEN;
+  if (!token) return res.status(404).end();
+  const authorization = req.get("Authorization") || "";
+  if (authorization !== "Bearer " + token) return res.status(401).json({ erro: "Não autorizado." });
+  return res.json({
+    service: "gateway",
+    uptime_seconds: Math.floor(process.uptime()),
+    requests_total: requestMetrics.total,
+    requests_by_status: requestMetrics.byStatus,
+    request_duration_average_ms: requestMetrics.total
+      ? Number((requestMetrics.totalDurationMs / requestMetrics.total).toFixed(2))
+      : 0,
+    request_duration_max_ms: Number(requestMetrics.maxDurationMs.toFixed(2)),
+    memory_bytes: process.memoryUsage(),
+  });
+});
+
+app.use((req, res, next) => {
+  const started = process.hrtime.bigint();
+  res.on("finish", () => {
+    const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    requestMetrics.total += 1;
+    const status = String(res.statusCode);
+    requestMetrics.byStatus[status] = (requestMetrics.byStatus[status] || 0) + 1;
+    requestMetrics.totalDurationMs += durationMs;
+    requestMetrics.maxDurationMs = Math.max(requestMetrics.maxDurationMs, durationMs);
+    console.log(JSON.stringify({
+      level: res.statusCode >= 500 ? "error" : "info",
+      service: "gateway",
+      event: "http_request",
+      method: req.method,
+      status: res.statusCode,
+      duration_ms: Number(durationMs.toFixed(2)),
+    }));
+  });
+  next();
+});
+
 app.get("/health", (_req, res) => {
   res.json({
     status: "ok",

@@ -313,6 +313,10 @@ const staticFileAliases = new Map([
 // Menus antigos e links relativos entre páginas são encaminhados para a nova estrutura.
 app.use((req, _res, next) => {
   const pathname = req.path;
+  const isCanonicalProfilePage =
+    pathname.startsWith("/perfis/") && pathname.toLowerCase().endsWith(".html");
+  if (isCanonicalProfilePage) return next();
+
   const basename = pathname.split("/").pop();
   const target = staticFileAliases.get(basename);
   if (target) {

@@ -839,6 +839,11 @@ async function cleanup() {
     process.stdout.write("[PASS] E2E: todos os módulos cobertos pelo roteiro concluíram\n");
   } catch (error) {
     console.error("[FAIL] E2E GoSchool:", error);
+    for (const entry of children) {
+      if (entry.child.output) {
+        console.error("[E2E SERVICE LOG]", entry.service.name, entry.child.output);
+      }
+    }
     process.exitCode = 1;
   } finally {
     await cleanup();

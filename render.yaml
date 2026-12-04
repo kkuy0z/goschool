@@ -1,4 +1,4 @@
-# GoSchool — cinco serviços Render (Gateway, Auth e três APIs agrupadas).
+# GoSchool — cinco serviços Render: Gateway, Auth e três APIs agrupadas.
 # MySQL permanece no Railway; RabbitMQ permanece no CloudAMQP.
 
 services:
@@ -70,29 +70,59 @@ services:
     buildCommand: npm ci
     startCommand: npm run start --workspace=users-service
     healthCheckPath: /health
-    envVars: &shared
+    envVars:
       - key: NODE_ENV
         value: production
       - key: MYSQL_HOST
-        fromService: { type: web, name: goschool-auth, envVarKey: MYSQL_HOST }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_HOST
       - key: MYSQL_PORT
-        fromService: { type: web, name: goschool-auth, envVarKey: MYSQL_PORT }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_PORT
       - key: MYSQL_USER
-        fromService: { type: web, name: goschool-auth, envVarKey: MYSQL_USER }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_USER
       - key: MYSQL_PASSWORD
-        fromService: { type: web, name: goschool-auth, envVarKey: MYSQL_PASSWORD }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_PASSWORD
       - key: MYSQL_DATABASE
-        fromService: { type: web, name: goschool-auth, envVarKey: MYSQL_DATABASE }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_DATABASE
       - key: JWT_SECRET
-        fromService: { type: web, name: goschool-auth, envVarKey: JWT_SECRET }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: JWT_SECRET
       - key: RABBITMQ_URL
-        fromService: { type: web, name: goschool-auth, envVarKey: RABBITMQ_URL }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: RABBITMQ_URL
       - key: VAPID_PUBLIC_KEY
-        fromService: { type: web, name: goschool-auth, envVarKey: VAPID_PUBLIC_KEY }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_PUBLIC_KEY
       - key: VAPID_PRIVATE_KEY
-        fromService: { type: web, name: goschool-auth, envVarKey: VAPID_PRIVATE_KEY }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_PRIVATE_KEY
       - key: VAPID_SUBJECT
-        fromService: { type: web, name: goschool-auth, envVarKey: VAPID_SUBJECT }
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_SUBJECT
 
   - type: web
     name: goschool-academic
@@ -101,7 +131,59 @@ services:
     buildCommand: npm ci
     startCommand: npm run start:production --workspace=academic-service
     healthCheckPath: /health
-    envVars: *shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MYSQL_HOST
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: JWT_SECRET
+      - key: RABBITMQ_URL
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: RABBITMQ_URL
+      - key: VAPID_PUBLIC_KEY
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_PUBLIC_KEY
+      - key: VAPID_PRIVATE_KEY
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_PRIVATE_KEY
+      - key: VAPID_SUBJECT
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_SUBJECT
 
   - type: web
     name: goschool-operations
@@ -110,4 +192,56 @@ services:
     buildCommand: npm ci
     startCommand: npm run start:production --workspace=operations-service
     healthCheckPath: /health
-    envVars: *shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MYSQL_HOST
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_HOST
+      - key: MYSQL_PORT
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_PORT
+      - key: MYSQL_USER
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_USER
+      - key: MYSQL_PASSWORD
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_PASSWORD
+      - key: MYSQL_DATABASE
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: MYSQL_DATABASE
+      - key: JWT_SECRET
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: JWT_SECRET
+      - key: RABBITMQ_URL
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: RABBITMQ_URL
+      - key: VAPID_PUBLIC_KEY
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_PUBLIC_KEY
+      - key: VAPID_PRIVATE_KEY
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_PRIVATE_KEY
+      - key: VAPID_SUBJECT
+        fromService:
+          type: web
+          name: goschool-auth
+          envVarKey: VAPID_SUBJECT

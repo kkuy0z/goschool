@@ -206,6 +206,105 @@ app.post("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) =
   }
 });
 
+/* RF19 — prévia e anonimização controlada de dados de alunos inativos. */
+app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async (req, res) => {
+  const userId = Number(req.params.usuarioId);
+  if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
+  try {
+    const [users] = await pool.execute("SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [userId]);
+    const user = users[0];
+    if (!user) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
+    if (user.tipo !== "aluno" || user.ativo) return res.status(409).json({ sucesso: false, erro: "A anonimização está disponível somente para contas de aluno inativas." });
+    const count = async (sql) => {
+      const [rows] = await pool.execute(sql, [userId]);
+      return Number(rows[0]?.total || 0);
+    };
+    const registros = {
+      configuracoes: await count("SELECT COUNT(*) total FROM configuracoes_usuario WHERE usuario_id=?"),
+      reservas: await count("SELECT COUNT(*) total FROM reservas WHERE usuario_id=?"),
+      notificacoes: await count("SELECT COUNT(*) total FROM notificacoes WHERE usuario_id=?"),
+      notificacoes_academicas: await count("SELECT COUNT(*) total FROM academico_notificacoes WHERE aluno_id=?"),
+      dispositivos_push: await count("SELECT COUNT(*) total FROM notificacoes_push_dispositivos WHERE usuario_id=?"),
+      solicitacoes_privacidade: await count("SELECT COUNT(*) total FROM privacidade_solicitacoes WHERE usuario_id=?"),
+      avisos_individuais: await count("SELECT COUNT(*) total FROM academico_avisos WHERE aluno_id=?"),
+    };
+    const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE usuario_id=? ORDER BY id DESC LIMIT 1", [userId]);
+    return res.json({
+      sucesso: true,
+      usuario: { id: Number(user.id), nome: user.nome, email: user.email, ativo: Boolean(user.ativo) },
+      registros,
+      ja_anonimizado: previous.length > 0,
+      expurgo_anterior: previous[0] || null,
+      observacao: "A operação remove dados pessoais de contato e saúde, elimina notificações e inscrições push e mantém registros acadêmicos vinculados a um identificador pseudonimizado para preservar a integridade referencial. A instituição deve validar previamente as obrigações legais de retenção.",
+    });
+  } catch (error) {
+    console.error("[privacidade] preview anonymization:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível preparar a prévia do expurgo." });
+  }
+});
+
+app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req, res) => {
+  const userId = Number(req.params.usuarioId);
+  const justificativa = String(req.body?.justificativa || "").trim();
+  if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
+  if (req.body?.confirmacao !== "ANONIMIZAR" || justificativa.length < 20 || justificativa.length > 500) {
+    return res.status(400).json({ sucesso: false, erro: "Confirme digitando ANONIMIZAR e informe uma justificativa de 20 a 500 caracteres." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [users] = await conn.execute("SELECT id,tipo,ativo FROM usuarios WHERE id=? FOR UPDATE", [userId]);
+    const user = users[0];
+    if (!user) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
+    }
+    if (user.tipo !== "aluno" || user.ativo) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso: false, erro: "Somente contas de aluno inativas podem ser anonimizadas." });
+    }
+    const [previous] = await conn.execute("SELECT id FROM privacidade_expurgos WHERE usuario_id=? LIMIT 1", [userId]);
+    if (previous.length) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso: false, erro: "Esta conta já possui um expurgo registrado." });
+    }
+
+    const [config] = await conn.execute("UPDATE configuracoes_usuario SET preferencias=JSON_OBJECT(),alergias=JSON_ARRAY() WHERE usuario_id=?", [userId]);
+    const [reservations] = await conn.execute("UPDATE reservas SET titulo='Reserva anonimizada',finalidade=NULL WHERE usuario_id=?", [userId]);
+    const [notices] = await conn.execute("UPDATE academico_avisos SET aluno_id=NULL WHERE aluno_id=?", [userId]);
+    const [requests] = await conn.execute("UPDATE privacidade_solicitacoes SET descricao='Solicitação anonimizada conforme procedimento de expurgo.',resposta=NULL WHERE usuario_id=?", [userId]);
+    const [notifications] = await conn.execute("DELETE FROM notificacoes WHERE usuario_id=?", [userId]);
+    const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [userId]);
+    const [push] = await conn.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=?", [userId]);
+
+    const counts = {
+      configuracoes_atualizadas: Number(config.affectedRows),
+      reservas_anonimizadas: Number(reservations.affectedRows),
+      avisos_desvinculados: Number(notices.affectedRows),
+      solicitacoes_anonimizadas: Number(requests.affectedRows),
+      notificacoes_removidas: Number(notifications.affectedRows),
+      notificacoes_academicas_removidas: Number(academicNotifications.affectedRows),
+      dispositivos_push_removidos: Number(push.affectedRows),
+    };
+    await conn.execute(
+      "INSERT INTO privacidade_expurgos(usuario_id,executado_por,justificativa,registros) VALUES(?,?,?,?)",
+      [userId, req.auth.sub, justificativa, JSON.stringify(counts)],
+    );
+    await conn.execute(
+      "UPDATE usuarios SET nome=?,email=?,turma_id=NULL,responsavel_nome=NULL,responsavel_vinculo=NULL,consentimento_hash=NULL,consentimento_responsavel=0,consentimento_em=NULL WHERE id=?",
+      ["Aluno anonimizado #" + userId, "anonimizado+" + userId + "@anonimizado.invalid", userId],
+    );
+    await conn.commit();
+    return res.json({ sucesso: true, mensagem: "Anonimização concluída. Registros acadêmicos foram preservados sob identificador pseudonimizado.", registros: counts });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[privacidade] anonymization:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível concluir a anonimização. Nenhuma alteração parcial foi confirmada." });
+  } finally {
+    conn.release();
+  }
+});
+
 /* RF19 — administração das solicitações de privacidade */
 app.get("/api/admin/privacidade/solicitacoes", requireAdmin, async (req, res) => {
   const status = String(req.query.status || "").trim();

@@ -2899,6 +2899,9 @@
           "200": {
             "description": "Operação concluída."
           },
+          "202": {
+            "description": "Importação recebida e confirmada pelo RabbitMQ."
+          },
           "400": {
             "description": "Dados inválidos."
           },
@@ -2910,6 +2913,9 @@
           },
           "500": {
             "description": "Falha interna."
+          },
+          "503": {
+            "description": "RabbitMQ indisponível; importação não foi encaminhada."
           }
         },
         "requestBody": {

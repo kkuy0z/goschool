@@ -16,7 +16,7 @@ O Gateway é a única entrada HTTP pública. Os serviços são separados por dom
 - Estoque e desperdício
 - Privacidade/LGPD
 
-Três workers processam a Outbox, as importações do cardápio e os eventos de chamada. Consulte [services/README.md](services/README.md) e [docs/arquitetura-microsservicos.md](docs/arquitetura-microsservicos.md) para detalhes de rotas, serviços e implantação.
+Quatro workers processam a Outbox, as importações do cardápio, os eventos de chamada e as importações de estoque e desperdício. Consulte [services/README.md](services/README.md) e [docs/arquitetura-microsservicos.md](docs/arquitetura-microsservicos.md) para detalhes de rotas, serviços e implantação.
 
 ## Requisitos para executar em outro computador
 
@@ -40,7 +40,7 @@ npm ci
 ```
 
 5. Prepare o banco aplicando o schema e as migrações correspondentes ao ambiente.
-6. Inicie os dez serviços HTTP e os três workers:
+6. Inicie os dez serviços HTTP e os quatro workers:
 
 ```bash
 npm run dev

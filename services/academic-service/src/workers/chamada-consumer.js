@@ -2,17 +2,13 @@ const amqp = require("amqplib");
 const pushNotifications = require("../notifications/push-notifications");
 
 const QUEUE = process.env.RABBITMQ_OUTBOX_QUEUE || "goschool.academico.events";
-
 const RETRY_INTERVAL_MS = 5000;
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function registrarFaltas(pool, evento) {
   const dados = evento.data || {};
-
   const disciplina = String(dados.disciplina || "").trim();
   const data = String(dados.data || "").trim();
-
   const alunosAusentes = Array.isArray(dados.alunosAusentes)
     ? [...new Set(dados.alunosAusentes.map(Number))]
     : [];
@@ -20,22 +16,39 @@ async function registrarFaltas(pool, evento) {
   if (!evento.eventId || !disciplina || !data) {
     throw new Error("Evento de chamada sem eventId, disciplina ou data.");
   }
-
   if (alunosAusentes.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
     throw new Error("Evento contém ID de aluno inválido.");
   }
-
   if (alunosAusentes.length === 0) {
     console.log("[chamada-consumer] chamada sem alunos ausentes.");
     return;
   }
 
   const conn = await pool.getConnection();
-
   try {
     await conn.beginTransaction();
 
-    for (const alunoId of alunosAusentes) {
+    // Confere os destinatários no MESMO banco e na mesma transação antes
+    // de inserir. Eventos antigos podem referenciar alunos já excluídos.
+    const placeholders = alunosAusentes.map(() => "?").join(",");
+    const [usuarios] = await conn.execute(
+      `SELECT id FROM usuarios WHERE id IN (${placeholders}) FOR UPDATE`,
+      alunosAusentes,
+    );
+    const idsExistentes = new Set(usuarios.map((usuario) => Number(usuario.id)));
+    const idsAusentes = alunosAusentes.filter((id) => !idsExistentes.has(id));
+
+    if (idsAusentes.length) {
+      console.warn(
+        "[chamada-consumer] ignorando destinatários inexistentes no banco conectado:",
+        idsAusentes.join(", "),
+        "evento:",
+        evento.eventId,
+      );
+    }
+
+    const destinatariosValidos = alunosAusentes.filter((id) => idsExistentes.has(id));
+    for (const alunoId of destinatariosValidos) {
       const chaveEvento = `${evento.eventId}:aluno:${alunoId}`;
       const titulo = "Falta registrada";
       const mensagem = `Foi registrada uma falta em ${disciplina} na aula de ${data}.`;
@@ -52,9 +65,8 @@ async function registrarFaltas(pool, evento) {
     }
 
     await conn.commit();
-
     console.log(
-      `[chamada-consumer] notificações registradas: ${alunosAusentes.length}`,
+      `[chamada-consumer] notificações registradas: ${destinatariosValidos.length}; destinatários ignorados: ${idsAusentes.length}`,
     );
   } catch (error) {
     await conn.rollback();
@@ -66,7 +78,6 @@ async function registrarFaltas(pool, evento) {
 
 async function processarMensagem(pool, channel, message) {
   if (!message) return;
-
   let evento;
 
   try {
@@ -84,8 +95,6 @@ async function processarMensagem(pool, channel, message) {
       if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0 || !dados.titulo || !dados.mensagem) {
         throw new Error("Evento de notificação sem destinatário ou conteúdo válido.");
       }
-      // A notificação já está persistida no MySQL pela transação de origem.
-      // O push é complementar: falhas não removem o aviso da central interna.
       await pushNotifications.sendToUser(pool, usuarioId, {
         title: String(dados.titulo).slice(0, 180),
         body: String(dados.mensagem).slice(0, 1000),
@@ -99,65 +108,58 @@ async function processarMensagem(pool, channel, message) {
     if (evento.eventType === "academico.chamada.registrada") {
       await registrarFaltas(pool, evento);
     }
-    // Eventos que não pertencem a este consumidor são confirmados sem ação.
     channel.ack(message);
   } catch (error) {
     console.error(
       "[chamada-consumer] falha ao processar evento:",
-      evento.eventId,
+      evento.eventId || "sem-event-id",
+      error.code || "",
       error.message,
     );
 
+    // Violação de FK é permanente para este evento (destinatário removido
+    // ou referência inválida). Reenfileirar causaria loop infinito.
+    if (error.code === "ER_NO_REFERENCED_ROW_2" || error.code === "ER_NO_REFERENCED_ROW") {
+      console.error("[chamada-consumer] evento confirmado para interromper repetição de FK.");
+      channel.ack(message);
+      return;
+    }
+
+    // Falhas transitórias (ex.: indisponibilidade do MySQL) podem ser tentadas novamente.
     channel.nack(message, false, true);
   }
 }
 
 async function startChamadaConsumer(pool) {
   if (!process.env.RABBITMQ_URL) {
-    console.warn(
-      "[chamada-consumer] RABBITMQ_URL não configurada; consumidor não iniciado.",
-    );
+    console.warn("[chamada-consumer] RABBITMQ_URL não configurada; consumidor não iniciado.");
     return;
   }
 
   while (true) {
     let connection;
     let channel;
-
     try {
       connection = await amqp.connect(process.env.RABBITMQ_URL);
       connection.on("error", (error) => {
         console.error("[chamada-consumer] conexão RabbitMQ:", error.message);
       });
-
       channel = await connection.createChannel();
-
       await channel.assertQueue(QUEUE, { durable: true });
       await channel.prefetch(1);
-
       await channel.consume(QUEUE, (message) => {
         processarMensagem(pool, channel, message).catch((error) => {
           console.error("[chamada-consumer] erro inesperado:", error.message);
         });
       });
-
       console.log("[chamada-consumer] consumindo eventos da fila:", QUEUE);
-
-      await new Promise((resolve) => {
-        connection.once("close", resolve);
-      });
+      await new Promise((resolve) => connection.once("close", resolve));
     } catch (error) {
       console.error("[chamada-consumer] conexão/processamento:", error.message);
     } finally {
-      try {
-        if (channel) await channel.close();
-      } catch {}
-
-      try {
-        if (connection) await connection.close();
-      } catch {}
+      try { if (channel) await channel.close(); } catch {}
+      try { if (connection) await connection.close(); } catch {}
     }
-
     await sleep(RETRY_INTERVAL_MS);
   }
 }

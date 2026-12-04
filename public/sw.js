@@ -1,4 +1,4 @@
-const CACHE_NAME = "goschool-shell-v6";
+const CACHE_NAME = "goschool-shell-v7";
 const APP_SHELL = [
   "/",
   "/perfis/compartilhado/inicio.html",

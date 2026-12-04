@@ -678,7 +678,21 @@ async function testNotificationsAndPrivacy() {
     resposta: "",
   });
   expectStatus(update, 200, "Privacidade: atualizar análise");
-  process.stdout.write("[PASS] Notificações e Privacidade: listagem, leitura, exportação e solicitação LGPD\n");
+
+  await db.execute("UPDATE usuarios SET ativo=0 WHERE id=?", [student.id]);
+  const preview = await api("GET", "/api/admin/privacidade/expurgos/" + student.id + "/previa", admin);
+  expectStatus(preview, 200, "Privacidade: prévia de anonimização");
+  assert.equal(preview.data.ja_anonimizado, false);
+  const anonymized = await api("POST", "/api/admin/privacidade/expurgos/" + student.id, admin, {
+    confirmacao: "ANONIMIZAR",
+    justificativa: "Teste automatizado de anonimização de conta de aluno inativa.",
+  });
+  expectStatus(anonymized, 200, "Privacidade: anonimizar aluno inativo");
+  const [anonymousUser] = await db.execute("SELECT nome,email,turma_id,ativo FROM usuarios WHERE id=? LIMIT 1", [student.id]);
+  assert.ok(String(anonymousUser[0].email).includes("@anonimizado.invalid"));
+  assert.equal(anonymousUser[0].turma_id, null);
+  assert.equal(Boolean(anonymousUser[0].ativo), false);
+  process.stdout.write("[PASS] Notificações e Privacidade: exportação integrada, solicitações e anonimização auditada\\n");
 }
 
 async function cleanup() {
@@ -688,6 +702,7 @@ async function cleanup() {
       await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
       await db.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM desempenho_academico WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
       if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
@@ -699,13 +714,17 @@ async function cleanup() {
       await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
       await db.execute("DELETE FROM estoque_itens WHERE nome LIKE 'Item CI E2E %'");
       await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);
-      if (student?.id) await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
+      if (student?.id) {
+        await db.execute("DELETE FROM privacidade_expurgos WHERE usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM reservas WHERE usuario_id=?", [student.id]);
+      }
       if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
       if (student?.id) await db.execute("UPDATE usuarios SET turma_id=NULL WHERE id=?", [student.id]);
       if (turmaId) await db.execute("DELETE FROM turmas WHERE id=?", [turmaId]);
       await db.execute(
-        "DELETE FROM usuarios WHERE email IN (?,?,?)",
-        ["ci-e2e-admin@goschool.test", "ci-e2e-teacher@goschool.test", "ci-e2e-student@goschool.test"],
+        "DELETE FROM usuarios WHERE id IN (?,?,?)",
+        [admin?.id || 0, teacher?.id || 0, student?.id || 0],
       );
       await db.end();
     } catch (error) {

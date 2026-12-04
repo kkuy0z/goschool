@@ -125,6 +125,18 @@ async function consumeConnection() {
   await channel.assertQueue(QUEUE, { durable: true });
   channel.prefetch(1);
   console.log(JSON.stringify({ level: "info", service: "operations-worker", event: "ready", queue: QUEUE }));
+  const metricsTimer = setInterval(async () => {
+    try {
+      const queueStats = await channel.checkQueue(QUEUE);
+      console.log(JSON.stringify({
+        level: "info",
+        service: "operations-worker",
+        event: "queue_metrics",
+        messages_ready: queueStats.messageCount,
+        consumers: queueStats.consumerCount,
+      }));
+    } catch {}
+  }, 60000);
   await channel.consume(QUEUE, async (msg) => {
     if (!msg) return;
     let payload;
@@ -144,6 +156,7 @@ async function consumeConnection() {
     }
   });
   await closed;
+  clearInterval(metricsTimer);
   activeChannel = null;
   activeConnection = null;
 }

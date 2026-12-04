@@ -84,6 +84,12 @@
         "in": "cookie",
         "name": "goschool_session",
         "description": "Cookie de sessão HttpOnly. Requisições de escrita também exigem o cabeçalho X-CSRF-Token correspondente ao cookie goschool_csrf."
+      },
+      "metricsToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "Token configurado por METRICS_TOKEN no ambiente do Gateway."
       }
     }
   },
@@ -3334,17 +3340,7 @@
         ],
         "summary": "Métricas protegidas da instância do Gateway",
         "operationId": "get_internal_metrics",
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Bearer METRICS_TOKEN"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Métricas da instância."
@@ -3356,7 +3352,11 @@
             "description": "Endpoint desabilitado."
           }
         },
-        "security": []
+        "security": [
+          {
+            "metricsToken": []
+          }
+        ]
       }
     }
   }

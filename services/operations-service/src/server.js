@@ -466,7 +466,7 @@ async function handleWasteSpreadsheet(req, res) {
       if (!date || !meal || meal.length > 120 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
         errors.push({ linha: index + 2, erro: "Data, refeição, preparado ou descartado inválido." });
       } else {
-        valid.push({ data: date, refeicao: meal, preparado, descartado });
+        valid.push({ data: date, refeicao: meal, preparado: prepared, descartado: discarded });
       }
     });
     if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });

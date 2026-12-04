@@ -1,31 +1,16 @@
 const path = require("path");
 const crypto = require("crypto");
 require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
+const { createMySqlPool } = require("./mysql-config");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const jwt = require("jsonwebtoken");
-const mysql = require("mysql2/promise");
-
 const app = express();
 const PORT = Number(process.env.PORT || process.env.SETTINGS_PORT || 4005);
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = "goschool_session";
-const pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || "127.0.0.1",
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.MYSQL_USER,
-  password: process.env.MYSQL_PASSWORD,
-  database: process.env.MYSQL_DATABASE || "goschool",
-  ssl: process.env.MYSQL_SSL === "true"
-    ? {
-        ca: process.env.MYSQL_SSL_CA || undefined,
-        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
-      }
-    : undefined,
-  waitForConnections: true,
-  connectionLimit: 10,
-});
+const pool = createMySqlPool({ connectionLimit: 10 })
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(helmet());

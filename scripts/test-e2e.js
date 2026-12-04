@@ -25,6 +25,7 @@ const XLSX = require(require.resolve("xlsx", {
 const HOST = "127.0.0.1";
 const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
 const CSRF = "goschool-e2e-csrf-token";
+const OUTBOX_QUEUE = `goschool.e2e.${process.pid}.${Date.now()}`;
 
 const services = [
   { name: "gateway", port: 3000, env: "GATEWAY_PORT" },
@@ -67,6 +68,7 @@ function envFor(service) {
     MYSQL_PASSWORD: process.env.MYSQL_PASSWORD || "root",
     MYSQL_DATABASE: DATABASE,
     RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
+    RABBITMQ_OUTBOX_QUEUE: OUTBOX_QUEUE,
     NODE_ENV: "test",
   };
 
@@ -150,6 +152,7 @@ function startWorkers() {
         MYSQL_PASSWORD: process.env.MYSQL_PASSWORD || "root",
         MYSQL_DATABASE: DATABASE,
         RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
+        RABBITMQ_OUTBOX_QUEUE: OUTBOX_QUEUE,
         JWT_SECRET: SECRET,
         NODE_ENV: "test",
       },

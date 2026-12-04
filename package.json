@@ -30,7 +30,8 @@
     "test:infrastructure": "npm run test:infrastructure --workspace=events-service",
     "test:authorization": "node services/auth-service/scripts/test-authorization.js",
     "test:db:bootstrap": "node scripts/test-db-bootstrap.js",
-    "test:e2e": "node scripts/test-e2e.js"
+    "test:e2e": "node scripts/test-e2e.js",
+    "worker:operations": "npm run worker --workspace=operations-service"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

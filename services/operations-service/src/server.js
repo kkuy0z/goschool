@@ -513,7 +513,7 @@ async function handleStockSpreadsheet(req, res) {
       if (!item || item.length > 160 || !type || !Number.isFinite(quantity) || quantity <= 0 || !allowedUnits.has(unit) || !date || justification.length > 240) {
         errors.push({ linha: index + 2, erro: "Insumo, tipo, quantidade, unidade, data ou justificativa inválidos." });
       } else {
-        valid.push({ item, tipo: type, quantidade: quantity, unidade: unit, data: date, justificativa });
+        valid.push({ item, tipo: type, quantidade: quantity, unidade: unit, data: date, justificativa: justification });
       }
     });
     if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });

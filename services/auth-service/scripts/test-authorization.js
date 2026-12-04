@@ -3,12 +3,22 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
+
+const ROOT = path.resolve(__dirname, "../../..");
+require("dotenv").config({ path: path.join(ROOT, ".env") });
+
 const mysql = require("mysql2/promise");
 const jwt = require("jsonwebtoken");
 
-const ROOT = path.resolve(__dirname, "../../..");
 const SECRET = process.env.JWT_SECRET || "goschool-ci-only-secret-change-me";
 const HOST = "127.0.0.1";
+const DATABASE = process.env.MYSQL_DATABASE || "goschool_test";
+
+if (!/_test$/i.test(DATABASE)) {
+  throw new Error(
+    `Teste de autorização bloqueado: MYSQL_DATABASE="${DATABASE}" não termina com "_test". Use um banco exclusivo de testes; nunca execute este teste no banco principal.`,
+  );
+}
 
 const services = [
   { name: "gateway", directory: "gateway", port: 3000, env: "GATEWAY_PORT" },
@@ -63,7 +73,7 @@ function serviceEnvironment(service) {
     MYSQL_PORT: process.env.MYSQL_PORT || "3306",
     MYSQL_USER: process.env.MYSQL_USER || "root",
     MYSQL_PASSWORD: process.env.MYSQL_PASSWORD || "root",
-    MYSQL_DATABASE: process.env.MYSQL_DATABASE || "goschool_test",
+    MYSQL_DATABASE: DATABASE,
     RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
     NODE_ENV: "test",
   };
@@ -134,7 +144,7 @@ async function seedUsers() {
     port: Number(process.env.MYSQL_PORT || 3306),
     user: process.env.MYSQL_USER || "root",
     password: process.env.MYSQL_PASSWORD || "root",
-    database: process.env.MYSQL_DATABASE || "goschool_test",
+    database: DATABASE,
     connectTimeout: 10000,
   });
   await db.query(`

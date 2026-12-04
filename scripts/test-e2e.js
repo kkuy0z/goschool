@@ -36,6 +36,7 @@ let admin;
 let teacher;
 let student;
 let turmaId;
+const operationsImportIds = [];
 
 function tokenFor(id) {
   return jwt.sign({}, SECRET, {
@@ -122,6 +123,10 @@ function startWorkers() {
     {
       name: "cardapio-worker",
       entry: path.join(ROOT, "services/meals-service/src/workers/cardapio-worker.js"),
+    },
+    {
+      name: "operations-worker",
+      entry: path.join(ROOT, "services/operations-service/src/worker.js"),
     },
   ];
 
@@ -556,12 +561,74 @@ async function testOperations() {
     signal: AbortSignal.timeout(10000),
   });
   const uploadData = await upload.json();
-  expectStatus({ status: upload.status, data: uploadData }, 200, "Desperdício: importar planilha Excel");
+  expectStatus({ status: upload.status, data: uploadData }, 202, "Desperdício: receber planilha Excel");
   assert.equal(uploadData.sucesso, true);
+  operationsImportIds.push(Number(uploadData.importacao_id));
+
+  let wasteImport;
+  const wasteDeadline = Date.now() + 20000;
+  while (Date.now() < wasteDeadline) {
+    const [rows] = await db.execute(
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      [uploadData.importacao_id],
+    );
+    if (rows[0]?.status === "concluida") { wasteImport = rows[0]; break; }
+    if (rows[0]?.status === "falhou") throw new Error("Worker de operações falhou ao importar desperdício.");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(wasteImport, "Worker deve concluir a importação de desperdício");
+  assert.equal(Number(wasteImport.linhas_importadas), 1);
   const [importedWaste] = await db.execute(
     "SELECT id FROM desperdicio_registros WHERE refeicao='Teste Import E2E'",
   );
   assert.equal(importedWaste.length, 1);
+
+  const stockWorkbook = XLSX.utils.book_new();
+  const stockSheet = XLSX.utils.json_to_sheet([{
+    insumo: item.data.nome,
+    tipo: "saida",
+    quantidade: 2,
+    unidade: "un",
+    data: new Date().toISOString().slice(0, 10),
+    justificativa: "Consumo de teste E2E",
+  }]);
+  XLSX.utils.book_append_sheet(stockWorkbook, stockSheet, "Estoque");
+  const stockBuffer = XLSX.write(stockWorkbook, { type: "buffer", bookType: "xlsx" });
+  const stockForm = new FormData();
+  stockForm.append(
+    "arquivo",
+    new Blob([stockBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "estoque-ci-e2e.xlsx",
+  );
+  const stockUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: stockForm,
+    signal: AbortSignal.timeout(10000),
+  });
+  const stockUploadData = await stockUpload.json();
+  expectStatus({ status: stockUpload.status, data: stockUploadData }, 202, "Estoque: receber planilha Excel");
+  operationsImportIds.push(Number(stockUploadData.importacao_id));
+
+  let stockImport;
+  const stockDeadline = Date.now() + 20000;
+  while (Date.now() < stockDeadline) {
+    const [rows] = await db.execute(
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      [stockUploadData.importacao_id],
+    );
+    if (rows[0]?.status === "concluida") { stockImport = rows[0]; break; }
+    if (rows[0]?.status === "falhou") throw new Error("Worker de operações falhou ao importar movimentações.");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(stockImport, "Worker deve concluir a importação de estoque");
+  assert.equal(Number(stockImport.linhas_importadas), 1);
+  const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  assert.equal(Number(stockBalance[0].estoque_atual), 3);
+
   const waste = await api("GET", "/api/desperdicio/dashboard?periodo=mes", admin);
   expectStatus(waste, 200, "Desperdício: consultar dashboard");
   assert.ok(waste.data, "Dashboard de desperdício deve retornar dados");
@@ -611,6 +678,7 @@ async function cleanup() {
       await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
+      if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
       await db.execute("DELETE FROM academico_avaliacoes WHERE aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
       await db.execute("DELETE FROM academico_registros WHERE nome_aluno='CI Aluno' AND criado_por=?", [admin?.id || 0]);
       await db.execute("DELETE FROM ded_importacoes WHERE criado_por=? AND turma LIKE 'CI E2E %'", [admin?.id || 0]);
@@ -651,6 +719,7 @@ async function cleanup() {
       waitForWorker("outbox-worker", "publicando eventos na fila"),
       waitForWorker("chamada-worker", "consumindo eventos da fila"),
       waitForWorker("cardapio-worker", "aguardando importações Excel"),
+      waitForWorker("operations-worker", '"event":"ready"'),
     ]);
     process.stdout.write("[PASS] E2E: os três workers iniciaram e conectaram ao RabbitMQ\n");
     await testAuthAndUsers();

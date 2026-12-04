@@ -3015,6 +3015,343 @@
           }
         }
       }
+    },
+    "/api/admin/estoque/importar-excel": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Importar movimentações de estoque por Excel",
+        "operationId": "post_estoque_importar_excel",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "arquivo"
+                ],
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "202": {
+            "description": "Importação recebida e confirmada pelo RabbitMQ."
+          },
+          "400": {
+            "description": "Arquivo ou parâmetros inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "description": "Importação ou usuário não encontrado."
+          },
+          "409": {
+            "description": "Conflito de estado ou operação não permitida."
+          },
+          "500": {
+            "description": "Falha interna."
+          },
+          "503": {
+            "description": "Dependência indisponível."
+          }
+        }
+      }
+    },
+    "/api/admin/estoque/importacoes/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Consultar status da importação de estoque",
+        "operationId": "get_estoque_importacao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "202": {
+            "description": "Importação recebida e confirmada pelo RabbitMQ."
+          },
+          "400": {
+            "description": "Arquivo ou parâmetros inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "description": "Importação ou usuário não encontrado."
+          },
+          "409": {
+            "description": "Conflito de estado ou operação não permitida."
+          },
+          "500": {
+            "description": "Falha interna."
+          },
+          "503": {
+            "description": "Dependência indisponível."
+          }
+        }
+      }
+    },
+    "/api/desperdicio/importacoes/{id}": {
+      "get": {
+        "tags": [
+          "desperdicio"
+        ],
+        "summary": "Consultar status da importação de desperdício",
+        "operationId": "get_desperdicio_importacao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "202": {
+            "description": "Importação recebida e confirmada pelo RabbitMQ."
+          },
+          "400": {
+            "description": "Arquivo ou parâmetros inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "description": "Importação ou usuário não encontrado."
+          },
+          "409": {
+            "description": "Conflito de estado ou operação não permitida."
+          },
+          "500": {
+            "description": "Falha interna."
+          },
+          "503": {
+            "description": "Dependência indisponível."
+          }
+        }
+      }
+    },
+    "/api/admin/privacidade/expurgos/{usuarioId}/previa": {
+      "get": {
+        "tags": [
+          "privacidade"
+        ],
+        "summary": "Consultar prévia de anonimização de aluno inativo",
+        "operationId": "get_privacidade_expurgo_previa",
+        "parameters": [
+          {
+            "name": "usuarioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "202": {
+            "description": "Importação recebida e confirmada pelo RabbitMQ."
+          },
+          "400": {
+            "description": "Arquivo ou parâmetros inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "description": "Importação ou usuário não encontrado."
+          },
+          "409": {
+            "description": "Conflito de estado ou operação não permitida."
+          },
+          "500": {
+            "description": "Falha interna."
+          },
+          "503": {
+            "description": "Dependência indisponível."
+          }
+        }
+      }
+    },
+    "/api/admin/privacidade/expurgos/{usuarioId}": {
+      "post": {
+        "tags": [
+          "privacidade"
+        ],
+        "summary": "Anonimizar dados pessoais de aluno inativo",
+        "operationId": "post_privacidade_expurgo",
+        "parameters": [
+          {
+            "name": "usuarioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirmacao",
+                  "justificativa"
+                ],
+                "properties": {
+                  "confirmacao": {
+                    "type": "string",
+                    "enum": [
+                      "ANONIMIZAR"
+                    ]
+                  },
+                  "justificativa": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída."
+          },
+          "202": {
+            "description": "Importação recebida e confirmada pelo RabbitMQ."
+          },
+          "400": {
+            "description": "Arquivo ou parâmetros inválidos."
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida."
+          },
+          "403": {
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "description": "Importação ou usuário não encontrado."
+          },
+          "409": {
+            "description": "Conflito de estado ou operação não permitida."
+          },
+          "500": {
+            "description": "Falha interna."
+          },
+          "503": {
+            "description": "Dependência indisponível."
+          }
+        }
+      }
+    },
+    "/internal/metrics": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Métricas protegidas da instância do Gateway",
+        "operationId": "get_internal_metrics",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Bearer METRICS_TOKEN"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Métricas da instância."
+          },
+          "401": {
+            "description": "Token inválido."
+          },
+          "404": {
+            "description": "Endpoint desabilitado."
+          }
+        },
+        "security": []
+      }
     }
   }
 }

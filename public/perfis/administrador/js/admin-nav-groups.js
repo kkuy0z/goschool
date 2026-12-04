@@ -6,7 +6,11 @@
     "/perfis/administrador/adm.html",
     "/perfis/administrador/usuarios.html",
     "/perfis/administrador/desperdicio.html",
-    "/perfis/administrador/privacidade-admin.html"
+    "/perfis/administrador/privacidade-admin.html",
+    "/perfis/administrador/academico-admin.html",
+    "/perfis/administrador/academico-professor.html",
+    "/perfis/administrador/academico-vinculos.html",
+    "/perfis/administrador/ded-importar.html"
   ]);
 
   if (!pages.has(currentPath)) return;
@@ -18,7 +22,8 @@
     { href: "/perfis/administrador/turmas.html", icon: "▤", label: "Turmas", group: "Acadêmico" },
     { href: "/perfis/administrador/academico-admin.html", icon: "▥", label: "Configuração acadêmica", group: "Acadêmico" },
     { href: "/perfis/administrador/academico-vinculos.html", icon: "⇄", label: "Vínculos de professores", group: "Acadêmico" },
-    { href: "/perfis/professor/ded-importar.html", icon: "⇧", label: "Importar do DED", group: "Acadêmico" },
+    { href: "/perfis/administrador/academico-professor.html", icon: "▦", label: "Área acadêmica", group: "Acadêmico" },
+    { href: "/perfis/administrador/ded-importar.html", icon: "⇧", label: "Importar do DED", group: "Acadêmico" },
     { href: "/perfis/compartilhado/cardapio.html", icon: "☷", label: "Cardápio", group: "Alimentação" },
     { href: "/perfis/administrador/estoque.html", icon: "▣", label: "Estoque", group: "Alimentação" },
     { href: "/perfis/administrador/desperdicio.html", icon: "♻", label: "Desperdício", group: "Alimentação" },

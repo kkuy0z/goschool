@@ -56,8 +56,8 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
     : "mes";
   const categoria = String(req.query.categoria || "todos").trim().slice(0, 80);
   const periodoSql = periodos[periodo] === 0
-    ? "DATE(m.criado_em)=CURDATE()"
-    : "m.criado_em>=DATE_SUB(NOW(),INTERVAL " + periodos[periodo] + " DAY)";
+    ? "DATE(m.data_movimentacao)=CURDATE()"
+    : "m.data_movimentacao>=DATE_SUB(NOW(),INTERVAL " + periodos[periodo] + " DAY)";
   const categoriaSql = categoria === "todos" ? "" : " AND i.categoria=?";
   const params = categoria === "todos" ? [] : [categoria];
   try {
@@ -65,7 +65,7 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
       "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome",
     );
     const [moves] = await pool.execute(
-      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " ORDER BY m.criado_em DESC LIMIT 200",
+      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimentacao AS criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " ORDER BY m.criado_em DESC LIMIT 200",
       params,
     );
     const [mt] = await pool.execute(

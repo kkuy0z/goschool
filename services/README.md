@@ -24,6 +24,7 @@ O backend está dividido por domínios executáveis. O Gateway é a única entra
 | Outbox Publisher | `services/events-service` | Publica eventos confirmados do MySQL no RabbitMQ |
 | Cardápio Import Worker | `services/meals-service` | Processa planilhas do cardápio |
 | Chamada Consumer | `services/academic-service` | Processa chamadas e registra notificações acadêmicas |
+| Operações Import Worker | `services/operations-service` | Processa importações de estoque e desperdício |
 
 ## Rotas preservadas
 
@@ -45,7 +46,7 @@ O frontend continua usando os mesmos endereços. O Gateway encaminha:
 2. Execute `npm install` na raiz.
 3. Execute `npm run dev` na raiz.
 
-O comando inicia os dez processos HTTP e os três workers. Todos os serviços devem compartilhar o mesmo `JWT_SECRET`, as mesmas credenciais MySQL e a configuração de ambiente compatível. Os serviços HTTP expõem `/health`.
+O comando inicia os dez processos HTTP e os quatro workers. Todos os serviços devem compartilhar o mesmo `JWT_SECRET`, as mesmas credenciais MySQL e a configuração de ambiente compatível. Os serviços HTTP expõem `/health`.
 
 ## Testes automatizados
 
@@ -57,7 +58,7 @@ Na raiz do repositório:
 - npm run test:db:bootstrap — aplica o schema base e as migrações reais no banco isolado.
 - npm run test:infrastructure — verifica conexão, transação MySQL, publicação e consumo RabbitMQ.
 - npm run test:authorization — verifica sessão obrigatória e bloqueios por perfil no acesso direto aos serviços e pelo Gateway.
-- npm run test:e2e — inicia os dez serviços HTTP e os três workers e executa fluxos de API pelo Gateway.
+- npm run test:e2e — inicia os dez serviços HTTP e os quatro workers e executa fluxos de API pelo Gateway.
 
 A suíte E2E cobre cadastro institucional com consentimento, turmas, configurações e alergias, cardápio, importação do cardápio por worker, reservas e conflito de horário, DED, notas e frequência, Outbox, notificações, estoque, importação de desperdício e privacidade/LGPD. As fixtures são removidas ao final.
 
@@ -73,11 +74,12 @@ Crie um Web Service para cada serviço HTTP acima, usando o repositório e a bra
 
 Configure o Gateway como único serviço público. Os demais serviços HTTP devem receber tráfego pela rede privada do Render sempre que disponível. No Gateway, configure as variáveis `AUTH_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL`, `USERS_SERVICE_URL`, `RESERVATIONS_SERVICE_URL`, `SETTINGS_SERVICE_URL`, `MEALS_SERVICE_URL`, `ACADEMIC_SERVICE_URL`, `OPERATIONS_SERVICE_URL` e `PRIVACY_SERVICE_URL` com os endereços internos correspondentes.
 
-Crie três Background Workers adicionais:
+Crie quatro Background Workers adicionais:
 
 - Root Directory `services/events-service`, Start Command `npm start`.
 - Root Directory `services/meals-service`, Start Command `npm run worker:cardapio`.
 - Root Directory `services/academic-service`, Start Command `npm run worker:chamada`.
+- Root Directory `services/operations-service`, Start Command `npm run worker`.
 
 Todos precisam de `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`, `JWT_SECRET` quando aplicável, `NODE_ENV=production` e `RABBITMQ_URL` nos workers. O serviço de notificações também precisa de `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`. O Auth Service precisa de `GOOGLE_CLIENT_ID` e `JWT_SECRET`.
 
@@ -88,4 +90,4 @@ Todos precisam de `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `M
 - Os domínios possuem processos HTTP próprios, mas ainda compartilham o mesmo banco MySQL; isso preserva a autoridade transacional e não representa bancos isolados por serviço.
 - A autenticação valida o mesmo JWT em cada serviço, com consulta ao usuário ativo no banco.
 - A suíte automatizada de integração e E2E está ativa no GitHub Actions. Ela valida os fluxos de API cobertos, mas não substitui testes exploratórios de todas as telas e regras de negócio.
-- O Render ainda não foi alterado. A implantação deve ocorrer depois de configurar e verificar os dez serviços HTTP e três workers, com Gateway como única entrada pública.
+- O Render ainda não foi alterado. A implantação deve ocorrer depois de configurar e verificar os dez serviços HTTP e quatro workers, com Gateway como única entrada pública.

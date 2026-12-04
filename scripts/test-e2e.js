@@ -214,6 +214,15 @@ async function api(method, route, user, body) {
   return { status: response.status, data };
 }
 
+async function timedApi(method, route, user, body, limitMs, label) {
+  const started = Date.now();
+  const result = await api(method, route, user, body);
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed <= limitMs, label + " excedeu " + limitMs + " ms (" + elapsed + " ms)");
+  result.elapsedMs = elapsed;
+  return result;
+}
+
 function expectStatus(result, expected, label) {
   assert.equal(
     result.status,
@@ -342,7 +351,7 @@ async function testReservations() {
     data_inicio: date + " 10:00",
     data_fim: date + " 10:50",
   };
-  const created = await api("POST", "/api/reservas", teacher, payload);
+  const created = await timedApi("POST", "/api/reservas", teacher, payload, 3000, "RNF07 criação de reserva");
   expectStatus(created, 201, "Reservas: criar");
   const [confirmed] = await db.execute("SELECT status FROM reservas WHERE id=? LIMIT 1", [created.data.id]);
   assert.equal(confirmed[0]?.status, "CONFIRMADA", "A reserva deve ser confirmada imediatamente no MySQL");
@@ -491,7 +500,7 @@ async function testAcademic() {
   );
   assert.equal(published[0]?.status, "enviado", "Publisher deve confirmar o evento da Outbox");
 
-  const panel = await api("GET", "/api/academico/painel-aluno", student);
+  const panel = await timedApi("GET", "/api/academico/painel-aluno", student, undefined, 1500, "RNF20 painel acadêmico");
   expectStatus(panel, 200, "Acadêmico: painel do aluno");
   assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
 
@@ -539,7 +548,7 @@ async function testOperations() {
   });
   expectStatus(insufficient, 409, "Estoque: bloquear saldo insuficiente");
 
-  const stock = await api("GET", "/api/admin/estoque", admin);
+  const stock = await timedApi("GET", "/api/admin/estoque", admin, undefined, 1500, "RNF16 painel de insumos");
   expectStatus(stock, 200, "Estoque: consultar painel");
   assert.ok(stock.data.itens.some((row) => Number(row.id) === Number(item.data.id)));
 
@@ -549,6 +558,7 @@ async function testOperations() {
     new Blob(["isto nao e um xlsx"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
     "arquivo-invalido.xlsx",
   );
+  const validationStarted = Date.now();
   const invalidUpload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
     method: "POST",
     headers: {
@@ -559,6 +569,7 @@ async function testOperations() {
     signal: AbortSignal.timeout(10000),
   });
   expectStatus({ status: invalidUpload.status, data: await invalidUpload.json() }, 400, "Desperdício: rejeitar arquivo corrompido");
+  assert.ok(Date.now() - validationStarted <= 3000, "RNF08 validação básica deve terminar em até 3 segundos");
 
   const workbook = XLSX.utils.book_new();
   const sheet = XLSX.utils.json_to_sheet([{
@@ -699,7 +710,7 @@ async function testOperations() {
   const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(unchangedBalance[0].estoque_atual), 3, "Falha do lote não pode gerar baixa parcial");
 
-  const waste = await api("GET", "/api/desperdicio/dashboard?periodo=mes", admin);
+  const waste = await timedApi("GET", "/api/desperdicio/dashboard?periodo=mes", admin, undefined, 1500, "RNF09 dashboard de desperdício");
   expectStatus(waste, 200, "Desperdício: consultar dashboard");
   assert.ok(waste.data, "Dashboard de desperdício deve retornar dados");
   process.stdout.write("[PASS] Operações: estoque, integridade do saldo e dashboard de desperdício\n");

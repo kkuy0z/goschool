@@ -1,3 +1,6 @@
+-- GoSchool — migração de dados e integridade do módulo.
+USE goschool;
+
 -- GoSchool v2.4 — importações assíncronas de operações.
 -- Aplicar depois de migration-desperdicio.sql e migration-turmas-estoque.sql.
 

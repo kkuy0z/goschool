@@ -345,138 +345,222 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
     });
   }
 });
-const uploadDesperdicio = multer({
+const uploadExcel = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 }).single("arquivo");
-app.post(
-  "/api/desperdicio/importar-excel",
-  requireAdmin,
-  (req, res, next) =>
-    uploadDesperdicio(req, res, (e) =>
-      e
-        ? res.status(400).json({
-            sucesso: false,
-            erro: "Arquivo inválido ou maior que 5 MB.",
-          })
-        : next(),
-    ),
-  async (req, res) => {
-    if (!req.file)
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "Selecione uma planilha Excel." });
-    let records;
-    try {
-      const wb = XLSX.read(req.file.buffer, {
-          type: "buffer",
-          cellDates: true,
-        }),
-        sheet = wb.Sheets[wb.SheetNames[0]];
-      records = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
-    } catch {
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "Não foi possível ler a planilha." });
-    }
-    const norm = (x) =>
-      String(x || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
-    const value = (row, aliases) => {
-      const key = Object.keys(row).find((k) => aliases.includes(norm(k)));
-      return key ? row[key] : undefined;
-    };
-    const valid = [],
-      errors = [];
-    records.forEach((row, i) => {
-      const raw = value(row, ["data", "dataref", "dataregistro", "dia"]),
-        date =
-          raw instanceof Date
-            ? raw.toISOString().slice(0, 10)
-            : String(raw || "")
-                .trim()
-                .slice(0, 10);
-      const meal = String(
-        value(row, ["refeicao", "prato", "alimento", "nome"]) || "",
-      ).trim();
-      const prepared = Number(
-        value(row, [
-          "alimentospreparadoskg",
-          "preparadokg",
-          "quantidadepreparadakg",
-          "preparado",
-          "produzido",
-        ]),
-      );
-      const discarded = Number(
-        value(row, [
-          "alimentosdescartadoskg",
-          "descartadokg",
-          "quantidadedescartadakg",
-          "descartado",
-          "desperdicio",
-        ]),
-      );
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        !meal ||
-        !Number.isFinite(prepared) ||
-        prepared <= 0 ||
-        !Number.isFinite(discarded) ||
-        discarded < 0 ||
-        discarded > prepared
-      )
-        errors.push({
-          linha: i + 2,
-          erro: "Data, refeição, preparado ou descartado inválido.",
-        });
-      else
-        valid.push([
-          date,
-          meal.slice(0, 120),
-          prepared,
-          discarded,
-          req.auth.sub,
-        ]);
-    });
-    if (errors.length)
+
+const OPERATIONS_QUEUE = process.env.RABBITMQ_OPERATIONS_QUEUE || "goschool.operacoes.import";
+const allowedUnits = new Set(["kg", "g", "L", "mL", "un", "pacote"]);
+
+function normalizeHeader(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function readSheet(file) {
+  const workbook = XLSX.read(file.buffer, { type: "buffer", cellDates: true });
+  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!firstSheet) throw new Error("A planilha não possui uma aba de dados.");
+  const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: false });
+  if (!rows.length) throw new Error("A planilha está vazia.");
+  if (rows.length > 5000) throw new Error("A planilha excede o limite de 5.000 linhas.");
+  return rows;
+}
+
+function valueFrom(row, aliases) {
+  const key = Object.keys(row).find((name) => aliases.includes(normalizeHeader(name)));
+  return key ? row[key] : undefined;
+}
+
+function normalizeDate(value) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  const raw = String(value || "").trim();
+  const iso = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (iso) return iso[1];
+  const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (br) return br[3] + "-" + br[2] + "-" + br[1];
+  return "";
+}
+
+async function enqueueOperationsImport(tipo, rows, usuarioId) {
+  const [created] = await pool.execute(
+    "INSERT INTO operacoes_importacoes(tipo,status,payload_json,total_linhas,criado_por) VALUES(?,'recebida',?,?,?)",
+    [tipo, JSON.stringify(rows), rows.length, usuarioId],
+  );
+  const importacaoId = Number(created.insertId);
+  let connection;
+  let channel;
+  try {
+    if (!process.env.RABBITMQ_URL) throw new Error("RabbitMQ não está configurado.");
+    connection = await amqp.connect(process.env.RABBITMQ_URL);
+    channel = await connection.createConfirmChannel();
+    await channel.assertQueue(OPERATIONS_QUEUE, { durable: true });
+    channel.sendToQueue(
+      OPERATIONS_QUEUE,
+      Buffer.from(JSON.stringify({ importacaoId, usuarioId: Number(usuarioId) })),
+      {
+        persistent: true,
+        contentType: "application/json",
+        messageId: "operacoes-importacao:" + importacaoId,
+        type: "operacoes.importacao.solicitada",
+      },
+    );
+    await channel.waitForConfirms();
+    return importacaoId;
+  } catch (error) {
+    await pool.execute(
+      "UPDATE operacoes_importacoes SET status='falhou',erros=?,concluido_em=NOW() WHERE id=?",
+      [JSON.stringify([{ erro: "Não foi possível confirmar o envio ao RabbitMQ." }]), importacaoId],
+    );
+    throw error;
+  } finally {
+    try { if (channel) await channel.close(); } catch {}
+    try { if (connection) await connection.close(); } catch {}
+  }
+}
+
+function uploadError(req, res, next) {
+  uploadExcel(req, res, (error) => {
+    if (error) {
       return res.status(400).json({
         sucesso: false,
-        erro: "A planilha contém linhas inválidas.",
-        erros: errors.slice(0, 20),
+        erro: "Arquivo inválido ou maior que 5 MB.",
       });
-    if (!valid.length)
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "A planilha não contém registros." });
-    const conn = await pool.getConnection();
-    try {
-      await conn.beginTransaction();
-      for (const row of valid)
-        await conn.execute(
-          "INSERT INTO desperdicio_registros(data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?)",
-          row,
-        );
-      await conn.commit();
-      return res.json({
-        sucesso: true,
-        mensagem: valid.length + " registro(s) importado(s).",
-      });
-    } catch (e) {
-      await conn.rollback();
-      console.error("[desperdicio] import:", e.message);
-      return res.status(500).json({
-        sucesso: false,
-        erro: "Falha ao gravar os registros importados.",
-      });
-    } finally {
-      conn.release();
     }
-  },
-);
+    return next();
+  });
+}
+
+app.post("/api/desperdicio/importar-excel", requireAdmin, uploadError, async (req, res) => {
+  if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
+  let records;
+  try {
+    records = readSheet(req.file);
+  } catch (error) {
+    return res.status(400).json({ sucesso: false, erro: error.message });
+  }
+
+  const valid = [];
+  const errors = [];
+  records.forEach((row, index) => {
+    const date = normalizeDate(valueFrom(row, ["data", "dataref", "dataregistro", "dia"]));
+    const meal = String(valueFrom(row, ["refeicao", "prato", "alimento", "nome"]) || "").trim();
+    const prepared = Number(valueFrom(row, ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"]));
+    const discarded = Number(valueFrom(row, ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"]));
+    if (!date || !meal || meal.length > 120 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
+      errors.push({ linha: index + 2, erro: "Data, refeição, preparado ou descartado inválido." });
+    } else {
+      valid.push({ data: date, refeicao: meal, preparado, descartado });
+    }
+  });
+  if (errors.length) {
+    return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
+  }
+
+  try {
+    const id = await enqueueOperationsImport("desperdicio", valid, req.auth.sub);
+    return res.status(202).json({
+      sucesso: true,
+      importacao_id: id,
+      status: "recebida",
+      total_linhas: valid.length,
+      mensagem: "Planilha recebida e encaminhada para processamento. Consulte o status da importação.",
+    });
+  } catch (error) {
+    console.error("[desperdicio] enqueue:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível encaminhar a importação. Tente novamente." });
+  }
+});
+
+app.post("/api/admin/estoque/importar-excel", requireAdmin, uploadError, async (req, res) => {
+  if (!req.file) return res.status(400).json({ sucesso: false, erro: "Selecione uma planilha Excel." });
+  let records;
+  try {
+    records = readSheet(req.file);
+  } catch (error) {
+    return res.status(400).json({ sucesso: false, erro: error.message });
+  }
+
+  const valid = [];
+  const errors = [];
+  records.forEach((row, index) => {
+    const item = String(valueFrom(row, ["insumo", "item", "ingrediente", "nome"]) || "").trim();
+    const rawType = normalizeHeader(valueFrom(row, ["tipo", "tipomovimentacao", "movimentacao"]));
+    const type = ["entrada", "abastecimento", "recebimento"].includes(rawType)
+      ? "entrada"
+      : ["saida", "saidaconsumo", "consumo", "saidauso"].includes(rawType)
+        ? "saida"
+        : ["perda", "desperdicio", "saidadesperdicio", "descarte", "vencido"].includes(rawType)
+          ? "perda"
+          : "";
+    const quantity = Number(String(valueFrom(row, ["quantidade", "volume", "qtd"]) ?? "").replace(",", "."));
+    const unitRaw = String(valueFrom(row, ["unidade", "unidadedemedida"]) || "").trim();
+    const unit = unitRaw.toLowerCase() === "ml" ? "mL" : unitRaw.toLowerCase() === "l" ? "L" : unitRaw.toLowerCase() === "kg" ? "kg" : unitRaw.toLowerCase() === "g" ? "g" : unitRaw.toLowerCase() === "unidade" ? "un" : unitRaw;
+    const date = normalizeDate(valueFrom(row, ["data", "datamovimentacao", "dataregistro"]));
+    const justification = String(valueFrom(row, ["justificativa", "motivo", "observacao"]) || "").trim();
+    if (!item || item.length > 160 || !type || !Number.isFinite(quantity) || quantity <= 0 || !allowedUnits.has(unit) || !date || justification.length > 240) {
+      errors.push({ linha: index + 2, erro: "Insumo, tipo, quantidade, unidade, data ou justificativa inválidos." });
+    } else {
+      valid.push({ item, tipo: type, quantidade: quantity, unidade: unit, data: date, justificativa });
+    }
+  });
+  if (errors.length) {
+    return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
+  }
+
+  try {
+    const id = await enqueueOperationsImport("estoque", valid, req.auth.sub);
+    return res.status(202).json({
+      sucesso: true,
+      importacao_id: id,
+      status: "recebida",
+      total_linhas: valid.length,
+      mensagem: "Planilha recebida e encaminhada para processamento. Consulte o status da importação.",
+    });
+  } catch (error) {
+    console.error("[estoque] enqueue:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível encaminhar a importação. Tente novamente." });
+  }
+});
+
+async function getImportStatus(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ sucesso: false, erro: "Identificador de importação inválido." });
+  }
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,tipo,status,total_linhas,linhas_importadas,tentativas,erros,criado_em,atualizado_em,concluido_em FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      [id],
+    );
+    if (!rows.length) return res.status(404).json({ sucesso: false, erro: "Importação não encontrada." });
+    const row = rows[0];
+    return res.json({
+      sucesso: true,
+      importacao: {
+        ...row,
+        id: Number(row.id),
+        total_linhas: Number(row.total_linhas),
+        linhas_importadas: Number(row.linhas_importadas),
+        tentativas: Number(row.tentativas),
+        erros: typeof row.erros === "string" ? JSON.parse(row.erros) : row.erros || [],
+      },
+    });
+  } catch (error) {
+    console.error("[operacoes] import status:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar a importação." });
+  }
+}
+
+app.get("/api/desperdicio/importacoes/:id", requireAdmin, getImportStatus);
+app.get("/api/admin/estoque/importacoes/:id", requireAdmin, getImportStatus);
+
 
 
 const server=app.listen(PORT,"0.0.0.0",()=>console.log(`Operations Service listening on :${PORT}`));

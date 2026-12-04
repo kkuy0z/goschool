@@ -41,7 +41,7 @@ A importação de estoque aceita datas em `AAAA-MM-DD` ou `DD/MM/AAAA`, e unidad
 
 A tela administrativa de Privacidade / LGPD permite consultar uma prévia e executar a anonimização de uma conta de aluno inativa. A operação exige justificativa e confirmação explícita. Ela remove dados de contato e saúde, notificações e dispositivos push, anonimiza reservas e solicitações e mantém os registros acadêmicos vinculados a um identificador pseudonimizado para preservar a integridade referencial.
 
-A instituição deve validar as obrigações legais de retenção antes de executar a operação. A rotina é manual; não há agendamento automático de expurgo nesta entrega.
+A instituição deve validar as obrigações legais de retenção antes de executar a operação. Registros acadêmicos legados associados somente pelo nome do aluno não são alterados automaticamente, pois nomes não são identificadores únicos; a prévia informa quantos registros exigem revisão manual. A rotina é manual; não há agendamento automático de expurgo nesta entrega.
 
 ## Observabilidade
 

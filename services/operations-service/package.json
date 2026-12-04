@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "worker": "node src/worker.js"
+    "worker": "node src/worker.js",
+    "start:production": "node ../../node_modules/concurrently/dist/bin/concurrently.js \"node src/group-server.js\" \"node ../meals-service/src/workers/cardapio-worker.js\" \"node src/worker.js\""
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

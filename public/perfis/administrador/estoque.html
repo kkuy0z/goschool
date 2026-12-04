@@ -8,6 +8,7 @@
 <div class="grid"><article class="kpi"><span>Itens cadastrados</span><strong id="kItems">—</strong></article><article class="kpi"><span>Estoque abaixo do mínimo</span><strong id="kLow">—</strong></article><article class="kpi"><span>Itens com saldo</span><strong id="kBalance">—</strong></article><article class="kpi"><span>Desperdício registrado (30 dias)</span><strong id="kWaste">—</strong></article><article class="kpi"><span>Taxa média de saída</span><strong id="kUse">—</strong></article></div>
 <section class="panel"><h2>Cadastrar item</h2><form id="itemForm"><label>Nome<input name="nome" required maxlength="160"></label><label>Categoria<select name="categoria"><option value="hortifruti">Hortifrúti</option><option value="graos">Grãos e cereais</option><option value="carnes">Carnes</option><option value="laticinios">Laticínios</option><option value="bebidas">Bebidas</option><option value="outros" selected>Outros</option></select></label><label>Unidade<select name="unidade"><option>kg</option><option>g</option><option>L</option><option>mL</option><option>un</option><option>pacote</option></select></label><label>Estoque mínimo<input name="estoque_minimo" type="number" min="0" step="0.001" value="0"></label><button>Cadastrar item</button></form></section>
 <section class="panel"><h2>Registrar movimentação</h2><form id="moveForm"><label>Item<select name="item_id" id="itemSelect" required></select></label><label>Tipo<select name="tipo"><option value="entrada">Entrada</option><option value="saida">Saída / consumo</option><option value="perda">Perda / descarte</option></select></label><label>Quantidade<input name="quantidade" type="number" min="0.001" step="0.001" required></label><label>Motivo<input name="motivo" maxlength="240" placeholder="Compra, uso na cozinha, vencimento…"></label><button>Registrar</button></form><p class="status" id="status" role="status"></p></section>
+<section class="panel"><h2>Importar movimentações por Excel</h2><p>Colunas aceitas: insumo, tipo (entrada/saida/perda), quantidade, unidade, data e justificativa. A importação é validada integralmente e aplicada em uma única transação.</p><form id="stockImportForm"><label>Planilha Excel (.xlsx)<input type="file" name="arquivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label><button type="submit" id="stockImportButton">Enviar planilha</button></form><p class="status" id="stockImportStatus" role="status" aria-live="polite"></p></section>
 <section class="panel"><h2>Saldo atual</h2><div style="overflow:auto"><table><thead><tr><th>Item</th><th>Saldo</th><th>Mínimo</th><th>Situação</th></tr></thead><tbody id="itemsRows"></tbody></table></div></section>
 <section class="panel"><h2>Movimentações recentes</h2><div style="overflow:auto"><table><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th>Quantidade</th><th>Motivo</th></tr></thead><tbody id="movesRows"></tbody></table></div></section>
 <section class="panel"><h2>Relatório de movimentações</h2><div class="grid"><label>Período<select id="periodFilter"><option value="hoje">Hoje</option><option value="semana">Últimos 7 dias</option><option value="mes" selected>Últimos 30 dias</option><option value="ano">Últimos 365 dias</option></select></label><label>Categoria<select id="categoryFilter"><option value="todos">Todas as categorias</option></select></label></div><h3>Entradas, consumo e perdas por item</h3><canvas id="stockMovementChart" aria-label="Gráfico de entradas, consumo e perdas por item"></canvas><h3 style="margin-top:24px">Taxa de saída e desperdício por item</h3><canvas id="stockRateChart" aria-label="Gráfico de taxa de saída e desperdício por item"></canvas><p class="status" id="report"></p><p>As comparações são feitas por item e respeitam sua unidade de medida, evitando somar volumes incompatíveis.</p></section></main>
@@ -21,4 +22,49 @@ $("itemForm").onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(n
 $("moveForm").onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));b.item_id=Number(b.item_id);b.quantidade=Number(b.quantidade);const r=await Auth.apiCall("/api/admin/estoque/movimentos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}),d=await r.json();status.textContent=d.erro||d.mensagem;if(r.ok){e.currentTarget.reset();await load()}};
 $("periodFilter").addEventListener("change",()=>load().catch(e=>status.textContent=e.message));$("categoryFilter").addEventListener("change",()=>load().catch(e=>status.textContent=e.message));try{await load()}catch(e){status.textContent=e.message}})();
 </script>    <script src="/admin-sidebar.js?v=2" defer></script>
+<script>
+(() => {
+  const form = document.getElementById("stockImportForm");
+  if (!form) return;
+  const button = document.getElementById("stockImportButton");
+  const status = document.getElementById("stockImportStatus");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    button.disabled = true;
+    status.textContent = "Enviando planilha...";
+    try {
+      const response = await Auth.apiCall("/api/admin/estoque/importar-excel", {
+        method: "POST",
+        body: new FormData(form),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.sucesso) throw new Error(data.erro || "Falha ao receber a planilha.");
+      const id = Number(data.importacao_id);
+      if (!id) throw new Error("Identificador de importação ausente.");
+      const deadline = Date.now() + 45000;
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        const check = await Auth.apiCall("/api/admin/estoque/importacoes/" + id);
+        const result = await check.json();
+        if (!check.ok || !result.sucesso) throw new Error(result.erro || "Falha ao consultar o processamento.");
+        if (result.importacao.status === "concluida") {
+          status.textContent = "Importação concluída: " + result.importacao.linhas_importadas + " linha(s) processada(s). Atualizando estoque...";
+          setTimeout(() => location.reload(), 700);
+          return;
+        }
+        if (result.importacao.status === "falhou") {
+          const errors = Array.isArray(result.importacao.erros) ? result.importacao.erros.map((item) => item.erro).join("; ") : "";
+          throw new Error(errors || "O processamento da planilha falhou. Nenhuma alteração parcial foi aplicada.");
+        }
+        status.textContent = "Importação recebida. Processando no RabbitMQ...";
+      }
+      throw new Error("A importação continua em processamento. Consulte novamente em instantes.");
+    } catch (error) {
+      status.textContent = error.message || "Não foi possível importar a planilha.";
+      button.disabled = false;
+    }
+  });
+})();
+</script>
 </body></html>

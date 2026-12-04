@@ -2,7 +2,13 @@ const path=require("path"),crypto=require("crypto");
 require("dotenv").config({path:path.resolve(__dirname,"../../../.env")});
 const express=require("express"),cookieParser=require("cookie-parser"),helmet=require("helmet"),jwt=require("jsonwebtoken"),mysql=require("mysql2/promise");
 const app=express(),PORT=Number(process.env.PORT||process.env.PRIVACY_PORT||4009),JWT_SECRET=process.env.JWT_SECRET,COOKIE_NAME="goschool_session";
-const pool=mysql.createPool({host:process.env.MYSQL_HOST||"127.0.0.1",port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:process.env.MYSQL_DATABASE||"goschool",waitForConnections:true,connectionLimit:8});
+const pool=mysql.createPool({host:process.env.MYSQL_HOST||"127.0.0.1",port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:process.env.MYSQL_DATABASE||"goschool",
+  ssl: process.env.MYSQL_SSL === "true"
+    ? {
+        ca: process.env.MYSQL_SSL_CA || undefined,
+        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
+      }
+    : undefined,waitForConnections:true,connectionLimit:8});
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
 app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"privacy-service"});}catch{res.status(503).json({status:"degraded",service:"privacy-service"});}});
@@ -61,22 +67,77 @@ async function requireSessionUser(req,res,next){
 
 app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
   try {
+    const userId = Number(req.sessionUser.id);
     const [users] = await pool.execute(
       `SELECT id,nome,email,tipo,ativo,turma_id,consentimento_responsavel,
               consentimento_em,responsavel_nome,responsavel_vinculo,criado_em,atualizado_em
        FROM usuarios WHERE id=? LIMIT 1`,
-      [req.sessionUser.id],
+      [userId],
     );
     const [settings] = await pool.execute(
       "SELECT preferencias,alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
-      [req.sessionUser.id],
+      [userId],
     );
-    const row = settings[0] || {};
+    const [reservations] = await pool.execute(
+      "SELECT id,titulo,finalidade,data_inicio,data_fim,status,criado_em FROM reservas WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
+      [userId],
+    );
+    const [notifications] = await pool.execute(
+      "SELECT id,tipo,titulo,mensagem,chave_evento,lida_em,criado_em FROM notificacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
+      [userId],
+    );
+    const [privacyRequests] = await pool.execute(
+      "SELECT id,tipo,descricao,status,resposta,analisado_em,criado_em,atualizado_em FROM privacidade_solicitacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 500",
+      [userId],
+    );
+
+    const academic = {};
+    if (req.sessionUser.tipo === "aluno") {
+      const [grades] = await pool.execute(
+        "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
+        [userId],
+      );
+      const [attendance] = await pool.execute(
+        "SELECT disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE aluno_id=? ORDER BY data_aula DESC",
+        [userId],
+      );
+      const [performance] = await pool.execute(
+        "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
+        [userId],
+      );
+      const [academicNotifications] = await pool.execute(
+        "SELECT tipo,disciplina,titulo,mensagem,lida_em,criado_em FROM academico_notificacoes WHERE aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
+        [userId],
+      );
+      const [notices] = await pool.execute(
+        `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor
+         FROM academico_avisos a
+         LEFT JOIN usuarios u ON u.id=a.professor_id
+         WHERE a.aluno_id=? OR a.turma_id=(SELECT turma_id FROM usuarios WHERE id=?)
+         ORDER BY a.publicado_em DESC LIMIT 1000`,
+        [userId, userId],
+      );
+      Object.assign(academic, {
+        avaliacoes: grades,
+        frequencia: attendance,
+        desempenho: performance,
+        notificacoes: academicNotifications,
+        avisos: notices,
+      });
+    } else if (req.sessionUser.tipo === "professor") {
+      const [notices] = await pool.execute(
+        "SELECT disciplina,titulo,mensagem,publicado_em FROM academico_avisos WHERE professor_id=? ORDER BY publicado_em DESC LIMIT 1000",
+        [userId],
+      );
+      Object.assign(academic, { avisos_publicados: notices });
+    }
+
     const parseJson = (value, fallback) => {
       if (!value) return fallback;
       if (typeof value !== "string") return value;
       try { return JSON.parse(value); } catch { return fallback; }
     };
+    const row = settings[0] || {};
     return res.json({
       sucesso: true,
       exportado_em: new Date().toISOString(),
@@ -85,11 +146,15 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         preferencias: parseJson(row.preferencias, {}),
         alergias: parseJson(row.alergias, []),
       },
-      observacao: "Esta exportação reúne os dados pessoais disponíveis no serviço de autenticação e configurações. Registros acadêmicos e operacionais podem estar em outros serviços e devem ser solicitados à instituição.",
+      reservas: reservations,
+      notificacoes: notifications,
+      dados_academicos: academic,
+      solicitacoes_privacidade: privacyRequests,
+      observacao: "A exportação reúne os dados pessoais e registros associados à conta autenticada disponíveis nos módulos integrados do GoSchool. Registros operacionais agregados e dados de terceiros não são incluídos.",
     });
   } catch (error) {
     console.error("[privacidade] export:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar seus dados." });
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar todos os dados associados à conta. Verifique se as migrações dos módulos foram aplicadas." });
   }
 });
 
@@ -136,6 +201,115 @@ app.post("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) =
   } catch (error) {
     console.error("[privacidade] create:", error.message);
     return res.status(500).json({ sucesso: false, erro: "Não foi possível registrar a solicitação. Verifique a migração RF19." });
+  }
+});
+
+/* RF19 — prévia e anonimização controlada de dados de alunos inativos. */
+app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async (req, res) => {
+  const userId = Number(req.params.usuarioId);
+  if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
+  try {
+    const [users] = await pool.execute("SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [userId]);
+    const user = users[0];
+    if (!user) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
+    if (user.tipo !== "aluno" || user.ativo) return res.status(409).json({ sucesso: false, erro: "A anonimização está disponível somente para contas de aluno inativas." });
+    const count = async (sql) => {
+      const [rows] = await pool.execute(sql, [userId]);
+      return Number(rows[0]?.total || 0);
+    };
+    const registros = {
+      configuracoes: await count("SELECT COUNT(*) total FROM configuracoes_usuario WHERE usuario_id=?"),
+      reservas: await count("SELECT COUNT(*) total FROM reservas WHERE usuario_id=?"),
+      notificacoes: await count("SELECT COUNT(*) total FROM notificacoes WHERE usuario_id=?"),
+      notificacoes_academicas: await count("SELECT COUNT(*) total FROM academico_notificacoes WHERE aluno_id=?"),
+      dispositivos_push: await count("SELECT COUNT(*) total FROM notificacoes_push_dispositivos WHERE usuario_id=?"),
+      solicitacoes_privacidade: await count("SELECT COUNT(*) total FROM privacidade_solicitacoes WHERE usuario_id=?"),
+      avisos_individuais: await count("SELECT COUNT(*) total FROM academico_avisos WHERE aluno_id=?"),
+    };
+    const [legacyRows] = await pool.execute(
+      "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
+      [user.nome],
+    );
+    registros.registros_academicos_legados_por_nome = Number(legacyRows[0]?.total || 0);
+    const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE usuario_id=? ORDER BY id DESC LIMIT 1", [userId]);
+    return res.json({
+      sucesso: true,
+      usuario: { id: Number(user.id), nome: user.nome, email: user.email, ativo: Boolean(user.ativo) },
+      registros,
+      ja_anonimizado: previous.length > 0,
+      expurgo_anterior: previous[0] || null,
+      observacao: "A operação remove dados pessoais de contato e saúde, elimina notificações e inscrições push e mantém registros acadêmicos relacionais vinculados a um identificador pseudonimizado. Registros acadêmicos legados vinculados apenas por nome não são alterados automaticamente, pois nomes não são identificadores únicos e exigem revisão manual. A instituição deve validar previamente as obrigações legais de retenção.",
+    });
+  } catch (error) {
+    console.error("[privacidade] preview anonymization:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível preparar a prévia do expurgo." });
+  }
+});
+
+app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req, res) => {
+  const userId = Number(req.params.usuarioId);
+  const justificativa = String(req.body?.justificativa || "").trim();
+  if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
+  if (req.body?.confirmacao !== "ANONIMIZAR" || justificativa.length < 20 || justificativa.length > 500) {
+    return res.status(400).json({ sucesso: false, erro: "Confirme digitando ANONIMIZAR e informe uma justificativa de 20 a 500 caracteres." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [users] = await conn.execute("SELECT id,nome,tipo,ativo FROM usuarios WHERE id=? FOR UPDATE", [userId]);
+    const user = users[0];
+    if (!user) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
+    }
+    if (user.tipo !== "aluno" || user.ativo) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso: false, erro: "Somente contas de aluno inativas podem ser anonimizadas." });
+    }
+    const [previous] = await conn.execute("SELECT id FROM privacidade_expurgos WHERE usuario_id=? LIMIT 1", [userId]);
+    if (previous.length) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso: false, erro: "Esta conta já possui um expurgo registrado." });
+    }
+
+    const [config] = await conn.execute("UPDATE configuracoes_usuario SET preferencias=JSON_OBJECT(),alergias=JSON_ARRAY() WHERE usuario_id=?", [userId]);
+    const [reservations] = await conn.execute("UPDATE reservas SET titulo='Reserva anonimizada',finalidade=NULL WHERE usuario_id=?", [userId]);
+    const [notices] = await conn.execute("UPDATE academico_avisos SET aluno_id=NULL WHERE aluno_id=?", [userId]);
+    const [requests] = await conn.execute("UPDATE privacidade_solicitacoes SET descricao='Solicitação anonimizada conforme procedimento de expurgo.',resposta=NULL WHERE usuario_id=?", [userId]);
+    const [notifications] = await conn.execute("DELETE FROM notificacoes WHERE usuario_id=?", [userId]);
+    const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [userId]);
+    const [push] = await conn.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=?", [userId]);
+
+    const [legacyRows] = await conn.execute(
+      "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
+      [user.nome],
+    );
+    const counts = {
+      registros_academicos_legados_pendentes_revisao: Number(legacyRows[0]?.total || 0),
+      configuracoes_atualizadas: Number(config.affectedRows),
+      reservas_anonimizadas: Number(reservations.affectedRows),
+      avisos_desvinculados: Number(notices.affectedRows),
+      solicitacoes_anonimizadas: Number(requests.affectedRows),
+      notificacoes_removidas: Number(notifications.affectedRows),
+      notificacoes_academicas_removidas: Number(academicNotifications.affectedRows),
+      dispositivos_push_removidos: Number(push.affectedRows),
+    };
+    await conn.execute(
+      "INSERT INTO privacidade_expurgos(usuario_id,executado_por,justificativa,registros) VALUES(?,?,?,?)",
+      [userId, req.auth.sub, justificativa, JSON.stringify(counts)],
+    );
+    await conn.execute(
+      "UPDATE usuarios SET nome=?,email=?,turma_id=NULL,responsavel_nome=NULL,responsavel_vinculo=NULL,consentimento_hash=NULL,consentimento_responsavel=0,consentimento_em=NULL WHERE id=?",
+      ["Aluno anonimizado #" + userId, "anonimizado+" + userId + "@anonimizado.invalid", userId],
+    );
+    await conn.commit();
+    return res.json({ sucesso: true, mensagem: "Anonimização concluída. Registros acadêmicos relacionais foram preservados sob identificador pseudonimizado; registros legados vinculados apenas por nome exigem revisão manual.", registros: counts });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[privacidade] anonymization:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível concluir a anonimização. Nenhuma alteração parcial foi confirmada." });
+  } finally {
+    conn.release();
   }
 });
 

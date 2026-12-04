@@ -36,6 +36,7 @@ let admin;
 let teacher;
 let student;
 let turmaId;
+const operationsImportIds = [];
 
 function tokenFor(id) {
   return jwt.sign({}, SECRET, {
@@ -123,6 +124,10 @@ function startWorkers() {
       name: "cardapio-worker",
       entry: path.join(ROOT, "services/meals-service/src/workers/cardapio-worker.js"),
     },
+    {
+      name: "operations-worker",
+      entry: path.join(ROOT, "services/operations-service/src/worker.js"),
+    },
   ];
 
   for (const spec of specs) {
@@ -207,6 +212,15 @@ async function api(method, route, user, body) {
     data = { raw };
   }
   return { status: response.status, data };
+}
+
+async function timedApi(method, route, user, body, limitMs, label) {
+  const started = Date.now();
+  const result = await api(method, route, user, body);
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed <= limitMs, label + " excedeu " + limitMs + " ms (" + elapsed + " ms)");
+  result.elapsedMs = elapsed;
+  return result;
 }
 
 function expectStatus(result, expected, label) {
@@ -337,8 +351,10 @@ async function testReservations() {
     data_inicio: date + " 10:00",
     data_fim: date + " 10:50",
   };
-  const created = await api("POST", "/api/reservas", teacher, payload);
+  const created = await timedApi("POST", "/api/reservas", teacher, payload, 3000, "RNF07 criação de reserva");
   expectStatus(created, 201, "Reservas: criar");
+  const [confirmed] = await db.execute("SELECT status FROM reservas WHERE id=? LIMIT 1", [created.data.id]);
+  assert.equal(confirmed[0]?.status, "CONFIRMADA", "A reserva deve ser confirmada imediatamente no MySQL");
   const conflict = await api("POST", "/api/reservas", teacher, payload);
   expectStatus(conflict, 409, "Reservas: impedir conflito");
   const listed = await api("GET", "/api/reservas", teacher);
@@ -484,7 +500,7 @@ async function testAcademic() {
   );
   assert.equal(published[0]?.status, "enviado", "Publisher deve confirmar o evento da Outbox");
 
-  const panel = await api("GET", "/api/academico/painel-aluno", student);
+  const panel = await timedApi("GET", "/api/academico/painel-aluno", student, undefined, 1500, "RNF20 painel acadêmico");
   expectStatus(panel, 200, "Acadêmico: painel do aluno");
   assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
 
@@ -502,8 +518,13 @@ async function testAcademic() {
 }
 
 async function testOperations() {
+  const deniedWaste = await api("POST", "/api/desperdicio/importar-excel", student, {});
+  expectStatus(deniedWaste, 403, "Desperdício: bloquear aluno");
+  const deniedStock = await api("POST", "/api/admin/estoque/importar-excel", teacher, {});
+  expectStatus(deniedStock, 403, "Estoque: bloquear professor");
+  const itemName = "Item CI E2E " + Date.now();
   const item = await api("POST", "/api/admin/estoque/itens", admin, {
-    nome: "Item CI E2E " + Date.now(),
+    nome: itemName,
     categoria: "teste",
     unidade: "un",
     estoque_minimo: 1,
@@ -527,9 +548,28 @@ async function testOperations() {
   });
   expectStatus(insufficient, 409, "Estoque: bloquear saldo insuficiente");
 
-  const stock = await api("GET", "/api/admin/estoque", admin);
+  const stock = await timedApi("GET", "/api/admin/estoque", admin, undefined, 1500, "RNF16 painel de insumos");
   expectStatus(stock, 200, "Estoque: consultar painel");
   assert.ok(stock.data.itens.some((row) => Number(row.id) === Number(item.data.id)));
+
+  const invalidForm = new FormData();
+  invalidForm.append(
+    "arquivo",
+    new Blob(["isto nao e um xlsx"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "arquivo-invalido.xlsx",
+  );
+  const validationStarted = Date.now();
+  const invalidUpload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: invalidForm,
+    signal: AbortSignal.timeout(10000),
+  });
+  expectStatus({ status: invalidUpload.status, data: await invalidUpload.json() }, 400, "Desperdício: rejeitar arquivo corrompido");
+  assert.ok(Date.now() - validationStarted <= 3000, "RNF08 validação básica deve terminar em até 3 segundos");
 
   const workbook = XLSX.utils.book_new();
   const sheet = XLSX.utils.json_to_sheet([{
@@ -556,13 +596,121 @@ async function testOperations() {
     signal: AbortSignal.timeout(10000),
   });
   const uploadData = await upload.json();
-  expectStatus({ status: upload.status, data: uploadData }, 200, "Desperdício: importar planilha Excel");
+  expectStatus({ status: upload.status, data: uploadData }, 202, "Desperdício: receber planilha Excel");
   assert.equal(uploadData.sucesso, true);
+  operationsImportIds.push(Number(uploadData.importacao_id));
+
+  let wasteImport;
+  const wasteDeadline = Date.now() + 20000;
+  while (Date.now() < wasteDeadline) {
+    const [rows] = await db.execute(
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      [uploadData.importacao_id],
+    );
+    if (rows[0]?.status === "concluida") { wasteImport = rows[0]; break; }
+    if (rows[0]?.status === "falhou") throw new Error("Worker de operações falhou ao importar desperdício.");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(wasteImport, "Worker deve concluir a importação de desperdício");
+  assert.equal(Number(wasteImport.linhas_importadas), 1);
+  const wasteStatus = await api("GET", "/api/desperdicio/importacoes/" + uploadData.importacao_id, admin);
+  expectStatus(wasteStatus, 200, "Desperdício: consultar status da importação");
+  assert.equal(wasteStatus.data.importacao.status, "concluida");
   const [importedWaste] = await db.execute(
     "SELECT id FROM desperdicio_registros WHERE refeicao='Teste Import E2E'",
   );
   assert.equal(importedWaste.length, 1);
-  const waste = await api("GET", "/api/desperdicio/dashboard?periodo=mes", admin);
+
+  const stockWorkbook = XLSX.utils.book_new();
+  const stockSheet = XLSX.utils.json_to_sheet([{
+    insumo: itemName,
+    tipo: "saida",
+    quantidade: 2,
+    unidade: "un",
+    data: new Date().toISOString().slice(0, 10),
+    justificativa: "Consumo de teste E2E",
+  }]);
+  XLSX.utils.book_append_sheet(stockWorkbook, stockSheet, "Estoque");
+  const stockBuffer = XLSX.write(stockWorkbook, { type: "buffer", bookType: "xlsx" });
+  const stockForm = new FormData();
+  stockForm.append(
+    "arquivo",
+    new Blob([stockBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "estoque-ci-e2e.xlsx",
+  );
+  const stockUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: stockForm,
+    signal: AbortSignal.timeout(10000),
+  });
+  const stockUploadData = await stockUpload.json();
+  expectStatus({ status: stockUpload.status, data: stockUploadData }, 202, "Estoque: receber planilha Excel");
+  operationsImportIds.push(Number(stockUploadData.importacao_id));
+
+  let stockImport;
+  const stockDeadline = Date.now() + 20000;
+  while (Date.now() < stockDeadline) {
+    const [rows] = await db.execute(
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      [stockUploadData.importacao_id],
+    );
+    if (rows[0]?.status === "concluida") { stockImport = rows[0]; break; }
+    if (rows[0]?.status === "falhou") throw new Error("Worker de operações falhou ao importar movimentações.");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(stockImport, "Worker deve concluir a importação de estoque");
+  assert.equal(Number(stockImport.linhas_importadas), 1);
+  const stockStatus = await api("GET", "/api/admin/estoque/importacoes/" + stockUploadData.importacao_id, admin);
+  expectStatus(stockStatus, 200, "Estoque: consultar status da importação");
+  assert.equal(stockStatus.data.importacao.status, "concluida");
+  const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  assert.equal(Number(stockBalance[0].estoque_atual), 3);
+
+  const rejectedWorkbook = XLSX.utils.book_new();
+  const rejectedSheet = XLSX.utils.json_to_sheet([{
+    insumo: itemName,
+    tipo: "saida",
+    quantidade: 99,
+    unidade: "un",
+    data: new Date().toISOString().slice(0, 10),
+    justificativa: "Teste de atomicidade",
+  }]);
+  XLSX.utils.book_append_sheet(rejectedWorkbook, rejectedSheet, "Estoque");
+  const rejectedBuffer = XLSX.write(rejectedWorkbook, { type: "buffer", bookType: "xlsx" });
+  const rejectedForm = new FormData();
+  rejectedForm.append(
+    "arquivo",
+    new Blob([rejectedBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "estoque-saldo-insuficiente.xlsx",
+  );
+  const rejectedUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: rejectedForm,
+    signal: AbortSignal.timeout(10000),
+  });
+  const rejectedData = await rejectedUpload.json();
+  expectStatus({ status: rejectedUpload.status, data: rejectedData }, 202, "Estoque: receber lote com saldo insuficiente");
+  operationsImportIds.push(Number(rejectedData.importacao_id));
+  let rejectedImport;
+  const rejectedDeadline = Date.now() + 20000;
+  while (Date.now() < rejectedDeadline) {
+    const [rows] = await db.execute("SELECT status FROM operacoes_importacoes WHERE id=? LIMIT 1", [rejectedData.importacao_id]);
+    if (rows[0]?.status === "falhou") { rejectedImport = rows[0]; break; }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(rejectedImport, "Lote inválido deve ser marcado como falha após as tentativas");
+  const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  assert.equal(Number(unchangedBalance[0].estoque_atual), 3, "Falha do lote não pode gerar baixa parcial");
+
+  const waste = await timedApi("GET", "/api/desperdicio/dashboard?periodo=mes", admin, undefined, 1500, "RNF09 dashboard de desperdício");
   expectStatus(waste, 200, "Desperdício: consultar dashboard");
   assert.ok(waste.data, "Dashboard de desperdício deve retornar dados");
   process.stdout.write("[PASS] Operações: estoque, integridade do saldo e dashboard de desperdício\n");
@@ -582,6 +730,11 @@ async function testNotificationsAndPrivacy() {
   const exported = await api("GET", "/api/privacidade/dados", student);
   expectStatus(exported, 200, "Privacidade: exportar dados");
   assert.equal(Number(exported.data.dados_pessoais.id), student.id);
+  assert.ok(Array.isArray(exported.data.reservas), "Exportação deve incluir reservas próprias");
+  assert.ok(Array.isArray(exported.data.notificacoes), "Exportação deve incluir notificações próprias");
+  assert.ok(Array.isArray(exported.data.dados_academicos.avaliacoes), "Exportação deve incluir avaliações do aluno");
+  assert.ok(Array.isArray(exported.data.dados_academicos.frequencia), "Exportação deve incluir frequência do aluno");
+  assert.ok(Array.isArray(exported.data.dados_academicos.avisos), "Exportação deve incluir avisos docentes destinados ao aluno");
 
   const request = await api("POST", "/api/privacidade/solicitacoes", student, {
     tipo: "correcao",
@@ -599,7 +752,21 @@ async function testNotificationsAndPrivacy() {
     resposta: "",
   });
   expectStatus(update, 200, "Privacidade: atualizar análise");
-  process.stdout.write("[PASS] Notificações e Privacidade: listagem, leitura, exportação e solicitação LGPD\n");
+
+  await db.execute("UPDATE usuarios SET ativo=0 WHERE id=?", [student.id]);
+  const preview = await api("GET", "/api/admin/privacidade/expurgos/" + student.id + "/previa", admin);
+  expectStatus(preview, 200, "Privacidade: prévia de anonimização");
+  assert.equal(preview.data.ja_anonimizado, false);
+  const anonymized = await api("POST", "/api/admin/privacidade/expurgos/" + student.id, admin, {
+    confirmacao: "ANONIMIZAR",
+    justificativa: "Teste automatizado de anonimização de conta de aluno inativa.",
+  });
+  expectStatus(anonymized, 200, "Privacidade: anonimizar aluno inativo");
+  const [anonymousUser] = await db.execute("SELECT nome,email,turma_id,ativo FROM usuarios WHERE id=? LIMIT 1", [student.id]);
+  assert.ok(String(anonymousUser[0].email).includes("@anonimizado.invalid"));
+  assert.equal(anonymousUser[0].turma_id, null);
+  assert.equal(Boolean(anonymousUser[0].ativo), false);
+  process.stdout.write("[PASS] Notificações e Privacidade: exportação integrada, solicitações e anonimização auditada\\n");
 }
 
 async function cleanup() {
@@ -609,8 +776,10 @@ async function cleanup() {
       await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
       await db.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM desempenho_academico WHERE aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
+      if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
       await db.execute("DELETE FROM academico_avaliacoes WHERE aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
       await db.execute("DELETE FROM academico_registros WHERE nome_aluno='CI Aluno' AND criado_por=?", [admin?.id || 0]);
       await db.execute("DELETE FROM ded_importacoes WHERE criado_por=? AND turma LIKE 'CI E2E %'", [admin?.id || 0]);
@@ -619,13 +788,17 @@ async function cleanup() {
       await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
       await db.execute("DELETE FROM estoque_itens WHERE nome LIKE 'Item CI E2E %'");
       await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);
-      if (student?.id) await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
+      if (student?.id) {
+        await db.execute("DELETE FROM privacidade_expurgos WHERE usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM reservas WHERE usuario_id=?", [student.id]);
+      }
       if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
       if (student?.id) await db.execute("UPDATE usuarios SET turma_id=NULL WHERE id=?", [student.id]);
       if (turmaId) await db.execute("DELETE FROM turmas WHERE id=?", [turmaId]);
       await db.execute(
-        "DELETE FROM usuarios WHERE email IN (?,?,?)",
-        ["ci-e2e-admin@goschool.test", "ci-e2e-teacher@goschool.test", "ci-e2e-student@goschool.test"],
+        "DELETE FROM usuarios WHERE id IN (?,?,?)",
+        [admin?.id || 0, teacher?.id || 0, student?.id || 0],
       );
       await db.end();
     } catch (error) {
@@ -651,8 +824,9 @@ async function cleanup() {
       waitForWorker("outbox-worker", "publicando eventos na fila"),
       waitForWorker("chamada-worker", "consumindo eventos da fila"),
       waitForWorker("cardapio-worker", "aguardando importações Excel"),
+      waitForWorker("operations-worker", '"event":"ready"'),
     ]);
-    process.stdout.write("[PASS] E2E: os três workers iniciaram e conectaram ao RabbitMQ\n");
+    process.stdout.write("[PASS] E2E: os quatro workers iniciaram e conectaram ao RabbitMQ\n");
     await testAuthAndUsers();
     await testSettings();
     await testMeals();
@@ -665,6 +839,11 @@ async function cleanup() {
     process.stdout.write("[PASS] E2E: todos os módulos cobertos pelo roteiro concluíram\n");
   } catch (error) {
     console.error("[FAIL] E2E GoSchool:", error);
+    for (const entry of children) {
+      if (entry.child.output) {
+        console.error("[E2E SERVICE LOG]", entry.service.name, entry.child.output);
+      }
+    }
     process.exitCode = 1;
   } finally {
     await cleanup();

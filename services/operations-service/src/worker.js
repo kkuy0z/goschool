@@ -119,9 +119,13 @@ async function consumeConnection() {
   connection.on("error", (error) => {
     console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "rabbit_connection_error", error: error.message }));
   });
-  const closed = new Promise((resolve) => connection.once("close", resolve));
+  const connectionClosed = new Promise((resolve) => connection.once("close", resolve));
   const channel = await connection.createChannel();
   activeChannel = channel;
+  channel.on("error", (error) => {
+    console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "rabbit_channel_error", error: error.message }));
+  });
+  const channelClosed = new Promise((resolve) => channel.once("close", resolve));
   await channel.assertQueue(QUEUE, { durable: true });
   channel.prefetch(1);
   console.log(JSON.stringify({ level: "info", service: "operations-worker", event: "ready", queue: QUEUE }));
@@ -155,7 +159,7 @@ async function consumeConnection() {
       try { channel.nack(msg, false, true); } catch {}
     }
   });
-  await closed;
+  await Promise.race([connectionClosed, channelClosed]);
   clearInterval(metricsTimer);
   activeChannel = null;
   activeConnection = null;

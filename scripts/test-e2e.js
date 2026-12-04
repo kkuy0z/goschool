@@ -659,6 +659,46 @@ async function testOperations() {
   const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(stockBalance[0].estoque_atual), 3);
 
+  const rejectedWorkbook = XLSX.utils.book_new();
+  const rejectedSheet = XLSX.utils.json_to_sheet([{
+    insumo: itemName,
+    tipo: "saida",
+    quantidade: 99,
+    unidade: "un",
+    data: new Date().toISOString().slice(0, 10),
+    justificativa: "Teste de atomicidade",
+  }]);
+  XLSX.utils.book_append_sheet(rejectedWorkbook, rejectedSheet, "Estoque");
+  const rejectedBuffer = XLSX.write(rejectedWorkbook, { type: "buffer", bookType: "xlsx" });
+  const rejectedForm = new FormData();
+  rejectedForm.append(
+    "arquivo",
+    new Blob([rejectedBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    "estoque-saldo-insuficiente.xlsx",
+  );
+  const rejectedUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
+    method: "POST",
+    headers: {
+      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      "X-CSRF-Token": CSRF,
+    },
+    body: rejectedForm,
+    signal: AbortSignal.timeout(10000),
+  });
+  const rejectedData = await rejectedUpload.json();
+  expectStatus({ status: rejectedUpload.status, data: rejectedData }, 202, "Estoque: receber lote com saldo insuficiente");
+  operationsImportIds.push(Number(rejectedData.importacao_id));
+  let rejectedImport;
+  const rejectedDeadline = Date.now() + 20000;
+  while (Date.now() < rejectedDeadline) {
+    const [rows] = await db.execute("SELECT status FROM operacoes_importacoes WHERE id=? LIMIT 1", [rejectedData.importacao_id]);
+    if (rows[0]?.status === "falhou") { rejectedImport = rows[0]; break; }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.ok(rejectedImport, "Lote inválido deve ser marcado como falha após as tentativas");
+  const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  assert.equal(Number(unchangedBalance[0].estoque_atual), 3, "Falha do lote não pode gerar baixa parcial");
+
   const waste = await api("GET", "/api/desperdicio/dashboard?periodo=mes", admin);
   expectStatus(waste, 200, "Desperdício: consultar dashboard");
   assert.ok(waste.data, "Dashboard de desperdício deve retornar dados");

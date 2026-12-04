@@ -812,10 +812,10 @@ function requireAcademicStaff(req, res, next) {
 }
 function requireAcademicTeacher(req, res, next) {
   return requireSessionUser(req, res, () => {
-    if (req.sessionUser.tipo !== "professor") {
+    if (!["professor", "adm"].includes(req.sessionUser.tipo)) {
       return res.status(403).json({
         sucesso: false,
-        erro: "Esta operação é exclusiva do perfil Professor.",
+        erro: "Acesso exclusivo de professor ou administração.",
       });
     }
     return next();
@@ -1548,15 +1548,17 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [access] = await conn.execute(
-      "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-      [turmaId, req.sessionUser.id],
-    );
-    if (!access.length) {
-      await conn.rollback();
-      return res
-        .status(403)
-        .json({ sucesso: false, erro: "Turma fora dos seus vínculos." });
+    if (req.sessionUser.tipo === "professor") {
+      const [access] = await conn.execute(
+        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
+        [turmaId, req.sessionUser.id],
+      );
+      if (!access.length) {
+        await conn.rollback();
+        return res
+          .status(403)
+          .json({ sucesso: false, erro: "Turma fora dos seus vínculos." });
+      }
     }
     const ids = presencas.map((p) => Number(p.alunoId));
     const [students] = await conn.execute(

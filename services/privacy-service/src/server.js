@@ -220,6 +220,11 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
       solicitacoes_privacidade: await count("SELECT COUNT(*) total FROM privacidade_solicitacoes WHERE usuario_id=?"),
       avisos_individuais: await count("SELECT COUNT(*) total FROM academico_avisos WHERE aluno_id=?"),
     };
+    const [legacyRows] = await pool.execute(
+      "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
+      [user.nome],
+    );
+    registros.registros_academicos_legados_por_nome = Number(legacyRows[0]?.total || 0);
     const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE usuario_id=? ORDER BY id DESC LIMIT 1", [userId]);
     return res.json({
       sucesso: true,
@@ -227,7 +232,7 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
       registros,
       ja_anonimizado: previous.length > 0,
       expurgo_anterior: previous[0] || null,
-      observacao: "A operação remove dados pessoais de contato e saúde, elimina notificações e inscrições push e mantém registros acadêmicos vinculados a um identificador pseudonimizado para preservar a integridade referencial. A instituição deve validar previamente as obrigações legais de retenção.",
+      observacao: "A operação remove dados pessoais de contato e saúde, elimina notificações e inscrições push e mantém registros acadêmicos relacionais vinculados a um identificador pseudonimizado. Registros acadêmicos legados vinculados apenas por nome não são alterados automaticamente, pois nomes não são identificadores únicos e exigem revisão manual. A instituição deve validar previamente as obrigações legais de retenção.",
     });
   } catch (error) {
     console.error("[privacidade] preview anonymization:", error.message);
@@ -245,7 +250,7 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [users] = await conn.execute("SELECT id,tipo,ativo FROM usuarios WHERE id=? FOR UPDATE", [userId]);
+    const [users] = await conn.execute("SELECT id,nome,tipo,ativo FROM usuarios WHERE id=? FOR UPDATE", [userId]);
     const user = users[0];
     if (!user) {
       await conn.rollback();
@@ -269,7 +274,12 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
     const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [userId]);
     const [push] = await conn.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=?", [userId]);
 
+    const [legacyRows] = await conn.execute(
+      "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
+      [user.nome],
+    );
     const counts = {
+      registros_academicos_legados_pendentes_revisao: Number(legacyRows[0]?.total || 0),
       configuracoes_atualizadas: Number(config.affectedRows),
       reservas_anonimizadas: Number(reservations.affectedRows),
       avisos_desvinculados: Number(notices.affectedRows),
@@ -287,7 +297,7 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
       ["Aluno anonimizado #" + userId, "anonimizado+" + userId + "@anonimizado.invalid", userId],
     );
     await conn.commit();
-    return res.json({ sucesso: true, mensagem: "Anonimização concluída. Registros acadêmicos foram preservados sob identificador pseudonimizado.", registros: counts });
+    return res.json({ sucesso: true, mensagem: "Anonimização concluída. Registros acadêmicos relacionais foram preservados sob identificador pseudonimizado; registros legados vinculados apenas por nome exigem revisão manual.", registros: counts });
   } catch (error) {
     await conn.rollback();
     console.error("[privacidade] anonymization:", error.message);

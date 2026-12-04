@@ -6,7 +6,6 @@ const { spawn } = require("node:child_process");
 const scripts = [
   path.resolve(__dirname, "group-server.js"),
   path.resolve(__dirname, "workers/chamada-worker.js"),
-  path.resolve(__dirname, "../../events-service/src/worker.js"),
 ];
 const children = [];
 let stopping = false;

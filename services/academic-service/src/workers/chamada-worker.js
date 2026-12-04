@@ -2,25 +2,11 @@
 
 const path = require("node:path");
 require("dotenv").config({ path: path.resolve(__dirname, "../../../../.env") });
+const { createMySqlPool } = require("../mysql-config");
 
-const mysql = require("mysql2/promise");
 const { startChamadaConsumer } = require("./chamada-consumer");
 
-const pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || "127.0.0.1",
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.MYSQL_USER,
-  password: process.env.MYSQL_PASSWORD,
-  database: process.env.MYSQL_DATABASE || "goschool",
-  ssl: process.env.MYSQL_SSL === "true"
-    ? {
-        ca: process.env.MYSQL_SSL_CA || undefined,
-        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
-      }
-    : undefined,
-  waitForConnections: true,
-  connectionLimit: 5,
-});
+const pool = createMySqlPool({ connectionLimit: 5 })
 
 let shuttingDown = false;
 

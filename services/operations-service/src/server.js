@@ -65,7 +65,7 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
       "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome",
     );
     const [moves] = await pool.execute(
-      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimentacao AS criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " ORDER BY m.criado_em DESC LIMIT 200",
+      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimentacao AS criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " ORDER BY m.data_movimentacao DESC LIMIT 200",
       params,
     );
     const [mt] = await pool.execute(
@@ -362,6 +362,11 @@ function normalizeHeader(value) {
 }
 
 function readSheet(file) {
+  const filename = String(file.originalname || "").toLowerCase();
+  if (!filename.endsWith(".xlsx") || file.buffer.length < 4 ||
+      file.buffer[0] !== 0x50 || file.buffer[1] !== 0x4b) {
+    throw new Error("Envie um arquivo Excel .xlsx válido.");
+  }
   const workbook = XLSX.read(file.buffer, { type: "buffer", cellDates: true });
   const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
   if (!firstSheet) throw new Error("A planilha não possui uma aba de dados.");
@@ -384,8 +389,18 @@ function normalizeDate(value) {
   const iso = raw.match(/^(\d{4}-\d{2}-\d{2})/);
   if (iso) return iso[1];
   const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (br) return br[3] + "-" + br[2] + "-" + br[1];
-  return "";
+  const normalized = iso ? iso[1] : br ? br[3] + "-" + br[2] + "-" + br[1] : "";
+  if (!normalized) return "";
+  const [year, month, day] = normalized.split("-").map(Number);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day
+    ? normalized
+    : "";
+}
+
+function parseNumber(value) {
+  if (typeof value === "number") return value;
+  return Number(String(value ?? "").trim().replace(",", "."));
 }
 
 async function enqueueOperationsImport(tipo, rows, usuarioId) {
@@ -451,8 +466,8 @@ app.post("/api/desperdicio/importar-excel", requireAdmin, uploadError, async (re
   records.forEach((row, index) => {
     const date = normalizeDate(valueFrom(row, ["data", "dataref", "dataregistro", "dia"]));
     const meal = String(valueFrom(row, ["refeicao", "prato", "alimento", "nome"]) || "").trim();
-    const prepared = Number(valueFrom(row, ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"]));
-    const discarded = Number(valueFrom(row, ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"]));
+    const prepared = parseNumber(valueFrom(row, ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"]));
+    const discarded = parseNumber(valueFrom(row, ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"]));
     if (!date || !meal || meal.length > 120 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
       errors.push({ linha: index + 2, erro: "Data, refeição, preparado ou descartado inválido." });
     } else {
@@ -499,7 +514,7 @@ app.post("/api/admin/estoque/importar-excel", requireAdmin, uploadError, async (
         : ["perda", "desperdicio", "saidadesperdicio", "descarte", "vencido"].includes(rawType)
           ? "perda"
           : "";
-    const quantity = Number(String(valueFrom(row, ["quantidade", "volume", "qtd"]) ?? "").replace(",", "."));
+    const quantity = parseNumber(valueFrom(row, ["quantidade", "volume", "qtd"]));
     const unitRaw = String(valueFrom(row, ["unidade", "unidadedemedida"]) || "").trim();
     const unit = unitRaw.toLowerCase() === "ml" ? "mL" : unitRaw.toLowerCase() === "l" ? "L" : unitRaw.toLowerCase() === "kg" ? "kg" : unitRaw.toLowerCase() === "g" ? "g" : unitRaw.toLowerCase() === "unidade" ? "un" : unitRaw;
     const date = normalizeDate(valueFrom(row, ["data", "datamovimentacao", "dataregistro"]));

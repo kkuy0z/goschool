@@ -35,7 +35,7 @@
     "test:groups": "node scripts/test-groups.js"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.0.7"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

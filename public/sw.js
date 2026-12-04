@@ -43,7 +43,14 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/perfis/compartilhado/inicio.html"))
+      fetch(request).catch(async () => {
+        const cachedPage = await caches.match("/perfis/compartilhado/inicio.html");
+        return cachedPage || new Response("GoSchool está indisponível offline.", {
+          status: 503,
+          statusText: "Service Unavailable",
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      })
     );
     return;
   }
@@ -57,7 +64,13 @@ self.addEventListener("fetch", (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
       }
       return response;
-    }).catch(() => caches.match(request))
+    }).catch(async () => {
+      const cachedResource = await caches.match(request);
+      return cachedResource || new Response("", {
+        status: 504,
+        statusText: "Gateway Timeout"
+      });
+    })
   );
 });
 

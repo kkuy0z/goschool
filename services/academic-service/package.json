@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "worker:chamada": "node src/workers/chamada-worker.js"
+    "worker:chamada": "node src/workers/chamada-worker.js",
+    "start:production": "node ../../node_modules/concurrently/dist/bin/concurrently.js \"node src/group-server.js\" \"node src/workers/chamada-worker.js\" \"node ../events-service/src/worker.js\""
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

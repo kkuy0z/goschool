@@ -17,15 +17,15 @@ const serviceTarget = (urlKey, hostportKey, fallback) =>
   process.env[urlKey] ||
   (process.env[hostportKey] ? `http://${process.env[hostportKey]}` : fallback);
 
-const authTarget = serviceTarget("AUTH_SERVICE_URL", "AUTH_SERVICE_HOSTPORT", "https://goschool-auth.onrender.com");
-const notificationsTarget = serviceTarget("NOTIFICATIONS_SERVICE_URL", "NOTIFICATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4002");
+const authTarget = serviceTarget("AUTH_SERVICE_URL", "AUTH_SERVICE_HOSTPORT", "http://127.0.0.1:4001");
+const notificationsTarget = serviceTarget("NOTIFICATIONS_SERVICE_URL", "NOTIFICATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
 const usersTarget = serviceTarget("USERS_SERVICE_URL", "USERS_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
-const reservationsTarget = serviceTarget("RESERVATIONS_SERVICE_URL", "RESERVATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4004");
-const settingsTarget = serviceTarget("SETTINGS_SERVICE_URL", "SETTINGS_SERVICE_HOSTPORT", "http://127.0.0.1:4005");
-const mealsTarget = serviceTarget("MEALS_SERVICE_URL", "MEALS_SERVICE_HOSTPORT", "http://127.0.0.1:4006");
+const reservationsTarget = serviceTarget("RESERVATIONS_SERVICE_URL", "RESERVATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
+const settingsTarget = serviceTarget("SETTINGS_SERVICE_URL", "SETTINGS_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
+const mealsTarget = serviceTarget("MEALS_SERVICE_URL", "MEALS_SERVICE_HOSTPORT", "http://127.0.0.1:4008");
 const academicTarget = serviceTarget("ACADEMIC_SERVICE_URL", "ACADEMIC_SERVICE_HOSTPORT", "http://127.0.0.1:4007");
 const operationsTarget = serviceTarget("OPERATIONS_SERVICE_URL", "OPERATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4008");
-const privacyTarget = serviceTarget("PRIVACY_SERVICE_URL", "PRIVACY_SERVICE_HOSTPORT", "http://127.0.0.1:4009");
+const privacyTarget = serviceTarget("PRIVACY_SERVICE_URL", "PRIVACY_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
 
 app.disable("x-powered-by");
 // Cabeçalhos de segurança sem impor CSP que bloquearia recursos externos já usados pelo frontend.

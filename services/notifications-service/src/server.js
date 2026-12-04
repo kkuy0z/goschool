@@ -14,7 +14,7 @@ const jwt = require("jsonwebtoken");
 const pushNotifications = require("./push-notifications");
 
 const app = express();
-const PORT = Number(process.env.PORT || process.env.NOTIFICATIONS_PORT || 4002);
+const PORT = Number(process.env.NOTIFICATIONS_PORT || 4002);
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = "goschool_session";
 const CSRF_COOKIE_NAME = "goschool_csrf";

@@ -17,6 +17,6 @@
     "mysql2": "^3.12.0",
     "multer": "^2.5.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "amqplib": "^0.10.5"
+    "amqplib": "^2.4.3"
   }
 }

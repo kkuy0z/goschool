@@ -21,6 +21,12 @@ const pool = mysql.createPool({
   user: process.env.MYSQL_USER,
   password: process.env.MYSQL_PASSWORD,
   database: process.env.MYSQL_DATABASE || "goschool",
+  ssl: process.env.MYSQL_SSL === "true"
+    ? {
+        ca: process.env.MYSQL_SSL_CA || undefined,
+        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
+      }
+    : undefined,
   waitForConnections: true,
   connectionLimit: 10,
 });

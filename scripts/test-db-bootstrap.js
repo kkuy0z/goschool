@@ -30,6 +30,7 @@ const migrations = [
   "database/mysql/migration-operacoes-importacoes.sql",
   "database/mysql/migration-rabbitmq-outbox.sql",
   "database/migration-rf19-privacidade.sql",
+  "database/mysql/migration-privacidade-expurgo.sql",
   "database/mysql/migration-ultimo-acesso.sql",
 ];
 

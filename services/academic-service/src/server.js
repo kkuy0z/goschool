@@ -14,7 +14,13 @@ const app=express();
 const PORT=Number(process.env.PORT||process.env.ACADEMIC_PORT||4007);
 const JWT_SECRET=process.env.JWT_SECRET;
 const COOKIE_NAME="goschool_session";
-const pool=mysql.createPool({host:process.env.MYSQL_HOST||"127.0.0.1",port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:process.env.MYSQL_DATABASE||"goschool",waitForConnections:true,connectionLimit:10});
+const pool=mysql.createPool({host:process.env.MYSQL_HOST||"127.0.0.1",port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:process.env.MYSQL_DATABASE||"goschool",
+  ssl: process.env.MYSQL_SSL === "true"
+    ? {
+        ca: process.env.MYSQL_SSL_CA || undefined,
+        rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
+      }
+    : undefined,waitForConnections:true,connectionLimit:10});
 const generalLimiter=rateLimit({windowMs:60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Muitas requisições. Aguarde um instante."}});
 const heavyWriteLimiter=rateLimit({windowMs:60*1000,max:15,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Limite atingido. Aguarde 1 minuto."}});
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());

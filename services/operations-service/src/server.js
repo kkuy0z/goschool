@@ -572,8 +572,11 @@ async function getImportStatus(req, res) {
 app.get("/api/desperdicio/importacoes/:id", requireAdmin, getImportStatus);
 app.get("/api/admin/estoque/importacoes/:id", requireAdmin, getImportStatus);
 
+if (require.main === module) {
+  const server = app.listen(PORT, "0.0.0.0", () => console.log(`Operations Service listening on :${PORT}`));
+  async function shutdown() { server.close(async () => { await pool.end(); process.exit(0); }); }
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
 
-
-const server=app.listen(PORT,"0.0.0.0",()=>console.log(`Operations Service listening on :${PORT}`));
-async function shutdown(){server.close(async()=>{await pool.end();process.exit(0);});}
-process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
+module.exports = { app, pool };

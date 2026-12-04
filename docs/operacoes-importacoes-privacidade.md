@@ -43,6 +43,10 @@ A tela administrativa de Privacidade / LGPD permite consultar uma prévia e exec
 
 A instituição deve validar as obrigações legais de retenção antes de executar a operação. Registros acadêmicos legados associados somente pelo nome do aluno não são alterados automaticamente, pois nomes não são identificadores únicos; a prévia informa quantos registros exigem revisão manual. A rotina é manual; não há agendamento automático de expurgo nesta entrega.
 
+## Proteção da conexão com MySQL
+
+Os serviços aceitam `MYSQL_SSL=true` para negociar TLS com o MySQL, validando o certificado por padrão. Quando o provedor exigir uma CA específica, informe o PEM em `MYSQL_SSL_CA`. Não desabilite `MYSQL_SSL_REJECT_UNAUTHORIZED` em produção. Em bancos locais sem TLS, mantenha `MYSQL_SSL=false`. A criptografia em repouso depende do provedor e da configuração do armazenamento gerenciado; deve ser confirmada no Railway antes de declarar o RNF12 integralmente atendido.
+
 ## Observabilidade
 
 O Gateway emite logs JSON de requisição sem registrar URL, identificadores ou dados pessoais. Métricas agregadas da instância ficam disponíveis em `GET /internal/metrics` somente quando `METRICS_TOKEN` estiver configurado e enviado como `Authorization: Bearer <token>`.

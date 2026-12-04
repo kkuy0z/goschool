@@ -8,7 +8,7 @@ const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const jwt = require("jsonwebtoken");
 const app = express();
-const PORT = Number(process.env.PORT || process.env.USERS_PORT || 4003);
+const PORT = Number(process.env.USERS_PORT || 4003);
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = "goschool_session";
 

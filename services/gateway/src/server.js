@@ -17,7 +17,7 @@ const serviceTarget = (urlKey, hostportKey, fallback) =>
   process.env[urlKey] ||
   (process.env[hostportKey] ? `http://${process.env[hostportKey]}` : fallback);
 
-const authTarget = serviceTarget("AUTH_SERVICE_URL", "AUTH_SERVICE_HOSTPORT", "http://127.0.0.1:4001");
+const authTarget = serviceTarget("AUTH_SERVICE_URL", "AUTH_SERVICE_HOSTPORT", "https://goschool-auth.onrender.com");
 const notificationsTarget = serviceTarget("NOTIFICATIONS_SERVICE_URL", "NOTIFICATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4002");
 const usersTarget = serviceTarget("USERS_SERVICE_URL", "USERS_SERVICE_HOSTPORT", "http://127.0.0.1:4003");
 const reservationsTarget = serviceTarget("RESERVATIONS_SERVICE_URL", "RESERVATIONS_SERVICE_HOSTPORT", "http://127.0.0.1:4004");

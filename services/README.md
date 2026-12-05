@@ -64,30 +64,31 @@ A suíte E2E cobre cadastro institucional com consentimento, turmas, configuraç
 
 A validação é de integração/API. Google OAuth real, automação visual de navegador, instalação offline em dispositivos e deploy no Render não são simulados por essa suíte.
 
-## Implantação no Render (etapa posterior)
+## Implantação no Render
 
-Crie um Web Service para cada serviço HTTP acima, usando o repositório e a branch principal:
+A topologia implantada utiliza cinco Web Services na branch `main`, em vez de dez serviços HTTP independentes:
 
-- Root Directory: `services/<nome-do-servico>`
-- Build Command: `npm install`
-- Start Command: `npm start`
+| Serviço | Workspace | Inicialização |
+|---|---|---|
+| Gateway (`goschool`) | `gateway` | `npm run start --workspace=gateway` |
+| Auth (`goschool-auth`) | `auth-service` | `npm run start --workspace=auth-service` |
+| Core (`goschool-core`) | `users-service` | `npm run start:production --workspace=users-service` |
+| Academic (`goschool-academic`) | `academic-service` | `npm run start:production --workspace=academic-service` |
+| Operations (`goschool-operations`) | `operations-service` | `npm run start:production --workspace=operations-service` |
 
-Configure o Gateway como único serviço público. Os demais serviços HTTP devem receber tráfego pela rede privada do Render sempre que disponível. No Gateway, configure as variáveis `AUTH_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL`, `USERS_SERVICE_URL`, `RESERVATIONS_SERVICE_URL`, `SETTINGS_SERVICE_URL`, `MEALS_SERVICE_URL`, `ACADEMIC_SERVICE_URL`, `OPERATIONS_SERVICE_URL` e `PRIVACY_SERVICE_URL` com os endereços internos correspondentes.
+Todos usam a raiz do repositório, `npm ci` como build command e os scripts acima como start command. Os scripts de produção agrupam os domínios e iniciam os workers:
 
-Crie quatro Background Workers adicionais:
+- Core: Notifications, Users, Reservations, Settings, Privacy e Outbox Publisher.
+- Academic: Academic e Chamada Consumer.
+- Operations: Meals, Operations, Cardápio Import Worker e Operações Import Worker.
 
-- Root Directory `services/events-service`, Start Command `npm start`.
-- Root Directory `services/meals-service`, Start Command `npm run worker:cardapio`.
-- Root Directory `services/academic-service`, Start Command `npm run worker:chamada`.
-- Root Directory `services/operations-service`, Start Command `npm run worker`.
+Configure no Gateway as variáveis `AUTH_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL`, `USERS_SERVICE_URL`, `RESERVATIONS_SERVICE_URL`, `SETTINGS_SERVICE_URL`, `MEALS_SERVICE_URL`, `ACADEMIC_SERVICE_URL`, `OPERATIONS_SERVICE_URL` e `PRIVACY_SERVICE_URL` com os endereços de rede apropriados. Os serviços devem compartilhar as credenciais MySQL e o `JWT_SECRET`; os workers também precisam de `RABBITMQ_URL`. Auth requer `GOOGLE_CLIENT_ID`; Notifications requer as variáveis VAPID.
 
-Todos precisam de `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`, `JWT_SECRET` quando aplicável, `NODE_ENV=production` e `RABBITMQ_URL` nos workers. O serviço de notificações também precisa de `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`. O Auth Service precisa de `GOOGLE_CLIENT_ID` e `JWT_SECRET`.
-
-**Não configure o Gateway para apontar para serviços antes de eles estarem implantados e saudáveis.** O Render ainda não foi alterado nesta etapa.
+**Atenção à exposição de rede:** a configuração verificada no Render mantém os cinco serviços como Web Services com domínios públicos e allowlist `0.0.0.0/0`. A arquitetura desejada é ter apenas o Gateway exposto publicamente. Até restringir os quatro serviços internos à rede privada ou a uma allowlist apropriada, não considere essa parte do hardening concluída. As rotas protegidas exigem autenticação, mas isso não substitui a restrição de rede.
 
 ## Limites atuais
 
-- Os domínios possuem processos HTTP próprios, mas ainda compartilham o mesmo banco MySQL; isso preserva a autoridade transacional e não representa bancos isolados por serviço.
-- A autenticação valida o mesmo JWT em cada serviço, com consulta ao usuário ativo no banco.
-- A suíte automatizada de integração e E2E está ativa no GitHub Actions. Ela valida os fluxos de API cobertos, mas não substitui testes exploratórios de todas as telas e regras de negócio.
-- O Render ainda não foi alterado. A implantação deve ocorrer depois de configurar e verificar os dez serviços HTTP e quatro workers, com Gateway como única entrada pública.
+- Os dez domínios HTTP ainda compartilham o mesmo banco MySQL; a separação física de bancos por domínio não foi realizada.
+- A implantação agrupa os domínios em cinco Web Services; os quatro workers são processos filhos iniciados pelos scripts de produção.
+- Os testes E2E são testes de API pelo Gateway, não automação visual de navegador. O login Google real depende de credenciais externas e não é executado no CI.
+- A instalação offline e a atualização da PWA em navegadores/dispositivos reais ainda exigem validação manual.

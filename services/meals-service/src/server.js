@@ -805,20 +805,77 @@ app.post(
         sucesso: false,
         erro: "Informe um ingrediente entre 2 e 120 caracteres.",
       });
+
+    const normalizar = (valor) => String(valor || "")
+      .normalize("NFD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLocaleLowerCase("pt-BR")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+    // Relação conservadora: só associa termos que identificam diretamente
+    // um alergênico conhecido; ingredientes compostos continuam exigindo revisão.
+    const aliases = {
+      leite: ["leite", "leite em po", "leite condensado", "leite evaporado"],
+      ovos: ["ovo", "ovos", "clara de ovo", "gema de ovo"],
+      gluten: ["gluten", "trigo", "farinha de trigo", "cevada", "centeio", "malte"],
+      amendoim: ["amendoim"],
+      soja: ["soja", "tofu", "proteina de soja", "shoyu"],
+      peixes: ["peixe", "atum", "sardinha", "tilapia", "salmao", "bacalhau"],
+      crustaceos: ["camarao", "caranguejo", "lagosta", "siri"],
+      moluscos: ["lula", "polvo", "mexilhao", "ostra", "marisco"],
+      gergelim: ["gergelim", "tahine"],
+      castanhas: ["castanha", "nozes", "amendoas", "avelas", "pistache", "macadamia", "peca", "pinoli"],
+      mostarda: ["mostarda"],
+      aipo: ["aipo", "salsao"],
+    };
+
+    const nomeNormalizado = normalizar(nome);
+    const restricaoCorrespondente = Object.entries(aliases)
+      .find(([, termos]) => termos.some((termo) => normalizar(termo) === nomeNormalizado))?.[0];
+
+    const conn = await pool.getConnection();
     try {
-      const [r] = await pool.execute(
+      await conn.beginTransaction();
+      const [insert] = await conn.execute(
         "INSERT INTO ingredientes(nome) VALUES(?)",
         [nome],
       );
-      res.status(201).json({ sucesso: true, id: r.insertId });
-    } catch (e) {
-      res.status(e.code === "ER_DUP_ENTRY" ? 409 : 500).json({
-        sucesso: false,
-        erro:
-          e.code === "ER_DUP_ENTRY"
-            ? "Ingrediente já cadastrado."
-            : "Não foi possível cadastrar o ingrediente.",
+
+      let restricoesAssociadas = [];
+      if (restricaoCorrespondente) {
+        const [restricoes] = await conn.execute(
+          "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+        );
+        const restriction = restricoes.find(
+          (item) => normalizar(item.nome) === restricaoCorrespondente,
+        );
+        if (restriction) {
+          await conn.execute(
+            "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
+            [insert.insertId, restriction.id],
+          );
+          restricoesAssociadas = [restriction.nome];
+        }
+      }
+
+      await conn.commit();
+      return res.status(201).json({
+        sucesso: true,
+        id: insert.insertId,
+        nome,
+        restricoes: restricoesAssociadas,
       });
+    } catch (error) {
+      await conn.rollback();
+      return res.status(error.code === "ER_DUP_ENTRY" ? 409 : 500).json({
+        sucesso: false,
+        erro: error.code === "ER_DUP_ENTRY"
+          ? "Ingrediente já cadastrado."
+          : "Não foi possível cadastrar o ingrediente.",
+      });
+    } finally {
+      conn.release();
     }
   },
 );

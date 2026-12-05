@@ -87,9 +87,25 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
     "SELECT r.id,r.nome FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1",
     [usuarioId],
   );
+  const [settingsRows] = await pool.execute(
+    "SELECT alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
+    [usuarioId],
+  );
+  let configuredAllergies = settingsRows[0]?.alergias || [];
+  try {
+    if (typeof configuredAllergies === "string")
+      configuredAllergies = JSON.parse(configuredAllergies);
+  } catch {
+    configuredAllergies = [];
+  }
+  if (!Array.isArray(configuredAllergies)) configuredAllergies = [];
+
   const restrictions = new Set(
-    restrictionRows
-      .map((row) => normalizarTermoAlergia(row.nome))
+    [
+      ...restrictionRows.map((row) => row.nome),
+      ...configuredAllergies.filter((name) => typeof name === "string"),
+    ]
+      .map(normalizarTermoAlergia)
       .filter(Boolean),
   );
   if (!restrictions.size)

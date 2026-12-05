@@ -568,6 +568,13 @@ app.put(
     if (!Number.isFinite(frequenciaMinima) || frequenciaMinima < 0 || frequenciaMinima > 100) {
       return res.status(400).json({ sucesso: false, erro: "A frequência mínima deve ficar entre 0 e 100%." });
     }
+    const pesosPeriodos = Array.isArray(c.pesosPeriodos)
+      ? c.pesosPeriodos.map(Number)
+      : Array(quantidadePeriodos).fill(1);
+    if (pesosPeriodos.length !== quantidadePeriodos ||
+        pesosPeriodos.some((weight) => !Number.isFinite(weight) || weight <= 0 || weight > 100)) {
+      return res.status(400).json({ sucesso: false, erro: "Informe um peso positivo de até 100 para cada período letivo." });
+    }
     const configuracao = {
       escalaNotas: 10,
       mediaMinima,
@@ -577,10 +584,7 @@ app.put(
       quantidadePeriodos,
       calculoPeriodo: "ponderada",
       calculoAnual: ["aritmetica", "ponderada"].includes(c.calculoAnual) ? c.calculoAnual : "aritmetica",
-      pesosPeriodos: Array.isArray(c.pesosPeriodos) && c.pesosPeriodos.length === quantidadePeriodos &&
-        c.pesosPeriodos.every((weight) => Number.isFinite(Number(weight)) && Number(weight) > 0 && Number(weight) <= 100)
-        ? c.pesosPeriodos.map(Number)
-        : Array(quantidadePeriodos).fill(1),
+      pesosPeriodos,
       modeloRecuperacaoParalela: ["maior_nota", "substituicao"].includes(c.modeloRecuperacaoParalela) ? c.modeloRecuperacaoParalela : "maior_nota",
       modeloRecuperacaoFinal: ["media_duas", "nota_minima"].includes(c.modeloRecuperacaoFinal) ? c.modeloRecuperacaoFinal : "media_duas",
       limiteDisciplinasRecuperacaoFinal: Math.min(30, Math.max(0, Number(c.limiteDisciplinasRecuperacaoFinal ?? 3))),
@@ -1372,6 +1376,12 @@ app.put("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
     const [globalRows]=await pool.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
     const base=parseAcademicConfig(globalRows[0]?.configuracao);
     const merged={...base,...c,escalaNotas:10};
+    const expectedPeriods = merged.periodicidade === "trimestre" ? 3 : 4;
+    const weights = Array.isArray(merged.pesosPeriodos) ? merged.pesosPeriodos.map(Number) : Array(expectedPeriods).fill(1);
+    if (weights.length !== expectedPeriods || weights.some((weight) => !Number.isFinite(weight) || weight <= 0 || weight > 100)) {
+      return res.status(400).json({sucesso:false,erro:"Informe um peso positivo de até 100 para cada período."});
+    }
+    merged.pesosPeriodos = weights;
     const config=parseAcademicConfig(merged);
     if(!Number.isFinite(config.mediaMinima)||config.mediaMinima<0||config.mediaMinima>10||
        !Number.isFinite(config.frequenciaMinima)||config.frequenciaMinima<0||config.frequenciaMinima>100)

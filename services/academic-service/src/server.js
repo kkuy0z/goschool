@@ -22,6 +22,24 @@ app.use("/api/",generalLimiter);
 app.use("/api/ded/importacoes",heavyWriteLimiter);
 app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"academic-service"});}catch{res.status(503).json({status:"degraded",service:"academic-service"});}});
+
+// Mantém o indicador de refeições do painel alinhado ao calendário de São Paulo.
+function diaAtualCardapio() {
+  const dia = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date()).toLowerCase();
+
+  return {
+    monday: "segunda",
+    tuesday: "terca",
+    wednesday: "quarta",
+    thursday: "quinta",
+    friday: "sexta",
+    saturday: "sabado",
+  }[dia] || null;
+}
+
 async function requireAdmin(req, res, next) {
   try {
     if (!JWT_SECRET) {

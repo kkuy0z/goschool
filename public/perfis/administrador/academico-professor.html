@@ -227,7 +227,7 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
       }
       document.addEventListener("DOMContentLoaded", async () => {
         if (
-          !(await Auth.init({ requireAuth: true, allowedRoles: ["adm"] }))
+          !(await Auth.init({ requireAuth: true, allowedRoles: ["professor"] }))
         )
           return;
         try {

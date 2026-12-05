@@ -520,6 +520,29 @@ html[data-theme="escuro"] .academico-formularios.card {
   margin-top: 10px !important;
 }
 
+
+/* Compactação final da lista de seções recolhíveis */
+.academico-formularios .optional,
+.academico-formularios .registrar-dado {
+  padding: 2px 0 !important;
+  margin: 0 !important;
+}
+.academico-formularios .optional summary,
+.academico-formularios .registrar-dado > summary {
+  min-height: 26px !important;
+  padding: 0 !important;
+  line-height: 1.25 !important;
+}
+.academico-formularios .optional summary::before {
+  width: 22px !important;
+  height: 22px !important;
+  flex-basis: 22px !important;
+}
+.academico-formularios .optional[open] > summary,
+.academico-formularios .registrar-dado[open] > summary {
+  margin-bottom: 8px !important;
+}
+
 </style></head><body><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

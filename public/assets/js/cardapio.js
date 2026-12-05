@@ -678,8 +678,10 @@ async function editarRefeicao(id) {
         document.getElementById('mealSubmitBtn').textContent = 'Atualizar Refeição';
         document.getElementById('mealCancelBtn').classList.remove('hidden');
 
-        // Scroll para o formulário
-        document.getElementById('mealFormContainer').scrollIntoView({ behavior: 'smooth' });
+        // Abrir a seção do formulário antes de posicionar a tela.
+        const formContainer = document.getElementById('mealFormContainer');
+        if (formContainer) formContainer.open = true;
+        formContainer?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
         console.error('[Cardápio] Erro ao editar refeição:', err);
         alert('Erro ao carregar refeição: ' + err.message);

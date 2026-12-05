@@ -83,9 +83,10 @@ function normalizarTermoAlergia(valor) {
 }
 
 async function registrarAlertasAlergia(usuarioId, refeicoes) {
+  // Restrições cadastradas pela coordenação são globais: entram na avaliação
+  // de todos os alunos, independentemente de associação individual.
   const [restrictionRows] = await pool.execute(
-    "SELECT r.id,r.nome FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1",
-    [usuarioId],
+    "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
   );
   const [settingsRows] = await pool.execute(
     "SELECT alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",

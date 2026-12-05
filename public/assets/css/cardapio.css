@@ -3738,3 +3738,18 @@ html[data-theme="escuro"] .empty-state-action:hover {
   max-width: 440px;
   text-align: center;
 }
+
+
+/* Alinha também o título e a orientação da área de imagem. */
+.admin-manage-modal #mealForm .form-group:has(#mealImagem) {
+  align-items: center;
+  text-align: center;
+}
+.admin-manage-modal #mealForm .form-group:has(#mealImagem) > .form-label {
+  width: 100%;
+  text-align: center;
+}
+.admin-manage-modal #mealForm .form-group:has(#mealImagem) #mealImagemStatus {
+  width: 100%;
+  text-align: center;
+}

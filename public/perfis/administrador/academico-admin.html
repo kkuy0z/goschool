@@ -229,6 +229,69 @@ main.wrap > a:focus-visible {
 .academico-formularios .optional[open] summary { margin-bottom: 14px; }
 .academico-formularios .optional > .grid { margin-top: 12px; }
 .academico-formularios .optional > .hint { margin: 8px 0 14px; }
+
+/* Formulário de registro acadêmico */
+.academico-formularios .registrar-dado {
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.academico-formularios .registrar-dado > summary {
+  min-height: 38px;
+  font-size: .96rem;
+}
+.academico-formularios .registrar-dado > p.hint {
+  max-width: 720px;
+  margin: 10px 0 20px;
+  font-size: .9rem;
+}
+.academico-formularios .registrar-dado .registrar-dado-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: start;
+  column-gap: 20px !important;
+  row-gap: 18px !important;
+  margin: 0 0 18px !important;
+}
+.academico-formularios .registrar-dado .registrar-dado-grid > label {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  gap: 8px !important;
+  min-width: 0;
+  margin: 0 !important;
+  line-height: 1.4;
+}
+.academico-formularios .registrar-dado .registrar-dado-grid input {
+  width: 100% !important;
+  min-height: 44px;
+}
+.academico-formularios .registrar-dado > .registrar-observacao {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  width: 100%;
+  margin: 0 0 18px !important;
+}
+.academico-formularios .registrar-dado .registrar-observacao textarea {
+  width: 100% !important;
+  min-height: 112px;
+  padding: 12px 14px !important;
+}
+.academico-formularios .registrar-dado > button {
+  min-width: 150px;
+  margin: 0 0 8px !important;
+}
+.academico-formularios .registrar-dado > [role="status"] {
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .academico-formularios .registrar-dado .registrar-dado-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 14px !important;
+  }
+  .academico-formularios .registrar-dado > button { width: 100%; }
+}
+
 html[data-theme="escuro"] .academico-formularios.card {
   background: var(--academic-surface) !important;
   border-color: var(--academic-border) !important;
@@ -313,10 +376,10 @@ html[data-theme="escuro"] .academico-formularios.card {
 </details>
 </form>
 <form id="reg" class="academic-section-form">
-<details class="optional">
+<details class="optional registrar-dado">
 <summary>Registrar dado acadêmico</summary>
 <p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p>
-<div class="grid">
+<div class="grid registrar-dado-grid">
 <label>Nome completo<input id="nome" required maxlength="200"></label>
 <label>Disciplina<input id="disc" required maxlength="160"></label>
 <label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label>
@@ -326,7 +389,7 @@ html[data-theme="escuro"] .academico-formularios.card {
 <label>Período<input id="periodo" maxlength="80"></label>
 <label>Data<input id="data" type="date"></label>
 </div>
-<label>Observação<textarea id="obs" rows="3"></textarea></label>
+<label class="registrar-observacao">Observação<textarea id="obs" rows="3" placeholder="Adicione informações complementares, se necessário."></textarea></label>
 <button>Registrar</button>
 <p id="regMsg" role="status"></p>
 </details>

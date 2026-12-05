@@ -2955,3 +2955,79 @@ html[data-theme="escuro"] .admin-manage-box .meal-extra-fields > summary { color
     aspect-ratio: auto;
   }
 }
+
+
+/* Ajuste de legibilidade: impedir que formulários e seções fiquem espremidos. */
+.admin-manage-modal .admin-manage-box {
+  width: min(820px, calc(100vw - 32px)) !important;
+  height: min(820px, calc(100dvh - 32px)) !important;
+}
+.admin-manage-modal #adminCardapioContent {
+  padding: 16px 18px 20px !important;
+  gap: 12px !important;
+}
+.admin-manage-modal .admin-collapsible-summary {
+  min-height: 54px;
+  padding: 14px 17px;
+  font-size: 14px;
+}
+.admin-manage-modal .admin-collapsible-content {
+  padding: 14px 16px 17px;
+}
+.admin-manage-modal #mealForm .form-row,
+.admin-manage-modal #mealForm .form-row:has(#mealDiaSemana),
+.admin-manage-modal #mealForm .form-row:has(#mealCarboidrato) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px 14px !important;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 18px !important;
+  align-items: start;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form {
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(120, 145, 165, .22);
+  border-radius: 10px;
+}
+.admin-manage-modal .admin-collapsible-content .form-row > div {
+  min-width: 0;
+}
+.admin-manage-modal .form-input,
+.admin-manage-modal .form-select,
+.admin-manage-modal .form-textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  font-size: 13px;
+}
+.admin-manage-modal .form-label {
+  font-size: 12px !important;
+}
+.admin-manage-modal .meal-list-item {
+  flex-wrap: wrap;
+}
+.admin-manage-modal .meal-list-actions {
+  flex-wrap: wrap;
+}
+.admin-manage-modal .import-guide-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 700px) {
+  .admin-manage-modal .admin-manage-box {
+    width: calc(100vw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+  }
+  .admin-manage-modal #mealForm .form-row,
+  .admin-manage-modal #mealForm .form-row:has(#mealDiaSemana),
+  .admin-manage-modal #mealForm .form-row:has(#mealCarboidrato) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-manage-modal .admin-collapsible-content {
+    padding: 12px !important;
+  }
+}

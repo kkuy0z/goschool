@@ -100,10 +100,10 @@ async function requireDedAccess(req, res, next) {
     const user = rows[0];
     if (!user || !user.ativo)
       return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (!["professor", "adm"].includes(user.tipo))
+    if (user.tipo !== "professor")
       return res.status(403).json({
         sucesso: false,
-        erro: "Importação do DED disponível apenas para professores e administração.",
+        erro: "Importação do DED disponível apenas para professores.",
       });
     req.dedUser = user;
     next();

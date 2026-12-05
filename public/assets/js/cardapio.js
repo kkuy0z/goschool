@@ -71,6 +71,24 @@ function fecharGerenciarCardapio() {
     document.body.classList.remove('modal-open');
 }
 
+// Abre o cadastro diretamente a partir de um dia sem refeições.
+function adicionarCardapioPeloVazio(dia) {
+    if (currentUserRole !== 'ADM') return;
+
+    resetarFormulario();
+    abrirGerenciarCardapio();
+
+    const formContainer = document.getElementById('mealFormContainer');
+    if (formContainer) formContainer.open = true;
+
+    const diaSelect = document.getElementById('mealDiaSemana');
+    if (diaSelect && ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].includes(dia)) {
+        diaSelect.value = dia;
+    }
+
+    document.getElementById('mealNome')?.focus({ preventScroll: true });
+}
+
 async function inicializarCardapio() {
     configurarAcoesRefeicao();
     // Obter role do usuário autenticado
@@ -192,14 +210,19 @@ function renderDailyMenu(cardapio) {
     if (!container) return;
 
     if (!cardapio || cardapio.length === 0) {
+        const hoje = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'][new Date().getDay()];
+        const acaoAdmin = currentUserRole === 'ADM'
+            ? `<button type="button" class="empty-state-action" onclick="adicionarCardapioPeloVazio('${hoje}')"><span aria-hidden="true">＋</span> Adicionar cardápio</button>`
+            : '';
         container.innerHTML = `
-            <div class="empty-state" style="grid-column: 1 / -1;">
+            <div class="empty-state menu-empty-state" style="grid-column: 1 / -1;">
                 <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 2v7c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V2"></path>
                     <path d="M7 2v20"></path>
                     <path d="M17 2v20"></path>
                 </svg>
                 <p>Nenhum cardápio disponível para hoje.</p>
+                ${acaoAdmin}
             </div>
         `;
         return;
@@ -368,13 +391,14 @@ function renderWeeklyMenu(cardapioSemanal) {
                         </h3>
                     </header>
                     <div class="weekly-day-meals">
-                        <div class="empty-state" style="grid-column: 1 / -1; padding: var(--gs-spacing-xl);">
+                        <div class="empty-state menu-empty-state" style="grid-column: 1 / -1; padding: var(--gs-spacing-xl);">
                             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                                 <path d="M3 2v7c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V2"></path>
                                 <path d="M7 2v20"></path>
                                 <path d="M17 2v20"></path>
                             </svg>
                             <p>Nenhuma refeição programada</p>
+                            ${currentUserRole === 'ADM' ? `<button type="button" class="empty-state-action" onclick="adicionarCardapioPeloVazio('${dia}')"><span aria-hidden="true">＋</span> Adicionar refeição</button>` : ''}
                         </div>
                     </div>
                 </section>

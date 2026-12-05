@@ -74,11 +74,11 @@ a{color:var(--rv-blue)}
 .status,[role=status],.hint,.muted{color:var(--rv-muted)!important}
 @media(max-width:760px){body.admin-sidebar-enabled>main.wrap{padding:0 12px 28px!important}.wrap>header,.wrap>.top{margin:8px 0 16px!important;padding:14px!important}.panel,.card{padding:16px!important}.wrap>header,.wrap>.top{display:block}.wrap>header a:last-child,.wrap>.top a:last-child{display:inline-block;margin-top:8px}form,.grid{grid-template-columns:1fr!important}form{display:grid}table{min-width:560px}}
 </style><style id="turmas-panel-polish">
-/* Ajustes visuais do módulo Turmas para seguir os demais painéis ADM. */
+/* Centraliza o conteúdo da página Turmas na área disponível. */
 body.admin-sidebar-enabled > main.wrap {
-  width: calc(100% - 256px) !important;
-  max-width: none !important;
-  margin: 0 0 0 256px !important;
+  width: min(100%, 1180px) !important;
+  max-width: 1180px !important;
+  margin: 0 auto !important;
   padding: 24px 28px 42px !important;
   box-sizing: border-box;
 }
@@ -111,6 +111,8 @@ body:before { display: none !important; }
 }
 .wrap > header.top a:hover { text-decoration: underline; }
 .panel {
+  width: 100%;
+  box-sizing: border-box;
   margin: 0 0 20px !important;
   padding: 22px !important;
   border-radius: 14px !important;
@@ -211,7 +213,8 @@ body:before { display: none !important; }
 @media (max-width: 760px) {
   body.admin-sidebar-enabled > main.wrap {
     width: 100% !important;
-    margin: 0 !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
     padding: 16px 14px 28px !important;
   }
   .wrap > header.top {

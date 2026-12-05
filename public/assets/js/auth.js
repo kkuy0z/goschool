@@ -115,7 +115,8 @@ const Auth = (function () {
     const roles = Array.isArray(requiredRoles)
       ? requiredRoles
       : [requiredRoles];
-    return roles.includes(currentUser.tipo);
+    const currentRole = String(currentUser.tipo || "").trim().toLowerCase();
+    return roles.some((role) => String(role || "").trim().toLowerCase() === currentRole);
   }
 
   // Require authentication - redirect to login if not authenticated

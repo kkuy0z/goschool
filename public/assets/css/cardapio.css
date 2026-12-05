@@ -2842,3 +2842,40 @@ html[data-theme="escuro"] .admin-manage-box .admin-collapsible-content { border-
   .admin-manage-box .admin-collapsible-summary { min-height: 43px; padding: 10px 12px; }
   .admin-manage-box .admin-collapsible-content { padding: 0 10px 10px; }
 }
+
+
+/* Campos opcionais ficam recolhidos para manter o cadastro compacto. */
+.admin-manage-box .meal-extra-fields {
+  margin-top: 10px;
+  border: 1px solid rgba(120, 145, 165, .24);
+  border-radius: 9px;
+  background: rgba(120, 145, 165, .045);
+}
+.admin-manage-box .meal-extra-fields > summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary, #183247);
+}
+.admin-manage-box .meal-extra-fields > summary::-webkit-details-marker { display: none; }
+.admin-manage-box .meal-extra-fields > summary::after {
+  content: "+";
+  float: right;
+  color: #2586bd;
+  font-size: 16px;
+  line-height: 14px;
+}
+.admin-manage-box .meal-extra-fields[open] > summary::after { content: "−"; }
+.admin-manage-box .meal-extra-content {
+  display: grid;
+  gap: 10px;
+  padding: 0 11px 11px;
+}
+.admin-manage-box #mealForm > .form-actions { margin-top: 10px; }
+html[data-theme="escuro"] .admin-manage-box .meal-extra-fields {
+  border-color: #344354;
+  background: rgba(15, 23, 42, .35);
+}
+html[data-theme="escuro"] .admin-manage-box .meal-extra-fields > summary { color: #e6eef5; }

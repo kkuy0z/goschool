@@ -313,7 +313,7 @@ function renderDailyMenu(cardapio) {
                 <div class="meal-card-content">
                     <div class="meal-card-header">
                         <span class="meal-category ${meal.categoria}">${formatCategoria(meal.categoria || meal.tipo_refeicao || 'Refeição')}</span>
-                        ${meal.horario ? `<span class="meal-time" aria-label="Horário">${escapeHtml(meal.horario)}</span>` : ''}
+                        ${`<span class="meal-time" aria-label="Horário">${horarioDaCategoria(meal.categoria)}</span>`}
                     </div>
 
                     <h3 class="meal-card-title">${escapeHtml(meal.nome || 'Prato do Dia')}</h3>
@@ -479,7 +479,7 @@ function renderWeeklyMenu(cardapioSemanal) {
                     <h4 class="weekly-meal-name">${escapeHtml(meal.nome || 'Refeição')}</h4>
                     ${meal.descricao ? `<p class="weekly-meal-desc">${escapeHtml(meal.descricao)}</p>` : ''}
                     <div class="weekly-meal-meta">
-                        ${meal.horario ? `<span aria-label="Horário">${escapeHtml(meal.horario)}</span>` : ''}
+                        ${`<span aria-label="Horário">${horarioDaCategoria(meal.categoria)}</span>`}
                         ${meal.calorias !== null && meal.calorias !== undefined && meal.calorias !== '' ? `<span aria-label="Calorias">${formatNutriente(meal.calorias)} kcal</span>` : ''}
                     </div>
                     <div class="weekly-meal-allergens" role="status">
@@ -507,6 +507,12 @@ function formatNutriente(value) {
 }
 
 // Formatar categoria para exibição
+const HORARIOS_CARDAPIO = { cafe_manha: '09:30', almoco: '11:25', lanche: '15:30' };
+
+function horarioDaCategoria(categoria) {
+    return HORARIOS_CARDAPIO[categoria] || '';
+}
+
 function formatCategoria(cat) {
     const labels = {
         'cafe_manha': 'Café da manhã',
@@ -686,7 +692,6 @@ async function salvarRefeicao() {
         descricao: formData.get('descricao'),
         categoria: formData.get('categoria'),
         dia_semana: formData.get('dia_semana'),
-        horario: formData.get('horario') || null,
         calorias: formData.get('calorias') ? parseInt(formData.get('calorias')) : null,
         proteina: formData.get('proteina') ? parseFloat(formData.get('proteina')) : null,
         carboidrato: formData.get('carboidrato') ? parseFloat(formData.get('carboidrato')) : null,
@@ -751,7 +756,6 @@ async function editarRefeicao(id) {
         document.getElementById('mealDescricao').value = meal.descricao || '';
         document.getElementById('mealCategoria').value = meal.categoria || '';
         document.getElementById('mealDiaSemana').value = meal.dia_semana || '';
-        document.getElementById('mealHorario').value = meal.horario ? meal.horario.substring(0, 5) : '';
         document.getElementById('mealCalorias').value = meal.calorias || '';
         document.getElementById('mealProteina').value = meal.proteina || '';
         document.getElementById('mealCarboidrato').value = meal.carboidrato || '';
@@ -863,7 +867,6 @@ async function carregarListaRefeicoesAdmin() {
                         <span class="meal-list-name">${escapeHtml(meal.nome)}</span>
                         <span class="meal-list-category ${meal.categoria}">${formatCategoria(meal.categoria)}</span>
                         <span class="meal-list-day">${meal._diaLabel}</span>
-                        ${meal.horario ? `<span class="meal-list-time">${escapeHtml(meal.horario)}</span>` : ''}
                     </div>
                     <div class="meal-list-allergens">
                         ${(meal.alergicos || []).map(a => `

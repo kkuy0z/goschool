@@ -1401,53 +1401,68 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
 });
 
 app.get("/api/academico/painel-aluno", async (req, res) => {
+  const conn=await pool.getConnection();
   try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
-    const [users] = await pool.execute(
-      "SELECT id,tipo,ativo,turma_id FROM usuarios WHERE id=? LIMIT 1",
+    const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET||"",{issuer:"goschool-auth"});
+    const [users]=await conn.execute(
+      "SELECT u.id,u.tipo,u.ativo,u.turma_id,t.ano_letivo FROM usuarios u LEFT JOIN turmas t ON t.id=u.turma_id WHERE u.id=? LIMIT 1",
       [claims.sub],
     );
-    const aluno = users[0];
-    if (!aluno || !aluno.ativo || aluno.tipo !== "aluno")
-      return res
-        .status(403)
-        .json({ sucesso: false, erro: "Área exclusiva do aluno." });
-    const [desempenho] = await pool.execute(
-      "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
-      [aluno.id],
+    const aluno=users[0];
+    if(!aluno||!aluno.ativo||aluno.tipo!=="aluno")
+      return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
+    const anoLetivo=Number(aluno.ano_letivo||new Date().getFullYear());
+    const [configRows]=await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+    const config=parseAcademicConfig(configRows[0]?.configuracao);
+    const [subjects]=await conn.execute(
+      `SELECT disciplina FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=?
+       UNION SELECT disciplina FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=?
+       UNION SELECT disciplina FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY disciplina`,
+      [aluno.id,anoLetivo,aluno.id,anoLetivo,aluno.id,anoLetivo],
     );
-    const [avaliacoes] = await pool.execute(
-      "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
-      [aluno.id],
+    const desempenho=[];
+    for(const row of subjects){
+      const result=await recomputeStudentSubject(conn,Number(aluno.id),row.disciplina,anoLetivo,config,null);
+      desempenho.push({
+        disciplina:row.disciplina,
+        nota:result.resultadoFinal ?? result.mediaAnual,
+        media_anual:result.mediaAnual,
+        resultado_final:result.resultadoFinal,
+        media_minima:config.mediaMinima,
+        frequencia_percentual:result.frequenciaAnual ?? 100,
+        risco_recuperacao:result.situacao!=="aprovado",
+        situacao:result.situacao,
+        periodo_letivo:config.periodicidade,
+        periodos:result.periodos,
+        recuperacao_final:result.notaRecuperacaoFinal,
+        elegivel_recuperacao_final:result.elegivelRecuperacaoFinal,
+        ano_letivo:anoLetivo,
+      });
+    }
+    const [avaliacoes]=await conn.execute(
+      "SELECT disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY data_avaliacao DESC,id DESC",
+      [aluno.id,anoLetivo],
     );
-    const [frequencias] = await pool.execute(
-      "SELECT disciplina,periodo_letivo,COUNT(*) aulas, SUM(presente=1) presencas, ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE aluno_id=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo DESC,disciplina",
-      [aluno.id],
+    const [frequencias]=await conn.execute(
+      "SELECT disciplina,periodo_letivo,COUNT(*) aulas,SUM(presente=1) presencas,ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo,disciplina",
+      [aluno.id,anoLetivo],
     );
-    const [avisos] = await pool.execute(
+    const [recuperacoes]=await conn.execute(
+      "SELECT disciplina,tipo,periodo_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY criado_em DESC,id DESC",
+      [aluno.id,anoLetivo],
+    );
+    const [avisos]=await conn.execute(
       "SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,u.nome AS professor FROM academico_notificacoes n LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100",
       [aluno.id],
     );
-    // Não incluir registros legados vinculados por nome: nomes não são identificadores
-    // únicos e poderiam expor dados acadêmicos de outro estudante.
     return res.json({
-      sucesso: true,
-      desempenho,
-      avaliacoes,
-      frequencias,
-      notificacoes: avisos,
+      sucesso:true,anoLetivo,configuracao:{mediaMinima:config.mediaMinima,frequenciaMinima:config.frequenciaMinima,periodicidade:config.periodicidade},
+      desempenho,avaliacoes,frequencias,recuperacoes,notificacoes:avisos,
     });
-  } catch (e) {
-    console.error("[academico] painel aluno:", e.message);
-    return res.status(401).json({
-      sucesso: false,
-      erro: "Não foi possível carregar o painel acadêmico. Confira a migração v2.4 e sua sessão.",
-    });
-  }
+  } catch(e) {
+    console.error("[academico] painel aluno:",e.message);
+    return res.status(401).json({sucesso:false,erro:"Não foi possível carregar os dados acadêmicos. Confira sua sessão e a migração acadêmica v2.6."});
+  } finally { conn.release(); }
 });
 
 app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {

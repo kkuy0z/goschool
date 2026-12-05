@@ -494,7 +494,7 @@ async function testAcademic() {
   const call = await api("POST", "/api/academico/chamada", teacher, {
     turmaId,
     disciplina: "Desenvolvimento de Sistemas",
-    periodoLetivo: "1º Trimestre",
+    periodoLetivo: "1º bimestre",
     data: new Date().toISOString().slice(0, 10),
     presencas: [{ alunoId: student.id, presente: false }],
   });

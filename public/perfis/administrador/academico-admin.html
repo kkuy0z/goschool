@@ -488,6 +488,38 @@ html[data-theme="escuro"] .academico-formularios.card {
   font-size: .9rem !important;
   font-weight: 750 !important;
 }
+
+/* Unificação visual das seções recolhíveis: sem divisórias ou blocos vazios */
+.academico-formularios > .academic-section-form {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.academico-formularios > .academic-section-form + .academic-section-form {
+  border-top: 0 !important;
+}
+.academico-formularios .optional,
+.academico-formularios .registrar-dado {
+  margin: 0 !important;
+  padding: 7px 0 !important;
+  border: 0 !important;
+}
+.academico-formularios .optional summary,
+.academico-formularios .registrar-dado > summary {
+  min-height: 30px !important;
+  margin: 0 !important;
+}
+.academico-formularios .optional[open] > summary,
+.academico-formularios .registrar-dado[open] > summary {
+  margin-bottom: 10px !important;
+}
+.academico-formularios .optional > .grid,
+.academico-formularios .registrar-dado > .grid {
+  margin-top: 8px !important;
+}
+.academico-formularios .save-general-rules {
+  margin-top: 10px !important;
+}
+
 </style></head><body><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

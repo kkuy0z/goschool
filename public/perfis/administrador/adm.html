@@ -588,7 +588,11 @@
             carregarUsuariosRecentes(),
           ]);
 
-          if (status) status.textContent = "As informações de usuários foram atualizadas. As áreas de reservas e desperdício ainda não estão disponíveis.";
+          if (status && !status.dataset.kpiErrors) {
+            status.textContent = "Painel atualizado com os dados disponíveis.";
+          } else if (status) {
+            status.textContent = `Painel atualizado parcialmente. ${status.dataset.kpiErrors}`;
+          }
         } finally {
           dashboardLoading = false;
 
@@ -610,19 +614,66 @@
       }
 
       async function carregarKPIs() {
-        try {
-          const usuarios = await obterUsuariosAdmin();
+        const status = document.getElementById("dashboardStatus");
+        if (status) delete status.dataset.kpiErrors;
+
+        const [usuariosResult, reservasResult, desperdicioResult] =
+          await Promise.allSettled([
+            obterUsuariosAdmin(),
+            Auth.apiCall("/api/reservas"),
+            Auth.apiCall("/api/desperdicio/dashboard?periodo=mes"),
+          ]);
+
+        const erros = [];
+
+        if (usuariosResult.status === "fulfilled") {
+          const usuarios = usuariosResult.value;
           const ativos = usuarios.filter((usuario) => Boolean(usuario.ativo)).length;
           setText("kpi-total-usuarios", formatNumber(usuarios.length));
           setText("kpi-usuarios-ativos", formatNumber(ativos));
-
-          // Estas métricas ficam indisponíveis até existirem endpoints próprios.
-          setText("kpi-total-reservas", "—");
-          setText("kpi-desperdicio-mes", "— kg");
-        } catch (error) {
-          console.error("[Admin] Erro ao carregar indicadores:", error);
+        } else {
+          console.error("[Admin] Erro ao carregar usuários para os indicadores:", usuariosResult.reason);
           setText("kpi-total-usuarios", "—");
           setText("kpi-usuarios-ativos", "—");
+          erros.push("usuários");
+        }
+
+        try {
+          if (reservasResult.status !== "fulfilled" || !reservasResult.value.ok) {
+            throw new Error("Serviço de reservas indisponível.");
+          }
+          const data = await reservasResult.value.json();
+          if (!data.sucesso || !Array.isArray(data.reservas)) {
+            throw new Error(data.erro || "Resposta inválida do serviço de reservas.");
+          }
+          setText("kpi-total-reservas", formatNumber(data.reservas.length));
+        } catch (error) {
+          console.error("[Admin] Erro ao carregar reservas:", error);
+          setText("kpi-total-reservas", "—");
+          erros.push("reservas");
+        }
+
+        try {
+          if (desperdicioResult.status !== "fulfilled" || !desperdicioResult.value.ok) {
+            throw new Error("Serviço de desperdício indisponível.");
+          }
+          const data = await desperdicioResult.value.json();
+          const total = Number(data?.kpis?.totalDesperdicio);
+          if (!data.sucesso || !Number.isFinite(total)) {
+            throw new Error(data.erro || "Resposta inválida do serviço de desperdício.");
+          }
+          setText(
+            "kpi-desperdicio-mes",
+            total.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 3 }) + " kg",
+          );
+        } catch (error) {
+          console.error("[Admin] Erro ao carregar desperdício:", error);
+          setText("kpi-desperdicio-mes", "— kg");
+          erros.push("desperdício");
+        }
+
+        if (status && erros.length) {
+          status.dataset.kpiErrors = "Falha ao consultar: " + erros.join(" e ") + ".";
         }
       }
 

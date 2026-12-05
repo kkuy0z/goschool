@@ -577,6 +577,10 @@ app.put(
       quantidadePeriodos,
       calculoPeriodo: "ponderada",
       calculoAnual: ["aritmetica", "ponderada"].includes(c.calculoAnual) ? c.calculoAnual : "aritmetica",
+      pesosPeriodos: Array.isArray(c.pesosPeriodos) && c.pesosPeriodos.length === quantidadePeriodos &&
+        c.pesosPeriodos.every((weight) => Number.isFinite(Number(weight)) && Number(weight) > 0 && Number(weight) <= 100)
+        ? c.pesosPeriodos.map(Number)
+        : Array(quantidadePeriodos).fill(1),
       modeloRecuperacaoParalela: ["maior_nota", "substituicao"].includes(c.modeloRecuperacaoParalela) ? c.modeloRecuperacaoParalela : "maior_nota",
       modeloRecuperacaoFinal: ["media_duas", "nota_minima"].includes(c.modeloRecuperacaoFinal) ? c.modeloRecuperacaoFinal : "media_duas",
       limiteDisciplinasRecuperacaoFinal: Math.min(30, Math.max(0, Number(c.limiteDisciplinasRecuperacaoFinal ?? 3))),

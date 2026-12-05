@@ -529,10 +529,42 @@ function formatCategoria(cat) {
 // FUNCIONALIDADES ADMIN (CRUD)
 // ============================================
 
+// Impede a digitação de números nos campos de nome da refeição e ingredientes.
+function bloquearNumerosEmNomes() {
+    ['mealNome', 'ingredientSearch', 'ingredientName'].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input || input.dataset.noNumbersConfigured === 'true') return;
+        input.dataset.noNumbersConfigured = 'true';
+
+        input.addEventListener('beforeinput', event => {
+            if (event.data && /\\p{N}/u.test(event.data)) {
+                event.preventDefault();
+            }
+        });
+
+        // Também remove números colados, arrastados ou inseridos por preenchimento automático.
+        input.addEventListener('input', () => {
+            const cursor = input.selectionStart;
+            const beforeCursor = input.value.slice(0, cursor ?? input.value.length);
+            const cleanBeforeCursor = beforeCursor.replace(/\\p{N}/gu, '');
+            const cleanValue = input.value.replace(/\\p{N}/gu, '');
+            if (cleanValue !== input.value) {
+                input.value = cleanValue;
+                if (cursor !== null) {
+                    const nextCursor = cleanBeforeCursor.length;
+                    input.setSelectionRange(nextCursor, nextCursor);
+                }
+            }
+        });
+    });
+}
+
 // Configurar formulário admin
 function configurarFormularioAdmin() {
     const form = document.getElementById('mealForm');
     if (!form) return;
+
+    bloquearNumerosEmNomes();
 
     // Preencher checkboxes de alergênicos e ingredientes
     renderAllergenCheckboxes();

@@ -285,10 +285,60 @@ html[data-theme="escuro"] .academico-formularios textarea {
     width: 100%;
   }
 }
-</style></style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
-<div class="academico-formularios"><form id="cfg" class="card"><h2>Regras da escola</h2><div class="grid"><label>Escala de notas<input id="escala" type="number" value="10" readonly></label><label>Média mínima para aprovação<input id="media" type="number" min="0" max="10" step=".01" value="6" required></label><label>Periodicidade<select id="periodicidade"><option value="bimestre">Bimestres (4 períodos)</option><option value="trimestre">Trimestres (3 períodos)</option></select></label><label>Frequência mínima (%)<input id="freqMin" type="number" min="0" max="100" step=".01" value="75" required></label><label>Frequência calculada por<select id="freq" disabled><option value="aulas">Aulas com chamada registrada</option></select></label><label>Limite de faltas para alerta (opcional)<input id="limite" type="number" min="0" step="1"></label><label>Cálculo da média anual<select id="calculoAnual"><option value="aritmetica">Média aritmética dos períodos</option><option value="ponderada">Média ponderada dos períodos</option></select></label><label>Pesos dos períodos (separados por vírgula)<input id="pesosPeriodos" value="1,1,1,1" placeholder="Ex.: 1,1,1,1"></label><label>Recuperação paralela<select id="recParalela"><option value="maior_nota">Prevalece a maior nota</option><option value="substituicao">Substitui a média do período</option></select></label><label>Recuperação final<select id="recFinal"><option value="media_duas">Média entre anual e recuperação</option><option value="nota_minima">Nota mínima fixa</option></select></label><label>Limite de disciplinas na recuperação final<input id="limiteRec" type="number" min="0" max="30" step="1" value="3"></label></div><label>Critérios complementares<textarea id="rec" rows="3"></textarea></label><label>Campos adicionais (um por linha)<textarea id="campos" rows="3" placeholder="Participação&#10;Trabalho"></textarea></label><p class="hint">Padrão: notas de 0 a 10, média 6,0, frequência mínima de 75% e quatro bimestres. A frequência é calculada pelas aulas com chamada registrada.</p><button>Salvar regras</button><p id="cfgMsg" role="status"></p></form>
+</style></style><style id="academic-collapsible-sections">
+.academico-formularios .optional{grid-column:1/-1;margin-top:14px;padding:14px 0 0;border-top:1px solid var(--rv-border,#dbeaf5)}
+.academico-formularios .optional summary{display:flex;align-items:center;gap:10px;min-height:24px;color:var(--rv-blue,#078ac4);font-size:.9rem;font-weight:750;cursor:pointer;list-style:none}
+.academico-formularios .optional summary::-webkit-details-marker{display:none}
+.academico-formularios .optional summary::before{content:"+";display:inline-grid;place-items:center;width:23px;height:23px;border:1px solid var(--rv-border,#dbeaf5);border-radius:7px;font-size:1rem;line-height:1}
+.academico-formularios .optional[open] summary::before{content:"−"}
+.academico-formularios .optional[open] summary{margin-bottom:12px}
+.academico-formularios .optional>.grid{margin-top:10px}
+.academico-formularios .optional>.hint{margin:8px 0 12px}
+html[data-theme="escuro"] .academico-formularios .optional{border-color:#303b49}
+html[data-theme="escuro"] .academico-formularios .optional summary{color:#7dd3fc}
+html[data-theme="escuro"] .academico-formularios .optional summary::before{border-color:#475569}
+@media(max-width:560px){.academico-formularios .optional{padding-top:12px}}
+</style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
+<div class="academico-formularios">
+<form id="cfg" class="card">
+<h2>Regras gerais da escola</h2>
+<p class="hint">Defina os critérios principais usados no cálculo do desempenho acadêmico.</p>
+<div class="grid">
+<label>Escala de notas<input id="escala" type="number" value="10" readonly></label>
+<label>Média mínima para aprovação<input id="media" type="number" min="0" max="10" step=".01" value="6" required></label>
+<label>Periodicidade<select id="periodicidade"><option value="bimestre">Bimestres (4 períodos)</option><option value="trimestre">Trimestres (3 períodos)</option></select></label>
+<label>Frequência mínima (%)<input id="freqMin" type="number" min="0" max="100" step=".01" value="75" required></label>
+<label>Frequência calculada por<select id="freq" disabled><option value="aulas">Aulas com chamada registrada</option></select></label>
+<label>Limite de faltas para alerta (opcional)<input id="limite" type="number" min="0" step="1"></label>
+</div>
+<details class="optional">
+<summary>Cálculo anual e pesos dos períodos</summary>
+<p class="hint">Os pesos só influenciam o resultado quando a média anual for ponderada.</p>
+<div class="grid">
+<label>Cálculo da média anual<select id="calculoAnual"><option value="aritmetica">Média aritmética dos períodos</option><option value="ponderada">Média ponderada dos períodos</option></select></label>
+<label>Pesos dos períodos (separados por vírgula)<input id="pesosPeriodos" value="1,1,1,1" placeholder="Ex.: 1,1,1,1"></label>
+</div>
+</details>
+<details class="optional">
+<summary>Critérios de recuperação</summary>
+<div class="grid">
+<label>Recuperação paralela<select id="recParalela"><option value="maior_nota">Prevalece a maior nota</option><option value="substituicao">Substitui a média do período</option></select></label>
+<label>Recuperação final<select id="recFinal"><option value="media_duas">Média entre anual e recuperação</option><option value="nota_minima">Nota mínima fixa</option></select></label>
+<label>Limite de disciplinas na recuperação final<input id="limiteRec" type="number" min="0" max="30" step="1" value="3"></label>
+</div>
+<label>Critérios complementares<textarea id="rec" rows="3"></textarea></label>
+</details>
+<details class="optional">
+<summary>Campos adicionais</summary>
+<label>Campos adicionais (um por linha)<textarea id="campos" rows="3" placeholder="Participação&#10;Trabalho"></textarea></label>
+</details>
+<p class="hint">Padrão: notas de 0 a 10, média 6,0, frequência mínima de 75% e quatro bimestres. A frequência é calculada pelas aulas com chamada registrada.</p>
+<button>Salvar regras</button>
+<p id="cfgMsg" role="status"></p>
+</form>
 <form id="classCfg" class="card">
-<h2>Regras específicas por turma</h2>
+<details class="optional">
+<summary>Regras específicas por turma</summary>
 <p class="hint">Opcional. Quando uma turma tiver regras próprias, elas prevalecem sobre as regras gerais da escola.</p>
 <label>Turma<select id="classCfgTurma" required><option value="">Carregando turmas…</option></select></label>
 <div class="grid">
@@ -304,8 +354,28 @@ html[data-theme="escuro"] .academico-formularios textarea {
 <button type="submit">Salvar regras da turma</button>
 <button type="button" id="classCfgReset">Usar regras gerais da escola</button>
 <p id="classCfgMsg" role="status"></p>
+</details>
 </form>
-<form id="reg" class="card"><h2>Registrar dado acadêmico</h2><p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p><div class="grid"><label>Nome completo<input id="nome" required maxlength="200"></label><label>Disciplina<input id="disc" required maxlength="160"></label><label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label><label>Descrição<input id="desc" required maxlength="240"></label><label>Valor (opcional)<input id="valor" type="number" step=".01"></label><label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01"></label><label>Período<input id="periodo" maxlength="80"></label><label>Data<input id="data" type="date"></label></div><label>Observação<textarea id="obs" rows="3"></textarea></label><button>Registrar</button><p id="regMsg" role="status"></p></form></div></main>
+<form id="reg" class="card">
+<details class="optional">
+<summary>Registrar dado acadêmico</summary>
+<p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p>
+<div class="grid">
+<label>Nome completo<input id="nome" required maxlength="200"></label>
+<label>Disciplina<input id="disc" required maxlength="160"></label>
+<label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label>
+<label>Descrição<input id="desc" required maxlength="240"></label>
+<label>Valor (opcional)<input id="valor" type="number" step=".01"></label>
+<label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01"></label>
+<label>Período<input id="periodo" maxlength="80"></label>
+<label>Data<input id="data" type="date"></label>
+</div>
+<label>Observação<textarea id="obs" rows="3"></textarea></label>
+<button>Registrar</button>
+<p id="regMsg" role="status"></p>
+</details>
+</form>
+</div></main>
 <script>
 const $=id=>document.getElementById(id);document.addEventListener('DOMContentLoaded',async()=>{if(!await Auth.init({requireAuth:true,allowedRoles:['adm']}))return;loadClassConfigOptions();try{const r=await Auth.apiCall('/api/academico/configuracao'),d=await r.json();if(!r.ok)throw Error(d.erro);const c=d.configuracao;$('escala').value=10;$('media').value=c.mediaMinima??6;$('periodicidade').value=c.periodicidade||'bimestre';$('freqMin').value=c.frequenciaMinima??75;$('freq').value='aulas';$('limite').value=c.limiteFaltas??'';$('calculoAnual').value=c.calculoAnual||'aritmetica';$('pesosPeriodos').value=(c.pesosPeriodos||[1,1,1,1]).join(',');syncPeriodWeights('pesosPeriodos','periodicidade');$('recParalela').value=c.modeloRecuperacaoParalela||'maior_nota';$('recFinal').value=c.modeloRecuperacaoFinal||'media_duas';$('limiteRec').value=c.limiteDisciplinasRecuperacaoFinal??3;$('rec').value=c.criteriosRecuperacao||'';$('campos').value=(c.campos||[]).join('\n');}catch(e){$('cfgMsg').textContent=e.message;}});
 $('cfg').onsubmit=async e=>{e.preventDefault();const configuracao={escalaNotas:10,mediaMinima:$('media').value,periodicidade:$('periodicidade').value,quantidadePeriodos:$('periodicidade').value==='bimestre'?4:3,frequenciaMinima:$('freqMin').value,frequencia:$('freq').value,limiteFaltas:$('limite').value,calculoAnual:$('calculoAnual').value,pesosPeriodos:$('pesosPeriodos').value.split(',').map(v=>Number(v.trim())),modeloRecuperacaoParalela:$('recParalela').value,modeloRecuperacaoFinal:$('recFinal').value,limiteDisciplinasRecuperacaoFinal:$('limiteRec').value,criteriosRecuperacao:$('rec').value,campos:$('campos').value.split('\n').map(s=>s.trim()).filter(Boolean)};try{const r=await Auth.apiCall('/api/academico/configuracao',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({configuracao})}),d=await r.json();if(!r.ok)throw Error(d.erro);$('cfgMsg').textContent='Regras salvas.';}catch(x){$('cfgMsg').textContent=x.message;}};

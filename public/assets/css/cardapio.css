@@ -3461,3 +3461,47 @@ html[data-theme="escuro"] .admin-manage-modal #adminRestrictionsList .meal-list-
   }
 }
 
+
+/* Modal independente de edição de refeição */
+.meal-edit-modal { z-index: 1700; }
+.meal-edit-box {
+  width: min(860px, 100%);
+  max-width: 860px;
+  max-height: min(92vh, 920px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+}
+.meal-edit-box > .modal-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-bottom: 1px solid #dce7f0;
+  background: #fff;
+}
+.meal-edit-box .modal-header h2 { margin: 0; color: var(--gs-navy); }
+.meal-edit-content { overflow: auto; padding: 20px; }
+.meal-edit-content #mealFormContainer {
+  display: block;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.meal-edit-content #mealFormContainer > summary { display: none; }
+.meal-edit-content #mealFormContainer > .admin-collapsible-content {
+  display: block;
+  padding: 0;
+}
+.meal-edit-content #mealFormTitle { display: block; margin: 0 0 16px; }
+@media (max-width: 600px) {
+  .meal-edit-modal { padding: 8px; }
+  .meal-edit-box { max-height: 96vh; }
+  .meal-edit-content { padding: 14px; }
+  .meal-edit-box > .modal-header { padding: 14px; }
+}

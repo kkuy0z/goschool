@@ -417,6 +417,56 @@ html[data-theme="escuro"] .academico-formularios.card {
   display: revert;
 }
 /* A configuração geral permanece como painel principal aberto. */
+
+/* Espaçamento uniforme entre todos os campos e grupos de campos */
+.academico-formularios .academic-section-form label,
+.academico-formularios .optional label {
+  margin: 0 !important;
+  gap: 7px !important;
+}
+.academico-formularios .academic-section-form > label,
+.academico-formularios .optional > label {
+  margin: 0 0 14px !important;
+}
+.academico-formularios .academic-section-form .grid,
+.academico-formularios .optional .grid,
+.academico-formularios .registrar-dado .registrar-dado-grid {
+  column-gap: 18px !important;
+  row-gap: 14px !important;
+}
+.academico-formularios .academic-section-form input,
+.academico-formularios .academic-section-form select,
+.academico-formularios .academic-section-form textarea,
+.academico-formularios .optional input,
+.academico-formularios .optional select,
+.academico-formularios .optional textarea {
+  margin: 0 !important;
+}
+.academico-formularios .academic-section-form > .hint,
+.academico-formularios .optional > .hint {
+  margin: 0 0 14px !important;
+}
+.academico-formularios .registrar-dado .registrar-dado-grid > label,
+.academico-formularios .registrar-dado > .registrar-observacao {
+  margin: 0 !important;
+  gap: 7px !important;
+}
+.academico-formularios .registrar-dado .registrar-dado-grid {
+  row-gap: 14px !important;
+}
+.academico-formularios .registrar-dado > .registrar-observacao {
+  margin-top: 14px !important;
+}
+.academico-formularios .academic-section-form button {
+  margin-top: 14px !important;
+}
+@media (max-width: 560px) {
+  .academico-formularios .academic-section-form .grid,
+  .academico-formularios .optional .grid,
+  .academico-formularios .registrar-dado .registrar-dado-grid {
+    row-gap: 14px !important;
+  }
+}
 </style></head><body><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

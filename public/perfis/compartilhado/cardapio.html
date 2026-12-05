@@ -143,8 +143,10 @@
             <section id="tab-settings" class="modal-overlay admin-manage-modal" aria-labelledby="settings-title" hidden data-auth-role="adm"><div class="modal-box admin-manage-box" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div class="modal-header"><div><h2 class="modal-title" id="settings-title">Editar cardápio</h2><p class="modal-text">Cadastrar, editar e organizar refeições.</p></div><button type="button" class="modal-close" onclick="fecharGerenciarCardapio()" aria-label="Fechar gerenciamento">×</button></div>
                 <div id="adminCardapioContent" class="admin-content">
                     <!-- Formulário de criação/edição -->
-                    <div class="card" id="mealFormContainer">
-                        <h2 class="section-title" id="mealFormTitle">Nova Refeição</h2>
+                    <details class="card admin-collapsible" id="mealFormContainer" open>
+                        <summary class="admin-collapsible-summary">Nova refeição</summary>
+                        <div class="admin-collapsible-content">
+                        <h2 class="section-title" id="mealFormTitle" hidden>Nova Refeição</h2>
                         <form id="mealForm" class="form-grid" novalidate>
                             <input type="hidden" id="mealId" name="id">
 
@@ -235,20 +237,22 @@
                                 <button type="button" id="mealCancelBtn" class="btn-secondary hidden">Cancelar</button>
                             </div>
                         </form>
-                    </div>
+                        </div>
+                    </details>
 
                     <!-- Lista de refeições para gerenciar -->
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="section-title">Refeições Cadastradas</h3>
-                        </div>
+                    <details class="card admin-collapsible">
+                        <summary class="admin-collapsible-summary">Refeições cadastradas</summary>
+                        <div class="admin-collapsible-content">
                         <div class="meal-list" id="mealListContainer">
                             <!-- Lista inserida via JS -->
                         </div>
-                    </div>
+                        </div>
+                    </details>
 
-                    <div class="card">
-                        <div class="card-header"><h3 class="section-title">Ingredientes e restrições</h3></div>
+                    <details class="card admin-collapsible">
+                        <summary class="admin-collapsible-summary">Ingredientes e restrições</summary>
+                        <div class="admin-collapsible-content">
                         <p class="section-description">Cadastre ingredientes e restrições para relacioná-los às refeições.</p>
                         <div class="form-row">
                             <form id="ingredientForm" class="form-grid">
@@ -280,10 +284,12 @@
                             </form>
                         </div>
                         <p class="form-hint">O vínculo ingrediente–restrição permite identificar incompatibilidades e gerar alertas para o aluno.</p>
-                    </div>
+                        </div>
+                    </details>
 
-                    <div class="card">
-                        <div class="card-header"><h3 class="section-title">Planilhas enviadas</h3></div>
+                    <details class="card admin-collapsible">
+                        <summary class="admin-collapsible-summary">Planilhas enviadas</summary>
+                        <div class="admin-collapsible-content">
                         <p class="section-description">Envie uma planilha .xlsx com as colunas nome, categoria e dia_semana obrigatórias. A conferência da planilha é feita automaticamente.</p><details class="import-guide"><summary>Como montar a planilha do cardápio</summary><p class="form-hint">A primeira aba do Excel deve ter uma linha por refeição. Use os nomes de coluna exatamente como abaixo. nome, categoria e dia_semana são obrigatórios.</p><div class="import-guide-table-wrap"><table class="import-guide-table"><thead><tr><th>nome</th><th>categoria</th><th>dia_semana</th><th>descricao (opcional)</th><th>horario (opcional)</th><th>alergicos (opcional)</th></tr></thead><tbody><tr><td>Arroz, feijão e frango</td><td>almoco</td><td>segunda</td><td>Frango assado com acompanhamentos</td><td>11:30</td><td>leite; trigo</td></tr></tbody></table></div><p class="form-hint"><strong>categoria:</strong> cafe_manha, almoco ou lanche. <strong>dia_semana:</strong> segunda, terca, quarta, quinta, sexta ou sabado. Use os valores em minúsculas e sem acentos. Alergênicos podem ser separados por vírgula ou ponto e vírgula.</p><p class="form-hint">Colunas opcionais adicionais: calorias, proteina, carboidrato, imagem e observacoes. Limite de 5 MB; formato .xlsx.</p></details>
                         <form id="menuImportForm" class="form-row">
                             <div class="form-group"><label class="form-label" for="menuImportFile">Planilha Excel (.xlsx)</label><input class="form-input" id="menuImportFile" name="arquivo" type="file" accept=".xlsx" required></div>
@@ -291,7 +297,8 @@
                         </form>
                         <p class="form-hint">Limite: 5 MB. As informações são conferidas antes de serem adicionadas ao cardápio.</p>
                         <div class="meal-list" id="adminImportHistory"></div>
-                    </div>
+                        </div>
+                    </details>
                 </div>
                     </div>
             </section>

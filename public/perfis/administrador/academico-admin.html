@@ -298,9 +298,20 @@ html[data-theme="escuro"] .academico-formularios .optional{border-color:#303b49}
 html[data-theme="escuro"] .academico-formularios .optional summary{color:#7dd3fc}
 html[data-theme="escuro"] .academico-formularios .optional summary::before{border-color:#475569}
 @media(max-width:560px){.academico-formularios .optional{padding-top:12px}}
+</style>
+<style id="academico-painel-unico">
+.academico-formularios.card{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:100%;margin:0!important;padding:24px!important;border:1px solid var(--rv-border,#dbeaf5)!important;border-radius:16px!important;background:var(--rv-card,#fff)!important;box-shadow:0 7px 22px #174b7009!important;box-sizing:border-box}
+.academico-formularios>.academic-section-form{display:block!important;min-width:0;width:100%;margin:0!important;padding:20px 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box}
+.academico-formularios>.academic-section-form+.academic-section-form{border-top:1px solid var(--rv-border,#dbeaf5)!important}
+.academico-formularios>.academic-section-form:first-child{padding-top:0!important}
+.academico-formularios>.academic-section-form:last-child{padding-bottom:0!important}
+.academico-formularios>.academic-section-form h2{margin-top:0!important}
+.academico-formularios .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html[data-theme="escuro"] .academico-formularios.card{background:#151b23!important;border-color:#303b49!important}
+@media(max-width:560px){.academico-formularios.card{padding:16px!important}.academico-formularios>.academic-section-form{padding:16px 0!important}.academico-formularios .grid{grid-template-columns:minmax(0,1fr)!important}}
 </style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
-<div class="academico-formularios">
-<form id="cfg" class="card">
+<div class="academico-formularios card">
+<form id="cfg" class="academic-section-form">
 <h2>Regras gerais da escola</h2>
 <p class="hint">Defina os critérios principais usados no cálculo do desempenho acadêmico.</p>
 <div class="grid">
@@ -336,7 +347,7 @@ html[data-theme="escuro"] .academico-formularios .optional summary::before{borde
 <button>Salvar regras</button>
 <p id="cfgMsg" role="status"></p>
 </form>
-<form id="classCfg" class="card">
+<form id="classCfg" class="academic-section-form">
 <details class="optional">
 <summary>Regras específicas por turma</summary>
 <p class="hint">Opcional. Quando uma turma tiver regras próprias, elas prevalecem sobre as regras gerais da escola.</p>
@@ -356,7 +367,7 @@ html[data-theme="escuro"] .academico-formularios .optional summary::before{borde
 <p id="classCfgMsg" role="status"></p>
 </details>
 </form>
-<form id="reg" class="card">
+<form id="reg" class="academic-section-form">
 <details class="optional">
 <summary>Registrar dado acadêmico</summary>
 <p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p>

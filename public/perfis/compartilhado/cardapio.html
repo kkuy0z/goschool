@@ -187,11 +187,7 @@
                                         <option value="sabado">Sábado</option>
                                     </select>
                                 </div>
-                                <div class="form-group">
-                                    <label for="mealHorario" class="form-label">Horário</label>
-                                    <input type="time" id="mealHorario" name="horario" class="form-input">
-                                </div>
-                                <div class="form-group">
+<div class="form-group">
                                     <label for="mealCalorias" class="form-label">Calorias (kcal)</label>
                                     <input type="number" id="mealCalorias" name="calorias" min="0" class="form-input" placeholder="0">
                                 </div>
@@ -292,7 +288,7 @@
                     <details class="card admin-collapsible">
                         <summary class="admin-collapsible-summary">Planilhas enviadas</summary>
                         <div class="admin-collapsible-content">
-                        <p class="section-description">Envie uma planilha .xlsx com as colunas nome, categoria e dia_semana obrigatórias. A conferência da planilha é feita automaticamente.</p><details class="import-guide"><summary>Como montar a planilha do cardápio</summary><p class="form-hint">A primeira aba do Excel deve ter uma linha por refeição. Use os nomes de coluna exatamente como abaixo. nome, categoria e dia_semana são obrigatórios.</p><div class="import-guide-table-wrap"><table class="import-guide-table"><thead><tr><th>nome</th><th>categoria</th><th>dia_semana</th><th>descricao (opcional)</th><th>horario (opcional)</th><th>alergicos (opcional)</th></tr></thead><tbody><tr><td>Arroz, feijão e frango</td><td>almoco</td><td>segunda</td><td>Frango assado com acompanhamentos</td><td>11:30</td><td>leite; trigo</td></tr></tbody></table></div><p class="form-hint"><strong>categoria:</strong> cafe_manha, almoco ou lanche. <strong>dia_semana:</strong> segunda, terca, quarta, quinta, sexta ou sabado. Use os valores em minúsculas e sem acentos. Alergênicos podem ser separados por vírgula ou ponto e vírgula.</p><p class="form-hint">Colunas opcionais adicionais: calorias, proteina, carboidrato, imagem e observacoes. Limite de 5 MB; formato .xlsx.</p></details>
+                        <p class="section-description">Envie uma planilha .xlsx com as colunas nome, categoria e dia_semana obrigatórias. A conferência da planilha é feita automaticamente.</p><details class="import-guide"><summary>Como montar a planilha do cardápio</summary><p class="form-hint">A primeira aba do Excel deve ter uma linha por refeição. Use os nomes de coluna exatamente como abaixo. nome, categoria e dia_semana são obrigatórios.</p><div class="import-guide-table-wrap"><table class="import-guide-table"><thead><tr><th>nome</th><th>categoria</th><th>dia_semana</th><th>descricao (opcional)</th><th>alergicos (opcional)</th></tr></thead><tbody><tr><td>Arroz, feijão e frango</td><td>almoco</td><td>segunda</td><td>Frango assado com acompanhamentos</td><td>leite; trigo</td></tr></tbody></table></div><p class="form-hint"><strong>categoria:</strong> cafe_manha, almoco ou lanche. <strong>dia_semana:</strong> segunda, terca, quarta, quinta, sexta ou sabado. Use os valores em minúsculas e sem acentos. Alergênicos podem ser separados por vírgula ou ponto e vírgula.</p><p class="form-hint">Colunas opcionais adicionais: calorias, proteina, carboidrato, imagem e observacoes. Limite de 5 MB; formato .xlsx.</p></details>
                         <form id="menuImportForm" class="form-row">
                             <div class="form-group"><label class="form-label" for="menuImportFile">Planilha Excel (.xlsx)</label><input class="form-input" id="menuImportFile" name="arquivo" type="file" accept=".xlsx" required></div>
                             <div class="form-group"><span class="form-label"> </span><button class="btn-primary" type="submit">Enviar planilha</button></div>

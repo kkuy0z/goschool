@@ -1555,6 +1555,33 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
           p.presente,
         ],
       );
+
+    const [configRows] = await conn.execute(
+      "SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1",
+    );
+    let academicConfig = configRows[0]?.configuracao || {};
+    if (typeof academicConfig === "string") academicConfig = JSON.parse(academicConfig);
+    const minimumAttendance = Number(academicConfig.frequenciaMinima ?? 75);
+    const minimumGrade = Number(academicConfig.mediaMinima ?? 6);
+    for (const p of presencas) {
+      const [totals] = await conn.execute(
+        `SELECT COUNT(*) AS total, COALESCE(SUM(presente=1),0) AS presencas
+         FROM academico_frequencia
+         WHERE aluno_id=? AND LOWER(TRIM(disciplina))=LOWER(TRIM(?)) AND periodo_letivo=?`,
+        [Number(p.alunoId), disciplina, periodo],
+      );
+      const total = Number(totals[0]?.total || 0);
+      const percentage = total
+        ? Number((Number(totals[0].presencas) * 100 / total).toFixed(2))
+        : 100;
+      await conn.execute(
+        `UPDATE desempenho_academico
+         SET frequencia_percentual=?,
+             risco_recuperacao=(nota < media_minima OR ? < ?)
+         WHERE aluno_id=? AND LOWER(TRIM(disciplina))=LOWER(TRIM(?)) AND periodo_letivo=?`,
+        [percentage, percentage, minimumAttendance, Number(p.alunoId), disciplina, periodo],
+      );
+    }
     await enqueueOutboxEvent(conn, {
       chaveEvento: "academico.chamada:" + crypto.randomUUID(),
       tipoEvento: "academico.chamada.registrada",

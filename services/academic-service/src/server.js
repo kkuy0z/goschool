@@ -578,7 +578,7 @@ app.put(
     const configuracao = {
       escalaNotas: 10,
       mediaMinima,
-      frequencia: ["aulas", "periodos", "dias"].includes(c.frequencia) ? c.frequencia : "aulas",
+      frequencia: "aulas",
       frequenciaMinima,
       periodicidade,
       quantidadePeriodos,

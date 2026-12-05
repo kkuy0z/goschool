@@ -274,6 +274,17 @@
                         <!-- Carregado via JS -->
                     </div>
 
+                    <section class="alergias-personalizadas" aria-labelledby="alergias-personalizadas-titulo">
+                        <h3 id="alergias-personalizadas-titulo">Outra alergia ou restrição</h3>
+                        <p class="config-section-desc">Se não encontrar sua alergia na lista, informe o nome usado na identificação dos ingredientes do cardápio.</p>
+                        <div class="alergias-personalizadas-form">
+                            <label class="sr-only" for="novaAlergia">Nome da alergia ou restrição</label>
+                            <input class="form-input" id="novaAlergia" type="text" maxlength="100" placeholder="Ex.: kiwi, morango, corante..." autocomplete="off">
+                            <button class="btn-secondary" type="button" id="btnAdicionarAlergia">Adicionar</button>
+                        </div>
+                        <div class="alergias-personalizadas-lista" id="alergiasPersonalizadasLista" aria-live="polite"></div>
+                    </section>
+
                     <div class="form-actions">
                         <button type="button" class="btn-primary" id="btnSalvarAlergias">
                             <span class="btn-text">Salvar Alergias</span>
@@ -443,7 +454,7 @@
     </div>
 
 <script src="/api.js"></script>
-<script src="/config.js?v=4" defer></script>
+<script src="/config.js?v=5" defer></script>
 
 <script src="/preferences.js" defer></script>
     <script src="/admin-sidebar.js?v=2" defer></script>

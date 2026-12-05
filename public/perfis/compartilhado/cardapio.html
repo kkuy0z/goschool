@@ -144,7 +144,7 @@
                 <div id="adminCardapioContent" class="admin-content">
                     <!-- Formulário de criação/edição -->
                     <details class="card admin-collapsible" id="mealFormContainer" open>
-                        <summary class="admin-collapsible-summary">Nova refeição</summary>
+                        <summary class="admin-collapsible-summary">Cadastro da refeição</summary>
                         <div class="admin-collapsible-content">
                         <h2 class="section-title" id="mealFormTitle" hidden>Nova Refeição</h2>
                         <form id="mealForm" class="form-grid" novalidate>
@@ -166,6 +166,9 @@
                                 </div>
                             </div>
 
+                            <details class="meal-extra-fields">
+                                <summary>Informações adicionais (opcional)</summary>
+                                <div class="meal-extra-content">
                             <div class="form-group form-full">
                                 <label for="mealDescricao" class="form-label">Descrição</label>
                                 <textarea id="mealDescricao" name="descricao" rows="3" class="form-textarea" placeholder="Descrição detalhada da refeição"></textarea>
@@ -232,6 +235,11 @@
                                 <textarea id="mealObservacoes" name="observacoes" rows="2" class="form-textarea" placeholder="Observações adicionais"></textarea>
                             </div>
 
+                                <div class="form-actions">
+                                <button type="submit" class="btn-primary" id="mealSubmitBtn">Salvar Refeição</button>
+                                <button type="button" id="mealCancelBtn" class="btn-secondary hidden">Cancelar</button>
+                                </div>
+                            </details>
                             <div class="form-actions">
                                 <button type="submit" class="btn-primary" id="mealSubmitBtn">Salvar Refeição</button>
                                 <button type="button" id="mealCancelBtn" class="btn-secondary hidden">Cancelar</button>

@@ -1222,8 +1222,8 @@ app.put(
       );
       for (const professorId of ids) {
         await conn.execute(
-          "INSERT INTO academico_turma_professores(turma_id,professor_id,vinculado_por) VALUES(?,?,?)",
-          [turmaId, professorId, req.auth.sub],
+          "INSERT INTO academico_turma_professores(turma_id,professor_id) VALUES(?,?)",
+          [turmaId, professorId],
         );
       }
       await conn.commit();

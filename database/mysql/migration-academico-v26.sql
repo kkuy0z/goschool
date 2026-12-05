@@ -66,6 +66,17 @@ SET @sql = IF(@has_new=0,
  'SELECT ''Índice por ano já existe''');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
-CREATE INDEX idx_aa_aluno_ano_disciplina ON academico_avaliacoes(aluno_id,ano_letivo,disciplina,periodo_letivo);
-CREATE INDEX idx_af_aluno_ano_disciplina ON academico_frequencia(aluno_id,ano_letivo,disciplina,periodo_letivo);
-CREATE INDEX idx_ar_aluno_ano_disciplina ON academico_recuperacoes(aluno_id,ano_letivo,disciplina,tipo);
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=@db AND TABLE_NAME='academico_avaliacoes' AND INDEX_NAME='idx_aa_aluno_ano_disciplina')=0,
+ 'CREATE INDEX idx_aa_aluno_ano_disciplina ON academico_avaliacoes(aluno_id,ano_letivo,disciplina,periodo_letivo)',
+ 'SELECT ''Índice idx_aa_aluno_ano_disciplina já existe''');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=@db AND TABLE_NAME='academico_frequencia' AND INDEX_NAME='idx_af_aluno_ano_disciplina')=0,
+ 'CREATE INDEX idx_af_aluno_ano_disciplina ON academico_frequencia(aluno_id,ano_letivo,disciplina,periodo_letivo)',
+ 'SELECT ''Índice idx_af_aluno_ano_disciplina já existe''');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=@db AND TABLE_NAME='academico_recuperacoes' AND INDEX_NAME='idx_ar_aluno_ano_disciplina')=0,
+ 'CREATE INDEX idx_ar_aluno_ano_disciplina ON academico_recuperacoes(aluno_id,ano_letivo,disciplina,tipo)',
+ 'SELECT ''Índice idx_ar_aluno_ano_disciplina já existe''');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;

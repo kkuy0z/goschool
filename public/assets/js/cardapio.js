@@ -1094,6 +1094,7 @@ async function editarRefeicao(id) {
         renderAllergenCheckboxes(meal.alergicos || []);
         const noneOption = document.getElementById('noAllergensCheckbox');
         if (noneOption) noneOption.checked = Array.isArray(meal.alergicos) && meal.alergicos.length === 0;
+        atualizarPreviaAlergenicos();
 
         // Atualizar UI
         document.getElementById('mealFormTitle').textContent = 'Editar Refeição';

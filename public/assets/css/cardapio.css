@@ -2879,3 +2879,79 @@ html[data-theme="escuro"] .admin-manage-box .meal-extra-fields {
   background: rgba(15, 23, 42, .35);
 }
 html[data-theme="escuro"] .admin-manage-box .meal-extra-fields > summary { color: #e6eef5; }
+
+
+/* Modal quadrado, com rolagem interna e seções sem sobreposição. */
+.admin-manage-modal {
+  padding: 16px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+.admin-manage-modal .admin-manage-box {
+  box-sizing: border-box !important;
+  width: min(760px, calc(100vw - 32px)) !important;
+  height: min(760px, calc(100dvh - 32px)) !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: 1 / 1;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border-radius: 18px !important;
+}
+.admin-manage-modal .modal-header {
+  flex: 0 0 auto;
+  min-height: 68px;
+}
+.admin-manage-modal #adminCardapioContent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 9px !important;
+  overscroll-behavior: contain;
+}
+.admin-manage-modal #adminCardapioContent > details.admin-collapsible {
+  display: block !important;
+  position: relative !important;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  margin: 0 !important;
+  transform: none !important;
+  float: none !important;
+}
+.admin-manage-modal .admin-collapsible-content {
+  position: relative !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-manage-modal .meal-extra-fields {
+  position: relative !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-manage-modal .admin-collapsible:not([open]) > .admin-collapsible-content,
+.admin-manage-modal .meal-extra-fields:not([open]) > .meal-extra-content {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  .admin-manage-modal { padding: 8px !important; }
+  .admin-manage-modal .admin-manage-box {
+    width: calc(100vw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+    aspect-ratio: auto;
+    border-radius: 14px !important;
+  }
+}
+@media (max-height: 620px) and (min-width: 701px) {
+  .admin-manage-modal .admin-manage-box {
+    width: min(580px, calc(100vw - 32px)) !important;
+    height: calc(100dvh - 24px) !important;
+    aspect-ratio: auto;
+  }
+}

@@ -874,6 +874,128 @@ async function professorPodeAcessarAluno(conn, professorId, alunoId) {
   return rows[0] || null;
 }
 
+function parseAcademicConfig(raw) {
+  let value = raw || {};
+  if (typeof value === "string") value = JSON.parse(value);
+  return {
+    escalaNotas: 10,
+    mediaMinima: Number(value.mediaMinima ?? 6),
+    frequenciaMinima: Number(value.frequenciaMinima ?? 75),
+    periodicidade: value.periodicidade === "trimestre" ? "trimestre" : "bimestre",
+    quantidadePeriodos: value.periodicidade === "trimestre" ? 3 : 4,
+    calculoAnual: ["aritmetica", "ponderada"].includes(value.calculoAnual) ? value.calculoAnual : "aritmetica",
+    modeloRecuperacaoParalela: ["maior_nota", "substituicao"].includes(value.modeloRecuperacaoParalela) ? value.modeloRecuperacaoParalela : "maior_nota",
+    modeloRecuperacaoFinal: ["media_duas", "nota_minima"].includes(value.modeloRecuperacaoFinal) ? value.modeloRecuperacaoFinal : "media_duas",
+    limiteDisciplinasRecuperacaoFinal: Math.max(0, Math.min(30, Math.floor(Number(value.limiteDisciplinasRecuperacaoFinal ?? 3)))),
+    pesosPeriodos: Array.isArray(value.pesosPeriodos) ? value.pesosPeriodos : [],
+  };
+}
+function academicPeriods(config) {
+  return config.periodicidade === "trimestre"
+    ? ["1º trimestre", "2º trimestre", "3º trimestre"]
+    : ["1º bimestre", "2º bimestre", "3º bimestre", "4º bimestre"];
+}
+async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, professorId = null) {
+  const periods = academicPeriods(config);
+  const periodResults = [];
+  for (let index = 0; index < periods.length; index++) {
+    const periodo = periods[index];
+    const [gradeRows] = await conn.execute(
+      `SELECT COALESCE(SUM((nota/nota_maxima)*10*peso)/NULLIF(SUM(peso),0),0) AS media, COUNT(*) AS total
+       FROM academico_avaliacoes
+       WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
+      [alunoId, disciplina, periodo, anoLetivo],
+    );
+    const [attendanceRows] = await conn.execute(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(presente=1),0) AS presencas
+       FROM academico_frequencia
+       WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
+      [alunoId, disciplina, periodo, anoLetivo],
+    );
+    const [recoveryRows] = await conn.execute(
+      `SELECT nota,nota_maxima FROM academico_recuperacoes
+       WHERE aluno_id=? AND disciplina=? AND tipo='paralela'
+         AND periodo_letivo=? AND ano_letivo=?
+       ORDER BY criado_em DESC,id DESC LIMIT 1`,
+      [alunoId, disciplina, periodo, anoLetivo],
+    );
+    const totalAvaliacoes = Number(gradeRows[0]?.total || 0);
+    const original = totalAvaliacoes ? Number(Number(gradeRows[0].media).toFixed(2)) : null;
+    const totalAulas = Number(attendanceRows[0]?.total || 0);
+    const presencas = Number(attendanceRows[0]?.presencas || 0);
+    const frequencia = totalAulas ? Number((presencas * 100 / totalAulas).toFixed(2)) : null;
+    const recovery = recoveryRows[0] ? Number((Number(recoveryRows[0].nota) / Number(recoveryRows[0].nota_maxima) * 10).toFixed(2)) : null;
+    const elegivel = frequencia === null || frequencia >= config.frequenciaMinima;
+    let efetiva = original;
+    if (original !== null && recovery !== null && elegivel) {
+      efetiva = config.modeloRecuperacaoParalela === "substituicao"
+        ? recovery
+        : Math.max(original, recovery);
+    }
+    if (original !== null) {
+      const actorId = professorId || 0;
+      await conn.execute(
+        `INSERT INTO desempenho_academico
+          (aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,ano_letivo)
+         VALUES(?,?,?,?,?,?,?,?,?)
+         ON DUPLICATE KEY UPDATE
+          professor_id=IF(VALUES(professor_id)>0,VALUES(professor_id),professor_id),
+          nota=VALUES(nota),media_minima=VALUES(media_minima),
+          frequencia_percentual=VALUES(frequencia_percentual),
+          risco_recuperacao=VALUES(risco_recuperacao)`,
+        [alunoId, actorId, disciplina, original, config.mediaMinima, frequencia ?? 100,
+          original < config.mediaMinima || (frequencia !== null && frequencia < config.frequenciaMinima),
+          periodo, anoLetivo],
+      );
+    }
+    periodResults.push({ periodo, mediaOriginal: original, media: efetiva, frequencia, aulas: totalAulas, recuperacao: recovery, elegivelRecuperacao: elegivel });
+  }
+  const graded = periodResults.map((item, index) => ({ ...item, peso: Number(config.pesosPeriodos[index]) > 0 ? Number(config.pesosPeriodos[index]) : 1 })).filter(item => item.media !== null);
+  let mediaAnual = null;
+  if (graded.length) {
+    const numerator = graded.reduce((sum, item) => sum + item.media * (config.calculoAnual === "ponderada" ? item.peso : 1), 0);
+    const denominator = graded.reduce((sum, item) => sum + (config.calculoAnual === "ponderada" ? item.peso : 1), 0);
+    mediaAnual = Number((numerator / denominator).toFixed(2));
+  }
+  const [annualAttendance] = await conn.execute(
+    `SELECT COUNT(*) AS total,COALESCE(SUM(presente=1),0) AS presencas
+     FROM academico_frequencia
+     WHERE aluno_id=? AND disciplina=? AND ano_letivo=?`,
+    [alunoId, disciplina, anoLetivo],
+  );
+  const annualClasses = Number(annualAttendance[0]?.total || 0);
+  const annualPresence = Number(annualAttendance[0]?.presencas || 0);
+  const frequenciaAnual = annualClasses ? Number((annualPresence * 100 / annualClasses).toFixed(2)) : null;
+  const [finalRows] = await conn.execute(
+    `SELECT nota,nota_maxima FROM academico_recuperacoes
+     WHERE aluno_id=? AND disciplina=? AND tipo='final' AND ano_letivo=?
+     ORDER BY criado_em DESC,id DESC LIMIT 1`,
+    [alunoId, disciplina, anoLetivo],
+  );
+  const notaRecuperacaoFinal = finalRows[0]
+    ? Number((Number(finalRows[0].nota) / Number(finalRows[0].nota_maxima) * 10).toFixed(2))
+    : null;
+  const elegivelFinal = frequenciaAnual === null || frequenciaAnual >= config.frequenciaMinima;
+  let resultadoFinal = mediaAnual;
+  if (mediaAnual !== null && notaRecuperacaoFinal !== null && elegivelFinal) {
+    resultadoFinal = config.modeloRecuperacaoFinal === "nota_minima"
+      ? (notaRecuperacaoFinal >= config.mediaMinima ? Math.max(mediaAnual, config.mediaMinima) : Math.max(mediaAnual, notaRecuperacaoFinal))
+      : Number(((mediaAnual + notaRecuperacaoFinal) / 2).toFixed(2));
+  }
+  return {
+    periodos: periodResults,
+    mediaAnual,
+    frequenciaAnual,
+    aulasAnuais: annualClasses,
+    notaRecuperacaoFinal,
+    resultadoFinal,
+    elegivelRecuperacaoFinal: elegivelFinal,
+    situacao: mediaAnual === null ? "sem_notas" :
+      (frequenciaAnual !== null && frequenciaAnual < config.frequenciaMinima ? "reprovado_frequencia" :
+      (resultadoFinal >= config.mediaMinima ? "aprovado" : (notaRecuperacaoFinal !== null ? "reprovado" : "recuperacao_final"))),
+  };
+}
+
 app.get("/api/academico/turmas", requireAcademicStaff, async (req, res) => {
   try {
     const [rows] =

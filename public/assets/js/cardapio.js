@@ -111,6 +111,8 @@ async function inicializarCardapio() {
     // Configurar formulário admin se for admin
     if (currentUserRole === 'ADM') {
         configurarFormularioAdmin();
+        await configurarIngredientesRefeicao();
+        configurarCadastroRapidoIngrediente();
         configurarCadastroAlergenico();
         await carregarListaRefeicoesAdmin();
         configurarGestaoIngredientesRestricoes();
@@ -583,9 +585,9 @@ function configurarFormularioAdmin() {
 
 
 // Seleção de ingredientes e detecção automática dos alergênicos associados.
-async function configurarIngredientesRefeicao() {
+async function configurarIngredientesRefeicao(forceReload = false) {
     const select = document.getElementById('mealIngredients');
-    if (!select || select.dataset.configured) return;
+    if (!select || (select.dataset.configured && !forceReload)) return;
     select.dataset.configured = 'true';
     select.addEventListener('change', atualizarPreviaAlergenicos);
     try {
@@ -603,8 +605,46 @@ async function configurarIngredientesRefeicao() {
         atualizarPreviaAlergenicos();
     } catch (error) {
         const preview = document.getElementById('mealAllergenPreview');
-        if (preview) preview.textContent = error.message;
+        if (preview) preview.textContent = `Não foi possível carregar os ingredientes: ${error.message}`;
+        throw error;
     }
+}
+
+function configurarCadastroRapidoIngrediente() {
+    const input = document.getElementById('quickIngredientName');
+    const button = document.getElementById('quickAddIngredientBtn');
+    const status = document.getElementById('quickIngredientStatus');
+    if (!input || !button || button.dataset.configured === 'true') return;
+    button.dataset.configured = 'true';
+    const add = async () => {
+        const nome = input.value.trim().replace(/\\s+/g, ' ');
+        if (nome.length < 2 || nome.length > 120) {
+            status.textContent = 'Informe um ingrediente entre 2 e 120 caracteres.';
+            return;
+        }
+        button.disabled = true;
+        status.textContent = 'Cadastrando ingrediente...';
+        try {
+            const response = await Auth.apiCall('/api/cardapio/admin/ingredientes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
+                body: JSON.stringify({ nome })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.erro || 'Não foi possível cadastrar o ingrediente.');
+            input.value = '';
+            await configurarIngredientesRefeicao(true);
+            const select = document.getElementById('mealIngredients');
+            const option = Array.from(select.options).find(item => Number(item.value) === Number(data.id));
+            if (option) option.selected = true;
+            atualizarPreviaAlergenicos();
+            status.textContent = 'Ingrediente cadastrado e selecionado.';
+        } catch (error) {
+            status.textContent = error.message;
+        } finally { button.disabled = false; }
+    };
+    button.addEventListener('click', add);
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); add(); } });
 }
 
 function ingredientesSelecionados() {
@@ -765,6 +805,14 @@ async function salvarRefeicao() {
     const form = document.getElementById('mealForm');
     const formData = new FormData(form);
 
+    atualizarPreviaAlergenicos();
+    const selectedAllergens = [...new Set([...formData.getAll('alergicos'), ...alergênicosDetectados()])];
+    if (!selectedAllergens.length) {
+        alert('Selecione pelo menos um alergênico antes de salvar a refeição.');
+        document.getElementById('allergenCheckboxes')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+
     const mealData = {
         nome: formData.get('nome'),
         descricao: formData.get('descricao'),
@@ -774,7 +822,7 @@ async function salvarRefeicao() {
         proteina: formData.get('proteina') ? parseFloat(formData.get('proteina')) : null,
         carboidrato: formData.get('carboidrato') ? parseFloat(formData.get('carboidrato')) : null,
         imagem: formData.get('imagem') || null,
-        alergicos: [...new Set([...formData.getAll('alergicos'), ...alergênicosDetectados()])],
+        alergicos: selectedAllergens,
         observacoes: formData.get('observacoes')
     };
 

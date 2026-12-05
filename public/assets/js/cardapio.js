@@ -567,6 +567,13 @@ function configurarFormularioAdmin() {
         });
     }
 
+    // Detectar alergênicos pelo nome da refeição enquanto o administrador digita.
+    const titleInput = document.getElementById('mealNome');
+    if (titleInput && !titleInput.dataset.allergenDetectionConfigured) {
+        titleInput.dataset.allergenDetectionConfigured = 'true';
+        titleInput.addEventListener('input', atualizarPreviaAlergenicos);
+    }
+
     // Event listener para submit
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -652,11 +659,45 @@ function ingredientesSelecionados() {
     return Array.from(select?.selectedOptions || []).map(option => Number(option.value));
 }
 
+function normalizarTextoAlergenico(value) {
+    return String(value || '')
+        .normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .toLocaleLowerCase('pt-BR')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+function detectarAlergenicosNoTitulo() {
+    const title = normalizarTextoAlergenico(document.getElementById('mealNome')?.value);
+    if (!title) return [];
+    const paddedTitle = ` ${title} `;
+    const aliases = {
+        'Leite': ['leite', 'queijo', 'queijos', 'iogurte', 'coalhada', 'requeijao', 'creme de leite', 'manteiga', 'chantilly'],
+        'Ovos': ['ovo', 'ovos', 'omelete', 'maionese'],
+        'Glúten': ['gluten', 'trigo', 'farinha de trigo', 'cevada', 'centeio', 'malte', 'pao', 'macarrao', 'massa', 'bolo', 'biscoito'],
+        'Amendoim': ['amendoim'],
+        'Soja': ['soja', 'tofu', 'proteina de soja', 'molho shoyu'],
+        'Peixes': ['peixe', 'atum', 'sardinha', 'tilapia', 'salmao', 'bacalhau'],
+        'Crustáceos': ['camarao', 'caranguejo', 'lagosta', 'siri'],
+        'Moluscos': ['lula', 'polvo', 'mexilhao', 'ostra', 'marisco'],
+        'Gergelim': ['gergelim', 'tahine'],
+        'Castanhas': ['castanha', 'castanhas', 'nozes', 'amendoas', 'avelas', 'pistache', 'macadamia', 'peca', 'pinoli'],
+        'Mostarda': ['mostarda'],
+        'Aipo': ['aipo', 'salsao'],
+        'Látex': ['latex']
+    };
+    return Object.entries(aliases)
+        .filter(([, words]) => words.some(word => paddedTitle.includes(` ${normalizarTextoAlergenico(word)} `)))
+        .map(([allergen]) => allergen);
+}
+
 function alergênicosDetectados() {
     const ids = new Set(ingredientesSelecionados());
     const names = new Map();
+    detectarAlergenicosNoTitulo().forEach(name => names.set(normalizarTextoAlergenico(name), name));
     mealIngredientCatalog.filter(item => ids.has(Number(item.id))).forEach(item => {
-        (item.restricoes || []).forEach(restriction => names.set(String(restriction.nome).toLocaleLowerCase('pt-BR'), restriction.nome));
+        (item.restricoes || []).forEach(restriction => names.set(normalizarTextoAlergenico(restriction.nome), restriction.nome));
     });
     return [...names.values()];
 }

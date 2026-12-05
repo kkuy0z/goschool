@@ -2792,3 +2792,53 @@ html[data-theme="escuro"] .admin-manage-box .allergen-checkboxes {
   .admin-manage-box #adminCardapioContent { padding: 9px !important; }
   .admin-manage-box #adminCardapioContent > .card { padding: 11px !important; }
 }
+
+
+/* Seções recolhíveis do gerenciamento do cardápio */
+.admin-manage-box .admin-collapsible {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.admin-manage-box .admin-collapsible-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 12px 15px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary, #183247);
+  user-select: none;
+}
+.admin-manage-box .admin-collapsible-summary::-webkit-details-marker { display: none; }
+.admin-manage-box .admin-collapsible-summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  flex: 0 0 23px;
+  width: 23px;
+  height: 23px;
+  border-radius: 7px;
+  background: rgba(56, 150, 210, .12);
+  color: #2586bd;
+  font-size: 18px;
+  line-height: 1;
+}
+.admin-manage-box .admin-collapsible[open] > .admin-collapsible-summary::after { content: "−"; }
+.admin-manage-box .admin-collapsible-content {
+  padding: 0 14px 14px;
+  border-top: 1px solid rgba(120, 145, 165, .18);
+}
+.admin-manage-box #mealFormContainer[open] .admin-collapsible-content { padding-top: 12px; }
+.admin-manage-box .admin-collapsible-content > .card,
+.admin-manage-box .admin-collapsible-content > .card-header { margin-top: 8px; }
+.admin-manage-box .admin-collapsible-content > .card { padding: 10px; }
+html[data-theme="escuro"] .admin-manage-box .admin-collapsible-summary { color: #e6eef5; }
+html[data-theme="escuro"] .admin-manage-box .admin-collapsible-content { border-top-color: #344354; }
+@media (max-width: 700px) {
+  .admin-manage-box .admin-collapsible-summary { min-height: 43px; padding: 10px 12px; }
+  .admin-manage-box .admin-collapsible-content { padding: 0 10px 10px; }
+}

@@ -23,7 +23,6 @@
     "/perfis/administrador/estoque.html",
     "/perfis/administrador/academico-admin.html",
     "/perfis/administrador/academico-vinculos.html",
-    "/perfis/compartilhado/reservas.html"
   ];
   if (!paginasComSidebar.includes(path)) return;
   const isReservations = path === "/perfis/compartilhado/reservas.html";

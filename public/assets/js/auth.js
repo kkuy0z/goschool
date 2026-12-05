@@ -16,7 +16,6 @@ const Auth = (function () {
     "/perfis/professor/ded-importar.html": "professor",
     "/perfis/administrador/adm.html": "adm",
     "/perfis/administrador/academico-admin.html": "adm",
-    "/perfis/administrador/academico-professor.html": "adm",
     "/perfis/administrador/ded-importar.html": "adm",
     "/perfis/administrador/academico-vinculos.html": "adm",
     "/perfis/administrador/desperdicio.html": "adm",

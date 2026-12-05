@@ -115,8 +115,6 @@ const Auth = (function () {
     const roles = Array.isArray(requiredRoles)
       ? requiredRoles
       : [requiredRoles];
-    // Administradores têm acesso transversal às páginas protegidas.
-    if (currentUser.tipo === "adm") return true;
     return roles.includes(currentUser.tipo);
   }
 

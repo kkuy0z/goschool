@@ -17,11 +17,12 @@
   };
 
   const ALLERGENS = [
-    { category: "Grãos e cereais", items: ["Glúten", "Trigo", "Centeio", "Cevada", "Aveia"] },
-    { category: "Leite e ovos", items: ["Leite", "Lactose", "Ovos"] },
-    { category: "Oleaginosas e sementes", items: ["Amendoim", "Castanhas", "Amêndoas", "Nozes", "Avelã", "Gergelim"] },
-    { category: "Vegetais", items: ["Abóbora"] },
-    { category: "Outros", items: ["Soja", "Peixes", "Crustáceos", "Moluscos", "Mostarda", "Aipo", "Látex"] }
+    { category: "Leite e ovos", items: ["Leite", "Ovos"] },
+    { category: "Cereais", items: ["Trigo", "Glúten", "Centeio", "Cevada", "Aveia"] },
+    { category: "Amendoim, castanhas e sementes", items: ["Amendoim", "Castanhas", "Castanha de caju", "Castanha-do-pará", "Amêndoas", "Nozes", "Avelã", "Pistache", "Macadâmia", "Pecã", "Pinoli", "Gergelim"] },
+    { category: "Soja e leguminosas", items: ["Soja"] },
+    { category: "Peixes e frutos do mar", items: ["Peixes", "Crustáceos", "Camarão", "Caranguejo", "Lagosta", "Moluscos"] },
+    { category: "Outras restrições", items: ["Lactose", "Mostarda", "Aipo", "Látex", "Abóbora"] }
   ];
 
   let currentUser = null;

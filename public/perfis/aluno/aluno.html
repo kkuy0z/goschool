@@ -185,7 +185,7 @@
         const name = document.createElement('h3');
         name.textContent = item.disciplina || 'Disciplina';
         const score = document.createElement('strong');
-        const nota = Number(item.nota);
+        const nota = item.nota == null ? NaN : Number(item.nota);
         score.textContent = Number.isFinite(nota) ? nota.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—';
         score.className = 'academic-subject-score';
         heading.append(name, score);
@@ -206,7 +206,7 @@
         gradeProgress.setAttribute('aria-valuemax', '100');
         gradeProgress.setAttribute('aria-valuenow', String(Math.round(gradePercent)));
         gradeProgress.append(gradeBar);
-        const attendance = Number(item.frequencia_percentual);
+        const attendance = item.frequencia_percentual == null ? NaN : Number(item.frequencia_percentual);
         const attendanceLine = document.createElement('div');
         attendanceLine.className = 'academic-attendance-line';
         const attendanceLabel = document.createElement('span');
@@ -231,6 +231,7 @@
           aprovado: 'Aprovado',
           recuperacao_final: 'Em recuperação final',
           reprovado_frequencia: 'Reprovado por frequência',
+          frequencia_pendente: 'Frequência ainda não registrada',
           reprovado: 'Não atingiu a média',
           sem_notas: 'Sem notas lançadas'
         };

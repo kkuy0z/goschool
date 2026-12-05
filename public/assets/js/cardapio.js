@@ -531,7 +531,7 @@ function formatCategoria(cat) {
 
 // Impede a digitação de números nos campos de nome da refeição e ingredientes.
 function bloquearNumerosEmNomes() {
-    ['mealNome', 'ingredientSearch', 'ingredientName'].forEach(id => {
+    ['mealNome', 'ingredientSearch', 'ingredientName', 'newAllergenName'].forEach(id => {
         const input = document.getElementById(id);
         if (!input || input.dataset.noNumbersConfigured === 'true') return;
         input.dataset.noNumbersConfigured = 'true';

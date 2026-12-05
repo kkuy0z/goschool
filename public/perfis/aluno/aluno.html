@@ -87,6 +87,7 @@
           <article class="summary-card" style="display:block"><h3>Desempenho geral</h3><canvas id="academicOverallChart" aria-label="Gráfico de desempenho geral"></canvas></article>
         </div>
         <article class="summary-card" style="display:block;margin-top:16px"><h3>Notas e avaliações</h3><div id="academicRecords"></div></article>
+        <article class="summary-card" style="display:block;margin-top:16px"><h3>Recuperações</h3><div id="academicRecoveries"></div></article>
         <article class="summary-card" style="display:block;margin-top:16px"><h3>Avisos e alertas acadêmicos</h3><div id="academicNotices"></div></article>
       </section>
 
@@ -224,7 +225,33 @@
         attendanceProgress.setAttribute('aria-valuemax', '100');
         attendanceProgress.setAttribute('aria-valuenow', String(Math.round(attendancePercent)));
         attendanceProgress.append(attendanceBar);
-        card.append(heading, meta, gradeProgress, attendanceLine, attendanceProgress);
+        const status = document.createElement('p');
+        status.className = 'academic-subject-meta';
+        const statusLabels = {
+          aprovado: 'Aprovado',
+          recuperacao_final: 'Em recuperação final',
+          reprovado_frequencia: 'Reprovado por frequência',
+          reprovado: 'Não atingiu a média',
+          sem_notas: 'Sem notas lançadas'
+        };
+        status.textContent = 'Situação: ' + (statusLabels[item.situacao] || 'Em acompanhamento');
+        const periods = document.createElement('div');
+        periods.className = 'academic-period-results';
+        (Array.isArray(item.periodos) ? item.periodos : []).forEach(period => {
+          const line = document.createElement('p');
+          line.className = 'academic-subject-meta';
+          const gradeText = period.media == null ? 'Sem nota' : Number(period.media).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+          const frequencyText = period.frequencia == null ? 'Sem chamada' : Number(period.frequencia).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+          line.textContent = period.periodo + ': ' + gradeText + ' • Frequência: ' + frequencyText +
+            (period.recuperacao != null ? ' • Recuperação: ' + Number(period.recuperacao).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '');
+          periods.append(line);
+        });
+        const finalRecovery = document.createElement('p');
+        finalRecovery.className = 'academic-subject-meta';
+        finalRecovery.textContent = item.recuperacao_final == null
+          ? 'Recuperação final: não registrada'
+          : 'Nota da recuperação final: ' + Number(item.recuperacao_final).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+        card.append(heading, meta, gradeProgress, attendanceLine, attendanceProgress, status, periods, finalRecovery);
         container.append(card);
       });
     }
@@ -241,6 +268,7 @@
         const avaliacoes = Array.isArray(data.avaliacoes) ? data.avaliacoes : [];
         const frequencias = Array.isArray(data.frequencias) ? data.frequencias : [];
         const notificacoes = Array.isArray(data.notificacoes) ? data.notificacoes : [];
+        const recuperacoes = Array.isArray(data.recuperacoes) ? data.recuperacoes : [];
         renderizarCardsDisciplinas(desempenho);
         message.textContent = desempenho.length ? 'Dados acadêmicos atualizados.' : 'Ainda não há notas ou frequência lançadas para sua conta.';
         recordsTarget.replaceChildren();
@@ -251,9 +279,22 @@
           const title = document.createElement('strong');
           title.textContent = item.disciplina + ' — ' + item.descricao;
           const detail = document.createElement('p');
-          detail.textContent = [item.periodo_letivo, item.data_avaliacao, 'Nota: ' + item.nota + ' / ' + item.nota_maxima].filter(Boolean).join(' • ');
+          detail.textContent = [item.periodo_letivo, item.data_avaliacao, 'Nota: ' + item.nota + ' / ' + item.nota_maxima, 'Peso: ' + (item.peso || 1)].filter(Boolean).join(' • ');
           row.append(title, detail);
           recordsTarget.append(row);
+        });
+        const recoveriesTarget = document.getElementById('academicRecoveries');
+        recoveriesTarget.replaceChildren();
+        if (!recuperacoes.length) recoveriesTarget.textContent = 'Nenhuma recuperação registrada neste ano letivo.';
+        recuperacoes.forEach(item => {
+          const row = document.createElement('article');
+          row.style.cssText = 'padding:12px 0;border-top:1px solid var(--gs-border)';
+          const title = document.createElement('strong');
+          title.textContent = item.disciplina + ' — ' + (item.tipo === 'final' ? 'Recuperação final' : 'Recuperação paralela');
+          const detail = document.createElement('p');
+          detail.textContent = [item.periodo_letivo, 'Nota: ' + item.nota + ' / ' + item.nota_maxima, item.criado_em ? new Date(item.criado_em).toLocaleDateString('pt-BR') : ''].filter(Boolean).join(' • ');
+          row.append(title, detail);
+          recoveriesTarget.append(row);
         });
         noticesTarget.replaceChildren();
         if (!notificacoes.length) noticesTarget.textContent = 'Você não tem avisos ou alertas acadêmicos.';

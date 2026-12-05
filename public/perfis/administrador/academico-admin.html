@@ -92,7 +92,200 @@ a{color:var(--rv-blue)}
 @media(max-width:560px){
   .academico-formularios .grid{grid-template-columns:minmax(0,1fr)}
 }
-</style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
+<style id="academico-admin-layout-fix">
+/* Reorganização do painel de configuração acadêmica */
+body.admin-sidebar-enabled {
+  min-height: 100vh;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: block !important;
+  background: var(--rv-bg, #edf6fc) !important;
+  color: var(--rv-text, #183653) !important;
+}
+body.admin-sidebar-enabled > main.wrap {
+  display: block;
+  width: min(100% - 48px, 1280px) !important;
+  max-width: 1280px !important;
+  margin: 0 auto !important;
+  padding: 30px 0 48px !important;
+  box-sizing: border-box;
+}
+body.admin-sidebar-enabled > main.wrap > a:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  color: var(--rv-blue, #078ac4) !important;
+  font-size: .9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+body.admin-sidebar-enabled > main.wrap > a:first-child:hover {
+  text-decoration: underline;
+}
+body.admin-sidebar-enabled > main.wrap > h1 {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--rv-text, #183653) !important;
+  font-size: clamp(1.7rem, 3vw, 2.2rem) !important;
+  font-weight: 800;
+  line-height: 1.2;
+}
+body.admin-sidebar-enabled > main.wrap > h1 + p {
+  margin: 8px 0 26px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--rv-muted, #6b8298) !important;
+  font-size: .95rem;
+  line-height: 1.6;
+}
+.academico-formularios {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 22px !important;
+  width: 100%;
+  margin: 0 !important;
+}
+.academico-formularios > form.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  width: 100%;
+  margin: 0 !important;
+  padding: 24px !important;
+  box-sizing: border-box;
+  border: 1px solid var(--rv-border, #dbeaf5) !important;
+  border-radius: 16px !important;
+  background: var(--rv-card, #fff) !important;
+  box-shadow: 0 6px 24px rgb(22 69 106 / 7%) !important;
+}
+.academico-formularios > form.card h2 {
+  margin: 0 0 8px !important;
+  color: var(--rv-text, #183653) !important;
+  font-size: 1.12rem !important;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.academico-formularios > form.card > .hint {
+  margin: 0 0 16px;
+  color: var(--rv-muted, #6b8298) !important;
+  font-size: .85rem;
+  line-height: 1.55;
+}
+.academico-formularios .grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  margin: 12px 0 16px;
+}
+.academico-formularios form > label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0 0 15px;
+  color: var(--rv-text, #183653) !important;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.academico-formularios input,
+.academico-formularios select,
+.academico-formularios textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 10px 12px !important;
+  box-sizing: border-box;
+  border: 1px solid var(--rv-border, #dbeaf5) !important;
+  border-radius: 9px !important;
+  background: var(--rv-card, #fff) !important;
+  color: var(--rv-text, #183653) !important;
+  font: inherit;
+  font-size: .9rem;
+}
+.academico-formularios textarea {
+  min-height: 94px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.academico-formularios input:focus,
+.academico-formularios select:focus,
+.academico-formularios textarea:focus {
+  outline: 2px solid var(--rv-blue, #078ac4);
+  outline-offset: 2px;
+}
+.academico-formularios form > button {
+  align-self: flex-start;
+  min-height: 42px;
+  margin: 2px 0 10px !important;
+  padding: 10px 18px !important;
+  border: 1px solid var(--rv-blue, #078ac4) !important;
+  border-radius: 9px !important;
+  background: var(--rv-blue, #078ac4) !important;
+  color: #fff !important;
+  font-size: .9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.academico-formularios form > button:hover {
+  filter: brightness(.94);
+}
+.academico-formularios form > [role="status"] {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  color: var(--rv-muted, #6b8298) !important;
+  font-size: .86rem;
+  line-height: 1.5;
+}
+html[data-theme="escuro"] .academico-formularios > form.card {
+  background: #151b23 !important;
+  border-color: #303b49 !important;
+}
+html[data-theme="escuro"] .academico-formularios input,
+html[data-theme="escuro"] .academico-formularios select,
+html[data-theme="escuro"] .academico-formularios textarea {
+  background: #151b23 !important;
+  border-color: #303b49 !important;
+  color: #f1f5f9 !important;
+}
+@media (max-width: 960px) {
+  body.admin-sidebar-enabled > main.wrap {
+    width: min(100% - 36px, 760px) !important;
+    padding-top: 24px !important;
+  }
+  .academico-formularios {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px !important;
+  }
+}
+@media (max-width: 560px) {
+  body.admin-sidebar-enabled > main.wrap {
+    width: 100% !important;
+    padding: 20px 14px 32px !important;
+  }
+  body.admin-sidebar-enabled > main.wrap > h1 + p {
+    margin-bottom: 20px !important;
+  }
+  .academico-formularios > form.card {
+    padding: 18px !important;
+  }
+  .academico-formularios .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  .academico-formularios form > button {
+    width: 100%;
+  }
+}
+</style></style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios"><form id="cfg" class="card"><h2>Regras da escola</h2><div class="grid"><label>Escala máxima de notas<input id="escala" type="number" min=".01" max="1000" step=".01" required></label><label>Frequência registrada por<select id="freq"><option value="aulas">Aula</option><option value="periodos">Período</option><option value="dias">Dia</option></select></label><label>Limite de faltas para alerta (opcional)<input id="limite" type="number" min="0" step="1"></label></div><label>Critérios de recuperação<textarea id="rec" rows="3"></textarea></label><label>Campos adicionais (um por linha)<textarea id="campos" rows="3" placeholder="Participação&#10;Trabalho"></textarea></label><p class="hint">Não será calculado percentual de frequência sem total de aulas/dias previstos. Nenhum critério de recuperação é presumido.</p><button>Salvar regras</button><p id="cfgMsg" role="status"></p></form>
 <form id="reg" class="card"><h2>Registrar dado acadêmico</h2><p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p><div class="grid"><label>Nome completo<input id="nome" required maxlength="200"></label><label>Disciplina<input id="disc" required maxlength="160"></label><label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label><label>Descrição<input id="desc" required maxlength="240"></label><label>Valor (opcional)<input id="valor" type="number" step=".01"></label><label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01"></label><label>Período<input id="periodo" maxlength="80"></label><label>Data<input id="data" type="date"></label></div><label>Observação<textarea id="obs" rows="3"></textarea></label><button>Registrar</button><p id="regMsg" role="status"></p></form></div></main>
 <script>

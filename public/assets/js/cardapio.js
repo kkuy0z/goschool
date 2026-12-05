@@ -605,12 +605,14 @@ async function configurarIngredientesRefeicao(forceReload = false) {
         const response = await Auth.apiCall('/api/cardapio/admin/ingredientes');
         const data = await response.json();
         if (!response.ok) throw new Error(data.erro || 'Falha ao carregar ingredientes.');
+        const previouslySelected = new Set(Array.from(select.selectedOptions).map(option => Number(option.value)));
         mealIngredientCatalog = data.ingredientes || [];
         select.replaceChildren();
         mealIngredientCatalog.forEach(item => {
             const option = document.createElement('option');
             option.value = String(item.id);
             option.textContent = item.nome;
+            option.selected = previouslySelected.has(Number(item.id));
             select.append(option);
         });
         renderizarIngredientesSelecionados();

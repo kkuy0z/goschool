@@ -3176,3 +3176,163 @@ html[data-theme="escuro"] .admin-manage-box .meal-extra-fields > summary { color
     grid-column: auto;
   }
 }
+
+
+/* Ingredientes e restrições: organização por etapas e painéis independentes. */
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .section-description {
+  margin: 0 !important;
+  padding: 10px 13px;
+  border-left: 3px solid #3696c8;
+  border-radius: 7px;
+  background: #f1f7fb;
+  color: #526678;
+  font-size: 12px;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+  align-items: stretch;
+}
+.admin-manage-modal #ingredientForm,
+.admin-manage-modal #restrictionForm,
+.admin-manage-modal #ingredientRestrictionForm,
+.admin-manage-modal #mealIngredientForm {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 15px !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-content: start;
+  gap: 11px !important;
+  border: 1px solid #dbe6ef;
+  border-radius: 12px;
+  background: #f8fbfd;
+}
+.admin-manage-modal #ingredientForm .form-group,
+.admin-manage-modal #restrictionForm .form-group,
+.admin-manage-modal #ingredientRestrictionForm .form-group,
+.admin-manage-modal #mealIngredientForm .form-group {
+  display: grid;
+  gap: 6px !important;
+  min-width: 0;
+}
+.admin-manage-modal #ingredientForm .btn-primary,
+.admin-manage-modal #restrictionForm .btn-primary,
+.admin-manage-modal #ingredientRestrictionForm .btn-primary,
+.admin-manage-modal #mealIngredientForm .btn-primary {
+  justify-self: start;
+  min-width: 150px;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:nth-of-type(2) > div {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #dbe6ef;
+  border-radius: 12px;
+  background: #fff;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:nth-of-type(2) > div .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 11px !important;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #e5edf3;
+  font-size: 14px !important;
+}
+.admin-manage-modal #adminIngredientsList,
+.admin-manage-modal #adminRestrictionsList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 7px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 2px;
+  color: #647789;
+  font-size: 12px;
+}
+.admin-manage-modal #adminIngredientsList .meal-list-item,
+.admin-manage-modal #adminRestrictionsList .meal-list-item {
+  min-width: 0;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 10px !important;
+  border: 1px solid #e4ebf1;
+  border-radius: 8px;
+  background: #f7fafc;
+  overflow-wrap: anywhere;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:nth-of-type(3) > form {
+  min-width: 0;
+  padding: 15px !important;
+  border: 1px solid #dbe6ef;
+  border-radius: 12px;
+  background: #f8fbfd;
+}
+.admin-manage-modal #ingredientRestrictionForm .section-title,
+.admin-manage-modal #mealIngredientForm .section-title {
+  margin: 0 0 2px !important;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #e3ebf1;
+  font-size: 14px !important;
+}
+.admin-manage-modal #linkRestrictions,
+.admin-manage-modal #linkMealIngredients {
+  min-height: 150px !important;
+  padding: 8px !important;
+}
+.admin-manage-modal #ingredientRestrictionForm .form-hint {
+  margin-top: -2px !important;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-hint {
+  margin: 0 !important;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #edf5fa;
+  color: #536b7d;
+  font-size: 11px;
+}
+html[data-theme="escuro"] .admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .section-description,
+html[data-theme="escuro"] .admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-hint {
+  background: #1c3040;
+  color: #c2d3df;
+}
+html[data-theme="escuro"] .admin-manage-modal #ingredientForm,
+html[data-theme="escuro"] .admin-manage-modal #restrictionForm,
+html[data-theme="escuro"] .admin-manage-modal #ingredientRestrictionForm,
+html[data-theme="escuro"] .admin-manage-modal #mealIngredientForm,
+html[data-theme="escuro"] .admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:nth-of-type(2) > div {
+  background: #172635;
+  border-color: #34495b;
+}
+html[data-theme="escuro"] .admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:nth-of-type(2) > div .section-title,
+html[data-theme="escuro"] .admin-manage-modal #ingredientRestrictionForm .section-title,
+html[data-theme="escuro"] .admin-manage-modal #mealIngredientForm .section-title {
+  border-color: #34495b;
+}
+html[data-theme="escuro"] .admin-manage-modal #adminIngredientsList .meal-list-item,
+html[data-theme="escuro"] .admin-manage-modal #adminRestrictionsList .meal-list-item {
+  background: #1d3040;
+  border-color: #34495b;
+  color: #e4edf4;
+}
+@media (max-width: 760px) {
+  .admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row,
+  .admin-manage-modal #adminIngredientsList,
+  .admin-manage-modal #adminRestrictionsList {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-manage-modal #linkRestrictions,
+  .admin-manage-modal #linkMealIngredients {
+    min-height: 120px !important;
+  }
+}

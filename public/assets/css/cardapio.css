@@ -3031,3 +3031,148 @@ html[data-theme="escuro"] .admin-manage-box .meal-extra-fields > summary { color
     padding: 12px !important;
   }
 }
+
+
+/* Reorganização em grade: usar melhor a largura e evitar formulários estreitos. */
+.admin-manage-modal .admin-manage-box {
+  width: min(900px, calc(100vw - 32px)) !important;
+  height: min(900px, calc(100dvh - 32px)) !important;
+}
+.admin-manage-modal #adminCardapioContent {
+  padding: 18px 20px 22px !important;
+  gap: 14px !important;
+}
+.admin-manage-modal .admin-collapsible-content {
+  padding: 16px 18px 18px !important;
+}
+
+/* Cadastro: campos distribuídos em duas colunas, com medidas uniformes. */
+.admin-manage-modal #mealForm {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px !important;
+}
+.admin-manage-modal #mealForm > .form-row {
+  display: contents !important;
+}
+.admin-manage-modal #mealForm > .form-row > .form-group,
+.admin-manage-modal #mealForm > .form-group,
+.admin-manage-modal #mealForm > .meal-extra-fields,
+.admin-manage-modal #mealForm > .form-actions {
+  min-width: 0;
+}
+.admin-manage-modal #mealForm > .meal-extra-fields,
+.admin-manage-modal #mealForm > .form-actions {
+  grid-column: 1 / -1;
+}
+.admin-manage-modal .meal-extra-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  padding: 12px 14px 14px;
+}
+.admin-manage-modal .meal-extra-content > .form-full {
+  grid-column: 1 / -1;
+}
+.admin-manage-modal .meal-extra-content .form-row {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-column: 1 / -1;
+  gap: 12px !important;
+}
+.admin-manage-modal #mealForm .form-group { min-width: 0; }
+.admin-manage-modal #mealForm .form-input,
+.admin-manage-modal #mealForm .form-select,
+.admin-manage-modal #mealForm .form-textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Ingredientes/restrições: duas colunas reais, sem empilhar cartões estreitos. */
+.admin-manage-modal .admin-collapsible-content > .form-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: end;
+  gap: 10px 12px !important;
+  padding: 14px !important;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form .form-group {
+  min-width: 0;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form .btn-primary {
+  align-self: end;
+  white-space: normal;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form:has(#restrictionName) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form:has(#restrictionName) > .btn-primary {
+  grid-column: 1 / -1;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > div {
+  padding: 12px;
+  border: 1px solid rgba(120, 145, 165, .2);
+  border-radius: 10px;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > div .section-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form:has(#ingredientRestrictionForm),
+.admin-manage-modal .admin-collapsible-content > .form-row > form:has(#linkIngredient),
+.admin-manage-modal .admin-collapsible-content > .form-row > form:has(#linkMeal) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form h4 {
+  margin: 0;
+  grid-column: 1 / -1;
+}
+.admin-manage-modal .admin-collapsible-content > .form-row > form select[multiple] {
+  min-height: 112px;
+}
+.admin-manage-modal #menuImportForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+}
+.admin-manage-modal #menuImportForm > .form-group:last-child {
+  min-width: 160px;
+}
+.admin-manage-modal .admin-collapsible-content .meal-list-item {
+  align-items: center;
+  padding: 11px 12px;
+}
+.admin-manage-modal .admin-collapsible-content .meal-list-actions button {
+  min-height: 32px;
+}
+
+/* Em telas pequenas, a grade volta a uma coluna para preservar leitura. */
+@media (max-width: 760px) {
+  .admin-manage-modal .admin-manage-box {
+    width: calc(100vw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+  }
+  .admin-manage-modal #mealForm,
+  .admin-manage-modal .meal-extra-content,
+  .admin-manage-modal .admin-collapsible-content > .form-row,
+  .admin-manage-modal .admin-collapsible-content > .form-row > form,
+  .admin-manage-modal #menuImportForm {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-manage-modal #mealForm > .form-row,
+  .admin-manage-modal .meal-extra-content .form-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-manage-modal #mealForm > .meal-extra-fields,
+  .admin-manage-modal #mealForm > .form-actions,
+  .admin-manage-modal .meal-extra-content > .form-full {
+    grid-column: auto;
+  }
+}

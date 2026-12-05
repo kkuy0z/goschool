@@ -345,6 +345,21 @@ async function testMeals() {
   expectStatus(meal, 201, "Cardápio: cadastrar refeição");
   const detail = await api("GET", "/api/cardapio/" + meal.data.id, student);
   expectStatus(detail, 200, "Cardápio: consultar refeição");
+  const updated = await api("PUT", "/api/cardapio/" + meal.data.id, admin, {
+    nome: "Refeição CI E2E atualizada",
+    descricao: "Validação de atualização pelo serviço de cardápio",
+    categoria: "almoco",
+    dia_semana: "segunda",
+    horario: "12:30",
+    calorias: 520,
+    proteina: 22,
+    carboidrato: 48,
+    alergicos: [],
+  });
+  expectStatus(updated, 200, "Cardápio: atualizar refeição");
+  const updatedDetail = await api("GET", "/api/cardapio/" + meal.data.id, student);
+  expectStatus(updatedDetail, 200, "Cardápio: consultar refeição atualizada");
+  assert.equal(updatedDetail.data.cardapio.nome, "Refeição CI E2E atualizada");
   const removed = await api("DELETE", "/api/cardapio/" + meal.data.id, admin, {});
   expectStatus(removed, 200, "Cardápio: remover refeição de teste");
   process.stdout.write("[PASS] Cardápio: categorias, semana sem domingo e CRUD de refeição\n");

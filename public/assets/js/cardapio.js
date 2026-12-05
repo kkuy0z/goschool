@@ -6,6 +6,7 @@
 let currentUserRole = 'ALUNO';
 let currentUser = null;
 let allAllergens = []; // Lista de todos os alergênicos disponíveis
+let mealIngredientCatalog = [];
 
 // Inicialização do módulo Cardápio
 function configurarAcoesRefeicao() {
@@ -531,8 +532,9 @@ function configurarFormularioAdmin() {
     const form = document.getElementById('mealForm');
     if (!form) return;
 
-    // Preencher checkboxes de alergênicos
+    // Preencher checkboxes de alergênicos e ingredientes
     renderAllergenCheckboxes();
+    configurarIngredientesRefeicao();
 
     const imageFile = document.getElementById('mealImagemArquivo');
     const imageField = document.getElementById('mealImagem');
@@ -577,6 +579,82 @@ function configurarFormularioAdmin() {
             fecharModalEdicaoRefeicao();
         });
     }
+}
+
+
+// Seleção de ingredientes e detecção automática dos alergênicos associados.
+async function configurarIngredientesRefeicao() {
+    const select = document.getElementById('mealIngredients');
+    if (!select || select.dataset.configured) return;
+    select.dataset.configured = 'true';
+    select.addEventListener('change', atualizarPreviaAlergenicos);
+    try {
+        const response = await Auth.apiCall('/api/cardapio/admin/ingredientes');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.erro || 'Falha ao carregar ingredientes.');
+        mealIngredientCatalog = data.ingredientes || [];
+        select.replaceChildren();
+        mealIngredientCatalog.forEach(item => {
+            const option = document.createElement('option');
+            option.value = String(item.id);
+            option.textContent = item.nome;
+            select.append(option);
+        });
+        atualizarPreviaAlergenicos();
+    } catch (error) {
+        const preview = document.getElementById('mealAllergenPreview');
+        if (preview) preview.textContent = error.message;
+    }
+}
+
+function ingredientesSelecionados() {
+    const select = document.getElementById('mealIngredients');
+    return Array.from(select?.selectedOptions || []).map(option => Number(option.value));
+}
+
+function alergênicosDetectados() {
+    const ids = new Set(ingredientesSelecionados());
+    const names = new Map();
+    mealIngredientCatalog.filter(item => ids.has(Number(item.id))).forEach(item => {
+        (item.restricoes || []).forEach(restriction => names.set(String(restriction.nome).toLocaleLowerCase('pt-BR'), restriction.nome));
+    });
+    return [...names.values()];
+}
+
+function atualizarPreviaAlergenicos() {
+    const preview = document.getElementById('mealAllergenPreview');
+    if (!preview) return;
+    const detected = alergênicosDetectados();
+    preview.replaceChildren();
+    if (!detected.length) {
+        preview.textContent = ingredientesSelecionados().length
+            ? 'Nenhum alergênico associado aos ingredientes selecionados.'
+            : 'Selecione os ingredientes para visualizar os alergênicos detectados.';
+        return;
+    }
+    const title = document.createElement('strong');
+    title.textContent = 'Alergênicos identificados:';
+    preview.append(title);
+    detected.forEach(name => {
+        const tag = document.createElement('span');
+        tag.className = 'tag tag-amber';
+        tag.textContent = name;
+        tag.style.margin = '4px';
+        preview.append(tag);
+        const checkbox = Array.from(document.querySelectorAll('input[name="alergicos"]'))
+            .find(input => input.value.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+        if (checkbox) checkbox.checked = true;
+    });
+}
+
+async function salvarIngredientesDaRefeicao(mealId) {
+    const response = await Auth.apiCall(`/api/cardapio/admin/refeicoes/${mealId}/ingredientes`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
+        body: JSON.stringify({ ingredienteIds: ingredientesSelecionados() })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.erro || 'Não foi possível salvar os ingredientes.');
 }
 
 // Adicionar alergênicos personalizados à lista do cardápio
@@ -696,7 +774,7 @@ async function salvarRefeicao() {
         proteina: formData.get('proteina') ? parseFloat(formData.get('proteina')) : null,
         carboidrato: formData.get('carboidrato') ? parseFloat(formData.get('carboidrato')) : null,
         imagem: formData.get('imagem') || null,
-        alergicos: formData.getAll('alergicos'),
+        alergicos: [...new Set([...formData.getAll('alergicos'), ...alergênicosDetectados()])],
         observacoes: formData.get('observacoes')
     };
 
@@ -725,6 +803,9 @@ async function salvarRefeicao() {
             const error = await res.json();
             throw new Error(error.erro || 'Erro ao salvar refeição');
         }
+        const saved = await res.json();
+        const savedMealId = isEdit ? Number(mealId) : Number(saved.id);
+        if (savedMealId) await salvarIngredientesDaRefeicao(savedMealId);
 
         // Sucesso
         resetarFormulario();
@@ -749,6 +830,13 @@ async function editarRefeicao(id) {
         if (!data.sucesso || !data.cardapio) throw new Error('Refeição não encontrada');
 
         const meal = data.cardapio;
+        await configurarIngredientesRefeicao();
+        const linkedResponse = await Auth.apiCall(`/api/cardapio/admin/refeicoes/${meal.id}/ingredientes`);
+        const linkedData = await linkedResponse.json();
+        if (!linkedResponse.ok) throw new Error(linkedData.erro || 'Não foi possível carregar os ingredientes.');
+        const ingredientSelect = document.getElementById('mealIngredients');
+        Array.from(ingredientSelect.options).forEach(option => { option.selected = (linkedData.ingredienteIds || []).includes(Number(option.value)); });
+        atualizarPreviaAlergenicos();
 
         // Preencher formulário
         document.getElementById('mealId').value = meal.id;
@@ -818,6 +906,10 @@ function resetarFormulario() {
     document.getElementById('mealFormTitle').textContent = 'Nova Refeição';
     document.getElementById('mealSubmitBtn').textContent = 'Salvar Refeição';
     document.getElementById('mealCancelBtn').classList.add('hidden');
+
+    const ingredientSelect = document.getElementById('mealIngredients');
+    if (ingredientSelect) Array.from(ingredientSelect.options).forEach(option => { option.selected = false; });
+    atualizarPreviaAlergenicos();
 
     // Re-renderizar checkboxes sem seleção
     renderAllergenCheckboxes([]);

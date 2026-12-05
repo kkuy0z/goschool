@@ -895,6 +895,18 @@ function academicPeriods(config) {
     ? ["1º trimestre", "2º trimestre", "3º trimestre"]
     : ["1º bimestre", "2º bimestre", "3º bimestre", "4º bimestre"];
 }
+async function loadAcademicConfig(conn, turmaId = null, anoLetivo = null) {
+  const [globalRows] = await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+  let raw = globalRows[0]?.configuracao || {};
+  if (turmaId && anoLetivo) {
+    const [classRows] = await conn.execute(
+      "SELECT configuracao FROM academico_config_turmas WHERE turma_id=? AND ano_letivo=? LIMIT 1",
+      [turmaId, anoLetivo],
+    );
+    if (classRows[0]?.configuracao) raw = classRows[0].configuracao;
+  }
+  return parseAcademicConfig(raw);
+}
 async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, professorId = null) {
   const periods = academicPeriods(config);
   const periodResults = [];
@@ -1243,8 +1255,7 @@ app.post(
       if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
         throw new Error("A turma do aluno não possui ano letivo válido.");
       }
-      const [configRows] = await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
-      const config = parseAcademicConfig(configRows[0]?.configuracao);
+      const config = await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
       if (!academicPeriods(config).includes(periodo)) {
         await conn.rollback();
         return res.status(400).json({ sucesso: false, erro: "O período informado não corresponde à periodicidade configurada pela escola." });
@@ -1306,6 +1317,77 @@ app.post(
   },
 );
 
+app.get("/api/academico/regras", requireAcademicStaff, async (req, res) => {
+  const turmaId = req.query.turmaId ? Number(req.query.turmaId) : null;
+  try {
+    if (turmaId && req.sessionUser.tipo === "professor") {
+      const [access] = await pool.execute(
+        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
+        [turmaId, req.sessionUser.id],
+      );
+      if (!access.length) return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
+    }
+    let year = null;
+    if (turmaId) {
+      const [classes] = await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+      if (!classes.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
+      year = Number(classes[0].ano_letivo);
+    }
+    const conn = await pool.getConnection();
+    try {
+      const config = await loadAcademicConfig(conn,turmaId,year);
+      return res.json({sucesso:true,configuracao:config,periodos:academicPeriods(config)});
+    } finally { conn.release(); }
+  } catch(e) {
+    console.error("[academico] regras:",e.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível carregar as regras acadêmicas."});
+  }
+});
+
+app.get("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (req,res) => {
+  const turmaId=Number(req.params.id);
+  if(!Number.isSafeInteger(turmaId)||turmaId<=0) return res.status(400).json({sucesso:false,erro:"Turma inválida."});
+  try {
+    const [rows]=await pool.execute("SELECT t.ano_letivo,c.configuracao FROM turmas t LEFT JOIN academico_config_turmas c ON c.turma_id=t.id AND c.ano_letivo=t.ano_letivo WHERE t.id=? LIMIT 1",[turmaId]);
+    if(!rows.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
+    const conn=await pool.getConnection();
+    try {
+      const global=await loadAcademicConfig(conn,null,null);
+      const config=rows[0].configuracao ? parseAcademicConfig(rows[0].configuracao) : global;
+      return res.json({sucesso:true,anoLetivo:Number(rows[0].ano_letivo),personalizada:!!rows[0].configuracao,configuracao:config,periodos:academicPeriods(config)});
+    } finally {conn.release();}
+  } catch(e) {console.error("[academico] config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Falha ao carregar regras da turma."});}
+});
+app.put("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (req,res) => {
+  const turmaId=Number(req.params.id), c=req.body?.configuracao;
+  if(!Number.isSafeInteger(turmaId)||turmaId<=0||!c||typeof c!=="object"||Array.isArray(c))
+    return res.status(400).json({sucesso:false,erro:"Turma ou configuração inválida."});
+  try {
+    const [classes]=await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+    if(!classes.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});
+    const [globalRows]=await pool.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+    const base=parseAcademicConfig(globalRows[0]?.configuracao);
+    const merged={...base,...c,escalaNotas:10};
+    const config=parseAcademicConfig(merged);
+    if(!Number.isFinite(config.mediaMinima)||config.mediaMinima<0||config.mediaMinima>10||
+       !Number.isFinite(config.frequenciaMinima)||config.frequenciaMinima<0||config.frequenciaMinima>100)
+      return res.status(400).json({sucesso:false,erro:"Média ou frequência mínima inválida."});
+    await pool.execute(
+      "INSERT INTO academico_config_turmas(turma_id,ano_letivo,configuracao,atualizado_por) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
+      [turmaId,Number(classes[0].ano_letivo),JSON.stringify(merged),req.academicAdmin.id],
+    );
+    return res.json({sucesso:true,configuracao:config,mensagem:"Regras específicas da turma salvas."});
+  } catch(e) {console.error("[academico] salvar config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível salvar as regras da turma."});}
+});
+app.delete("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (req,res) => {
+  const turmaId=Number(req.params.id);
+  if(!Number.isSafeInteger(turmaId)||turmaId<=0)return res.status(400).json({sucesso:false,erro:"Turma inválida."});
+  try {
+    await pool.execute("DELETE FROM academico_config_turmas WHERE turma_id=?",( [turmaId] ));
+    return res.json({sucesso:true,mensagem:"A turma voltou a utilizar as regras gerais da escola."});
+  } catch(e) {console.error("[academico] remover config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível restaurar as regras gerais."});}
+});
+
 app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res) => {
   const b = req.body || {};
   const alunoId = Number(b.alunoId);
@@ -1333,8 +1415,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
     }
     const anoLetivo=Number(students[0].ano_letivo);
-    const [configRows]=await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
-    const config=parseAcademicConfig(configRows[0]?.configuracao);
+    const config=await loadAcademicConfig(conn, Number(aluno.turma_id), anoLetivo);
     const periods=academicPeriods(config);
     if (tipo==="paralela" && !periods.includes(periodo)) {
       await conn.rollback();
@@ -1412,8 +1493,7 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
     if(!aluno||!aluno.ativo||aluno.tipo!=="aluno")
       return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
     const anoLetivo=Number(aluno.ano_letivo||new Date().getFullYear());
-    const [configRows]=await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
-    const config=parseAcademicConfig(configRows[0]?.configuracao);
+    const config=await loadAcademicConfig(conn, Number(aluno.turma_id), anoLetivo);
     const [subjects]=await conn.execute(
       `SELECT disciplina FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=?
        UNION SELECT disciplina FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=?
@@ -1769,10 +1849,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
         ],
       );
 
-    const [configRows] = await conn.execute(
-      "SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1",
-    );
-    const config = parseAcademicConfig(configRows[0]?.configuracao);
+    const config = await loadAcademicConfig(conn, turmaId, Number(students[0]?.ano_letivo));
     if (!academicPeriods(config).includes(periodo)) {
       await conn.rollback();
       return res.status(400).json({ sucesso: false, erro: "Período incompatível com a configuração acadêmica." });

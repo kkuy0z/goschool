@@ -344,8 +344,8 @@
         }
         academicCharts.forEach(chart => chart.destroy());
         const labels = desempenho.map(x => x.disciplina);
-        const grades = desempenho.map(x => Number(x.nota));
-        const attendance = desempenho.map(x => Number(x.frequencia_percentual));
+        const grades = desempenho.map(x => x.nota == null ? null : Number(x.nota));
+        const attendance = desempenho.map(x => x.frequencia_percentual == null ? null : Number(x.frequencia_percentual));
         const average = grades.length ? grades.reduce((a,b)=>a+b,0)/grades.length : 0;
         const averageThresholdPercent = desempenho.length ? desempenho.reduce((sum,x)=>sum+(Number(x.media_minima)>0?Number(x.nota)/Number(x.media_minima)*100:0),0)/desempenho.length : 0;
         const averageAttendance = attendance.length ? attendance.reduce((a,b)=>a+b,0)/attendance.length : 0;

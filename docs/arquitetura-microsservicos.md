@@ -60,6 +60,19 @@ Comandos disponíveis na raiz:
 
 A suíte E2E cobre os principais fluxos de Auth/sessão, usuários e consentimento, configurações, cardápio e importação por worker, reservas, DED, chamadas, Outbox, notificações, estoque, importação de desperdício e privacidade.
 
+## Implantação agrupada
+
+Embora existam dez domínios HTTP no código, a implantação atual no Render agrupa esses domínios em cinco Web Services:
+
+- Gateway e Auth permanecem independentes.
+- Core reúne Notifications, Users, Reservations, Settings e Privacy, além do Outbox Publisher.
+- Academic inicia o serviço acadêmico e o consumidor de chamadas.
+- Operations reúne Meals e Operations, além dos workers de importação do cardápio e de operações.
+
+Os scripts `start:production` iniciam o servidor agrupado e os workers correspondentes. O workflow `quality.yml` executa `npm run test:groups` para validar os cinco processos agrupados.
+
+A configuração atual do Render mantém os cinco serviços como Web Services com domínios públicos e allowlists abertas. Portanto, o Gateway é o ponto de entrada pretendido pela aplicação, mas ainda não é o único serviço alcançável pela internet. Restringir os quatro serviços internos à rede privada ou a uma allowlist apropriada é uma pendência de hardening.
+
 ## Limites e próximas etapas
 
 - Os dez serviços HTTP ainda compartilham o mesmo banco MySQL. A separação física de bancos por domínio não foi realizada; a integridade transacional atual continua centralizada.

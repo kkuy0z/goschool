@@ -3721,3 +3721,20 @@ html[data-theme="escuro"] .empty-state-action:hover {
   border-color: #7dd3fc;
   background: #0369a1;
 }
+
+
+/* Centraliza o seletor de imagem no formulário de refeição. */
+.admin-manage-modal #mealImagem,
+.admin-manage-modal #mealImagemArquivo,
+.admin-manage-modal #mealImagemStatus {
+  display: block;
+  margin-inline: auto;
+}
+.admin-manage-modal #mealImagem,
+.admin-manage-modal #mealImagemArquivo {
+  width: min(100%, 440px);
+}
+.admin-manage-modal #mealImagemStatus {
+  max-width: 440px;
+  text-align: center;
+}

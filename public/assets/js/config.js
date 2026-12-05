@@ -348,7 +348,7 @@
     if (!grid) return;
 
     const predefined = new Set(ALLERGENS.flatMap((group) => group.items));
-    const normalize = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+    const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
     const customInput = document.getElementById("novaAlergia");
     const addCustomButton = document.getElementById("btnAdicionarAlergia");
     const customList = document.getElementById("alergiasPersonalizadasLista");
@@ -368,7 +368,7 @@
     }
 
     function addCustomAllergen() {
-      const name = String(customInput?.value || "").trim().replace(/\\s+/g, " ");
+      const name = String(customInput?.value || "").trim().replace(/\s+/g, " ");
       if (name.length < 2 || name.length > 100) {
         showStatus("Informe uma alergia com pelo menos 2 caracteres.", "error");
         customInput?.focus();

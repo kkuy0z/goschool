@@ -127,6 +127,28 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
         <button type="submit">Registrar avaliação</button>
         <p id="gradeMsg" role="status"></p>
       </form>
+      <form id="recoveryForm" class="card">
+        <h2>Registrar recuperação</h2>
+        <p class="muted">O sistema valida automaticamente a frequência mínima, a situação da média e o limite de disciplinas para recuperação final.</p>
+        <div class="grid">
+          <label>Aluno<select id="recoveryAluno" required disabled><option value="">Selecione uma turma primeiro</option></select></label>
+          <label>Disciplina<input id="recoveryDisc" maxlength="80" required /></label>
+          <label>Tipo<select id="recoveryType" required>
+            <option value="paralela">Recuperação paralela</option>
+            <option value="final">Recuperação final</option>
+          </select></label>
+          <label id="recoveryPeriodField">Período<select id="recoveryPeriod">
+            <option value="1º bimestre">1º bimestre</option>
+            <option value="2º bimestre">2º bimestre</option>
+            <option value="3º bimestre">3º bimestre</option>
+            <option value="4º bimestre">4º bimestre</option>
+          </select></label>
+          <label>Nota obtida<input id="recoveryGrade" type="number" min="0" max="10" step=".01" required /></label>
+          <label>Nota máxima<input id="recoveryMax" type="number" min=".01" step=".01" value="10" required /></label>
+        </div>
+        <button type="submit">Registrar recuperação</button>
+        <p id="recoveryMsg" role="status"></p>
+      </form>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -158,7 +180,8 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
         loadedStudents = [];
         $("gradeAluno").replaceChildren(new Option(turmaId ? "Carregando…" : "Selecione uma turma primeiro", ""));
         $("noticeAluno").replaceChildren(new Option(turmaId ? "Carregando…" : "Selecione uma turma primeiro", ""));
-        $("gradeAluno").disabled = $("noticeAluno").disabled = true;
+        $("recoveryAluno").replaceChildren(new Option(turmaId ? "Carregando…" : "Selecione uma turma primeiro", ""));
+        $("gradeAluno").disabled = $("noticeAluno").disabled = $("recoveryAluno").disabled = true;
         $("attendanceList").replaceChildren();
         if (!turmaId) return;
         try {
@@ -168,6 +191,7 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
           loadedStudents = d.alunos || [];
           fillStudentSelect($("gradeAluno"), "Selecione o aluno");
           fillStudentSelect($("noticeAluno"), "Selecione o aluno");
+          fillStudentSelect($("recoveryAluno"), "Selecione o aluno");
           const list = $("attendanceList");
           if (!loadedStudents.length) {
             list.innerHTML = '<p class="muted">Nenhum aluno encontrado nesta turma.</p>';
@@ -264,6 +288,35 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
           $("avData").value = "";
         } catch (x) {
           $("gradeMsg").textContent = x.message;
+        }
+      });
+      function syncRecoveryPeriod() {
+        const isFinal = $("recoveryType").value === "final";
+        $("recoveryPeriodField").hidden = isFinal;
+        $("recoveryPeriod").required = !isFinal;
+      }
+      $("recoveryType").addEventListener("change", syncRecoveryPeriod);
+      syncRecoveryPeriod();
+      $("recoveryForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        $("recoveryMsg").textContent = "Validando regras e registrando recuperação…";
+        try {
+          const d = await jsonCall("/api/academico/recuperacoes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              alunoId: Number($("recoveryAluno").value),
+              disciplina: $("recoveryDisc").value.trim(),
+              tipo: $("recoveryType").value,
+              periodoLetivo: $("recoveryType").value === "paralela" ? $("recoveryPeriod").value : null,
+              nota: $("recoveryGrade").value,
+              notaMaxima: $("recoveryMax").value,
+            }),
+          });
+          $("recoveryMsg").textContent = d.mensagem + (d.resultado?.resultadoFinal != null ? " Resultado final: " + Number(d.resultado.resultadoFinal).toFixed(2) : "");
+          $("recoveryGrade").value = "";
+        } catch (error) {
+          $("recoveryMsg").textContent = error.message;
         }
       });
       $("noticeForm").addEventListener("submit", async (e) => {

@@ -65,4 +65,4 @@ A suíte E2E cobre os principais fluxos de Auth/sessão, usuários e consentimen
 - Os dez serviços HTTP ainda compartilham o mesmo banco MySQL. A separação física de bancos por domínio não foi realizada; a integridade transacional atual continua centralizada.
 - Os testes E2E são testes de API pelo Gateway, não automação visual de navegador. O login Google real depende de credenciais externas e não é executado no CI.
 - A instalação offline e atualização da PWA em navegadores/dispositivos reais ainda exigem validação manual.
-- O Render ainda não foi alterado. A implantação deve ser feita depois de configurar os dez Web Services e três Background Workers, mantendo o Gateway como única entrada pública.
+- O Render ainda não foi alterado. A implantação deve ser feita depois de configurar os dez Web Services e quatro Background Workers, mantendo o Gateway como única entrada pública.

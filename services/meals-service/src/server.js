@@ -777,9 +777,14 @@ app.get(
   async (_req, res) => {
     try {
       const [rows] = await pool.execute(
-        "SELECT id,nome,ativo FROM ingredientes ORDER BY nome",
+        "SELECT i.id,i.nome,i.ativo,ra.id AS restricao_id,ra.nome AS restricao_nome FROM ingredientes i LEFT JOIN ingrediente_restricoes ir ON ir.ingrediente_id=i.id LEFT JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 ORDER BY i.nome,ra.nome",
       );
-      res.json({ sucesso: true, ingredientes: rows });
+      const grouped = new Map();
+      for (const row of rows) {
+        if (!grouped.has(Number(row.id))) grouped.set(Number(row.id), { id: Number(row.id), nome: row.nome, ativo: row.ativo, restricoes: [] });
+        if (row.restricao_nome) grouped.get(Number(row.id)).restricoes.push({ id: Number(row.restricao_id), nome: row.restricao_nome });
+      }
+      res.json({ sucesso: true, ingredientes: [...grouped.values()] });
     } catch (e) {
       console.error("[cardapio] ingredientes:", e.message);
       res.status(500).json({
@@ -817,6 +822,44 @@ app.post(
     }
   },
 );
+
+app.get("/api/cardapio/admin/refeicoes/:id/ingredientes", exigirAdminCardapio, async (req, res) => {
+  const mealId = Number(req.params.id);
+  if (!Number.isSafeInteger(mealId) || mealId < 1) return res.status(400).json({ sucesso: false, erro: "Refeição inválida." });
+  try {
+    const [rows] = await pool.execute("SELECT ingrediente_id FROM refeicao_ingredientes WHERE refeicao_id=?", [mealId]);
+    return res.json({ sucesso: true, ingredienteIds: rows.map(row => Number(row.ingrediente_id)) });
+  } catch (error) {
+    console.error("[cardapio] consultar ingredientes da refeição:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível consultar os ingredientes da refeição." });
+  }
+});
+
+app.put("/api/cardapio/admin/refeicoes/:id/ingredientes", exigirAdminCardapio, async (req, res) => {
+  const mealId = Number(req.params.id);
+  const ids = Array.isArray(req.body?.ingredienteIds) ? req.body.ingredienteIds.map(Number) : null;
+  if (!Number.isSafeInteger(mealId) || mealId < 1 || !ids || ids.some(id => !Number.isSafeInteger(id) || id < 1))
+    return res.status(400).json({ sucesso: false, erro: "Informe uma refeição e ingredientes válidos." });
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [meal] = await conn.execute("SELECT id FROM refeicoes WHERE id=? FOR UPDATE", [mealId]);
+    if (!meal.length) { await conn.rollback(); return res.status(404).json({ sucesso: false, erro: "Refeição não encontrada." }); }
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length) {
+      const [found] = await conn.execute("SELECT id FROM ingredientes WHERE id IN (" + uniqueIds.map(() => "?").join(",") + ")", uniqueIds);
+      if (found.length !== uniqueIds.length) { await conn.rollback(); return res.status(400).json({ sucesso: false, erro: "Um ou mais ingredientes não existem." }); }
+    }
+    await conn.execute("DELETE FROM refeicao_ingredientes WHERE refeicao_id=?", [mealId]);
+    for (const ingredientId of uniqueIds) await conn.execute("INSERT INTO refeicao_ingredientes(refeicao_id,ingrediente_id) VALUES(?,?)", [mealId, ingredientId]);
+    await conn.commit();
+    return res.json({ sucesso: true, ingredienteIds: uniqueIds });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[cardapio] salvar ingredientes da refeição:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível salvar os ingredientes da refeição." });
+  } finally { conn.release(); }
+});
 
 app.get("/api/cardapio/minhas-restricoes", async (req, res) => {
   try {

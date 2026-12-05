@@ -813,93 +813,100 @@ app.post(
         .toLocaleLowerCase("pt-BR")
         .replace(/[^a-z0-9]+/g, " ")
         .trim();
+    const contemTermo = (texto, termo) => {
+      const base = " " + normalizar(texto) + " ";
+      const alvo = " " + normalizar(termo) + " ";
+      return alvo.trim().length > 0 && base.includes(alvo);
+    };
 
-    // O mesmo ingrediente pode aparecer com nomes diferentes no cadastro.
-    // Os aliases também contemplam os rótulos usados na lista de restrições.
     const aliases = {
-      leite: [
-        "leite", "leites", "leite em po", "leite condensado",
-        "leite evaporado", "leite integral", "leite desnatado",
-        "leite e derivados", "derivados do leite", "proteina do leite",
-        "queijo", "queijos", "iogurte", "coalhada", "requeijao",
-        "creme de leite", "manteiga", "chantilly", "caseina", "soro do leite",
-      ],
-      ovos: ["ovo", "ovos", "clara de ovo", "gema de ovo", "ovos e derivados"],
-      gluten: [
-        "gluten", "trigo", "farinha de trigo", "cevada", "centeio",
-        "malte", "gluten e trigo", "trigo e derivados",
-      ],
+      leite: ["leite", "leites", "leite em po", "leite condensado", "leite evaporado", "leite integral", "leite desnatado", "queijo", "queijos", "iogurte", "coalhada", "requeijao", "creme de leite", "manteiga", "chantilly", "caseina", "soro do leite"],
+      ovos: ["ovo", "ovos", "clara de ovo", "gema de ovo"],
+      gluten: ["gluten", "trigo", "farinha de trigo", "cevada", "centeio", "malte"],
       amendoim: ["amendoim", "pasta de amendoim"],
       soja: ["soja", "tofu", "proteina de soja", "shoyu", "molho shoyu"],
       peixes: ["peixe", "peixes", "atum", "sardinha", "tilapia", "salmao", "bacalhau"],
       crustaceos: ["crustaceo", "crustaceos", "camarao", "caranguejo", "lagosta", "siri"],
       moluscos: ["molusco", "moluscos", "lula", "polvo", "mexilhao", "ostra", "marisco"],
       gergelim: ["gergelim", "tahine", "pasta de gergelim"],
-      castanhas: [
-        "castanha", "castanhas", "nozes", "amendoas", "avelas",
-        "pistache", "macadamia", "peca", "pinoli",
-      ],
+      castanhas: ["castanha", "castanhas", "nozes", "amendoas", "avelas", "pistache", "macadamia", "peca", "pinoli"],
       mostarda: ["mostarda"],
       aipo: ["aipo", "salsao"],
     };
-    const nomesCanonicos = {
-      leite: "Leite",
-      ovos: "Ovos",
-      gluten: "Glúten",
-      amendoim: "Amendoim",
-      soja: "Soja",
-      peixes: "Peixes",
-      crustaceos: "Crustáceos",
-      moluscos: "Moluscos",
-      gergelim: "Gergelim",
-      castanhas: "Castanhas",
-      mostarda: "Mostarda",
-      aipo: "Aipo",
+    const canonicos = {
+      leite: "leite", ovos: "ovos", gluten: "gluten", amendoim: "amendoim",
+      soja: "soja", peixes: "peixes", crustaceos: "crustaceos",
+      moluscos: "moluscos", gergelim: "gergelim", castanhas: "castanhas",
+      mostarda: "mostarda", aipo: "aipo",
     };
-
     const nomeNormalizado = normalizar(nome);
     const categoriasDetectadas = Object.entries(aliases)
-      .filter(([, termos]) =>
-        termos.some((termo) => normalizar(termo) === nomeNormalizado),
-      )
+      .filter(([, termos]) => termos.some((termo) => normalizar(termo) === nomeNormalizado))
       .map(([categoria]) => categoria);
 
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      // Reaproveita ingredientes já cadastrados para também corrigir vínculos antigos.
       const [insert] = await conn.execute(
         "INSERT INTO ingredientes(nome) VALUES(?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
         [nome],
       );
 
-      const restricoesAssociadas = [];
-      for (const categoria of categoriasDetectadas) {
-        const [existentes] = await conn.execute(
-          "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
-        );
-        const restriction = existentes.find(
-          (item) =>
-            normalizar(item.nome) === normalizar(nomesCanonicos[categoria]) ||
-            aliases[categoria].includes(normalizar(item.nome)),
+      // Consulta o cadastro real, incluindo todas as restrições personalizadas.
+      const [restricoesCadastradas] = await conn.execute(
+        "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+      );
+      const associadas = new Map();
+
+      for (const restricao of restricoesCadastradas) {
+        const nomeRestricao = normalizar(restricao.nome);
+        if (!nomeRestricao) continue;
+
+        // Compara palavras/frases completas: "ovo" não corresponde a "novo".
+        // Aceita também restrições compostas, como "Leite e derivados".
+        const correspondenciaDireta =
+          contemTermo(nome, restricao.nome) ||
+          contemTermo(restricao.nome, nome);
+
+        const correspondenciaPorAlias = categoriasDetectadas.some((categoria) =>
+          nomeRestricao === canonicos[categoria] ||
+          aliases[categoria].some((termo) => normalizar(termo) === nomeRestricao),
         );
 
-        let restrictionId = restriction?.id;
-        let restrictionName = restriction?.nome;
-        if (!restrictionId) {
-          const [created] = await conn.execute(
-            "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
-            [nomesCanonicos[categoria], "Alergênico identificado automaticamente no cadastro do ingrediente."],
+        if (correspondenciaDireta || correspondenciaPorAlias) {
+          await conn.execute(
+            "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
+            [insert.insertId, restricao.id],
           );
-          restrictionId = created.insertId;
-          restrictionName = nomesCanonicos[categoria];
+          associadas.set(Number(restricao.id), restricao.nome);
         }
+      }
 
+      // Mantém o catálogo padrão para alergênicos conhecidos ainda não cadastrados.
+      const nomesPadrao = {
+        leite: "Leite", ovos: "Ovos", gluten: "Glúten", amendoim: "Amendoim",
+        soja: "Soja", peixes: "Peixes", crustaceos: "Crustáceos",
+        moluscos: "Moluscos", gergelim: "Gergelim", castanhas: "Castanhas",
+        mostarda: "Mostarda", aipo: "Aipo",
+      };
+      for (const categoria of categoriasDetectadas) {
+        const equivalente = restricoesCadastradas.find((item) => {
+          const atual = normalizar(item.nome);
+          return atual === canonicos[categoria] ||
+            aliases[categoria].some((termo) => normalizar(termo) === atual);
+        });
+        if (equivalente) continue;
+
+        const nomeRestricao = nomesPadrao[categoria];
+        const [created] = await conn.execute(
+          "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
+          [nomeRestricao, "Alergênico identificado automaticamente no cadastro do ingrediente."],
+        );
         await conn.execute(
           "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-          [insert.insertId, restrictionId],
+          [insert.insertId, created.insertId],
         );
-        restricoesAssociadas.push(restrictionName);
+        associadas.set(Number(created.insertId), nomeRestricao);
       }
 
       await conn.commit();
@@ -908,16 +915,16 @@ app.post(
         id: insert.insertId,
         nome,
         existente: insert.affectedRows === 0 || insert.affectedRows === 2,
-        restricoes: restricoesAssociadas,
+        restricoes: [...associadas.values()],
       });
     } catch (error) {
       await conn.rollback();
+      console.error("[cardapio] cadastrar ingrediente e vincular restrições:", error.message);
       return res.status(error.code === "ER_DUP_ENTRY" ? 409 : 500).json({
         sucesso: false,
-        erro:
-          error.code === "ER_DUP_ENTRY"
-            ? "Ingrediente já cadastrado."
-            : "Não foi possível cadastrar o ingrediente.",
+        erro: error.code === "ER_DUP_ENTRY"
+          ? "Ingrediente já cadastrado."
+          : "Não foi possível cadastrar o ingrediente e associar suas restrições.",
       });
     } finally {
       conn.release();

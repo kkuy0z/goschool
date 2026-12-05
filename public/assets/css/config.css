@@ -1990,3 +1990,25 @@ body.admin-sidebar-enabled main.main-content {
 @media (max-width: 760px) {
   body.admin-sidebar-enabled main.main-content { width: 100%; margin-left: 0; }
 }
+
+
+/* Centralização do conteúdo principal */
+.content-wrapper {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: clamp(18px, 3vw, 40px);
+  box-sizing: border-box;
+}
+.config-tab-panel {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.config-section {
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .content-wrapper { padding-inline: 12px; }
+}

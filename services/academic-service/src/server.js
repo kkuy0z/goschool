@@ -937,7 +937,7 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
     const presencas = Number(attendanceRows[0]?.presencas || 0);
     const frequencia = totalAulas ? Number((presencas * 100 / totalAulas).toFixed(2)) : null;
     const recovery = recoveryRows[0] ? Number((Number(recoveryRows[0].nota) / Number(recoveryRows[0].nota_maxima) * 10).toFixed(2)) : null;
-    const elegivel = frequencia === null || frequencia >= config.frequenciaMinima;
+    const elegivel = frequencia !== null && frequencia >= config.frequenciaMinima;
     let efetiva = original;
     if (original !== null && recovery !== null && elegivel) {
       efetiva = config.modeloRecuperacaoParalela === "substituicao"
@@ -995,7 +995,7 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
   const notaRecuperacaoFinal = finalRows[0]
     ? Number((Number(finalRows[0].nota) / Number(finalRows[0].nota_maxima) * 10).toFixed(2))
     : null;
-  const elegivelFinal = frequenciaAnual === null || frequenciaAnual >= config.frequenciaMinima;
+  const elegivelFinal = frequenciaAnual !== null && frequenciaAnual >= config.frequenciaMinima;
   let resultadoFinal = mediaAnual;
   if (mediaAnual !== null && notaRecuperacaoFinal !== null && elegivelFinal) {
     resultadoFinal = config.modeloRecuperacaoFinal === "nota_minima"
@@ -1011,8 +1011,8 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
     resultadoFinal,
     elegivelRecuperacaoFinal: elegivelFinal,
     situacao: mediaAnual === null ? "sem_notas" :
-      (frequenciaAnual !== null && frequenciaAnual < config.frequenciaMinima ? "reprovado_frequencia" :
-      (resultadoFinal >= config.mediaMinima ? "aprovado" : (notaRecuperacaoFinal !== null ? "reprovado" : "recuperacao_final"))),
+      (frequenciaAnual === null ? "frequencia_pendente" : (frequenciaAnual < config.frequenciaMinima ? "reprovado_frequencia" :
+      (resultadoFinal >= config.mediaMinima ? "aprovado" : (notaRecuperacaoFinal !== null ? "reprovado" : "recuperacao_final")))),
   };
 }
 
@@ -1415,7 +1415,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
     }
     const anoLetivo=Number(students[0].ano_letivo);
-    const config=await loadAcademicConfig(conn, Number(aluno.turma_id), anoLetivo);
+    const config=await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
     const periods=academicPeriods(config);
     if (tipo==="paralela" && !periods.includes(periodo)) {
       await conn.rollback();
@@ -1429,7 +1429,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
     );
     const total=Number(attendance[0]?.total||0);
     const frequency=total ? Number((Number(attendance[0].presencas)*100/total).toFixed(2)) : 100;
-    if (total && frequency < config.frequenciaMinima) {
+    if (!total || frequency < config.frequenciaMinima) {
       await conn.rollback();
       return res.status(409).json({sucesso:false,erro:"Recuperação bloqueada: frequência de "+frequency.toFixed(2)+"% abaixo do mínimo de "+config.frequenciaMinima+"%."});
     }
@@ -1509,7 +1509,7 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
         media_anual:result.mediaAnual,
         resultado_final:result.resultadoFinal,
         media_minima:config.mediaMinima,
-        frequencia_percentual:result.frequenciaAnual ?? 100,
+        frequencia_percentual:result.frequenciaAnual,
         risco_recuperacao:result.situacao!=="aprovado",
         situacao:result.situacao,
         periodo_letivo:config.periodicidade,

@@ -584,8 +584,8 @@ async function testAcademic() {
   assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
 
   const [attendance] = await db.execute(
-    "SELECT presente FROM academico_frequencia WHERE aluno_id=? AND disciplina=? ORDER BY id DESC LIMIT 1",
-    [student.id, "Desenvolvimento de Sistemas"],
+    "SELECT presente FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND data_aula=? LIMIT 1",
+    [student.id, "Desenvolvimento de Sistemas", callDates[0]],
   );
   assert.equal(Number(attendance[0]?.presente), 0);
 

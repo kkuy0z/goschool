@@ -401,6 +401,22 @@ html[data-theme="escuro"] .academico-formularios.card {
   .academico-formularios.card { padding: 14px !important; }
   .academico-formularios > .academic-section-form { padding: 10px 0 !important; }
 }
+
+/* Seções recolhíveis: somente o título fica visível quando fechadas */
+.academico-formularios details:not([open]) > :not(summary) {
+  display: none !important;
+}
+.academico-formularios details > summary {
+  display: flex !important;
+  width: 100%;
+}
+.academico-formularios #cfg > .grid,
+.academico-formularios #cfg > .hint,
+.academico-formularios #cfg > h2,
+.academico-formularios #cfg > [role="status"] {
+  display: revert;
+}
+/* A configuração geral permanece como painel principal aberto. */
 </style></head><body><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

@@ -705,26 +705,45 @@ function alergênicosDetectados() {
 function atualizarPreviaAlergenicos() {
     const preview = document.getElementById('mealAllergenPreview');
     if (!preview) return;
+
     const detected = alergênicosDetectados();
+    const normalizedDetected = new Set(detected.map(normalizarTextoAlergenico));
+    const checkboxes = Array.from(document.querySelectorAll('#allergenCheckboxes input[name="alergicos"]'));
+
+    // Remove somente marcações feitas automaticamente que deixaram de ser detectadas.
+    // Opções marcadas manualmente pelo administrador são preservadas.
+    checkboxes.forEach(checkbox => {
+        const key = normalizarTextoAlergenico(checkbox.value);
+        if (checkbox.dataset.autoDetected === 'true' && !normalizedDetected.has(key)) {
+            checkbox.checked = false;
+            delete checkbox.dataset.autoDetected;
+        }
+    });
+
     preview.replaceChildren();
     if (!detected.length) {
         preview.textContent = ingredientesSelecionados().length
             ? 'Nenhum alergênico associado aos ingredientes selecionados.'
-            : 'Selecione os ingredientes para visualizar os alergênicos detectados.';
+            : 'Nenhum alergênico identificado no título ou nos ingredientes.';
         return;
     }
+
     const title = document.createElement('strong');
-    title.textContent = 'Alergênicos identificados:';
+    title.textContent = 'Alergênicos identificados e selecionados automaticamente:';
     preview.append(title);
+
     detected.forEach(name => {
         const tag = document.createElement('span');
         tag.className = 'tag tag-amber';
         tag.textContent = name;
-        tag.style.margin = '4px';
         preview.append(tag);
-        const checkbox = Array.from(document.querySelectorAll('input[name="alergicos"]'))
-            .find(input => input.value.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
-        if (checkbox) checkbox.checked = true;
+
+        const key = normalizarTextoAlergenico(name);
+        const checkbox = checkboxes.find(input => normalizarTextoAlergenico(input.value) === key);
+        if (checkbox) {
+            checkbox.checked = true;
+            checkbox.dataset.autoDetected = 'true';
+        }
     });
 }
 

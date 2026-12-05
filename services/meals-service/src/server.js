@@ -186,6 +186,12 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
   return resultado;
 }
 
+const HORARIOS_CARDAPIO = { cafe_manha: '09:30', almoco: '11:25', lanche: '15:30' };
+
+function horarioDaCategoria(categoria) {
+  return HORARIOS_CARDAPIO[categoria] || null;
+}
+
 function normalizarRefeicao(row) {
   let alergicos = row.alergicos;
   if (typeof alergicos === "string") {
@@ -202,7 +208,7 @@ function normalizarRefeicao(row) {
     proteina: row.proteina === null ? null : Number(row.proteina),
     carboidrato: row.carboidrato === null ? null : Number(row.carboidrato),
     alergicos: Array.isArray(alergicos) ? alergicos : [],
-    horario: row.horario ? String(row.horario).slice(0, 5) : null,
+    horario: horarioDaCategoria(row.categoria),
   };
 }
 
@@ -281,7 +287,7 @@ function valoresRefeicao(body, userId) {
     String(body.descricao || "").trim() || null,
     body.categoria,
     body.dia_semana || null,
-    body.horario || null,
+    horarioDaCategoria(body.categoria),
     body.calorias === "" || body.calorias == null
       ? null
       : Number(body.calorias),
@@ -642,7 +648,7 @@ app.post(
             lanche: "lanche",
           }[normalizarCabecalhoImportacao(get(row, "categoria"))] || "",
         dia_semana: normalizeDay(get(row, "dia_semana")),
-        horario: String(get(row, "horario") || "").trim(),
+        horario: horarioDaCategoria(\n          { cafe: "cafe_manha", cafedamanha: "cafe_manha", cafeamanha: "cafe_manha", almoco: "almoco", lanche: "lanche" }[normalizarCabecalhoImportacao(get(row, "categoria"))] || "",\n        ),
         descricao: String(get(row, "descricao") || "").trim(),
         calorias: get(row, "calorias"),
         proteina: get(row, "proteina"),

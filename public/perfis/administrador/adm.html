@@ -585,10 +585,10 @@
             carregarUsuariosRecentes(),
           ]);
 
-          if (status && !status.dataset.kpiErrors) {
-            status.textContent = "Painel atualizado com os dados disponíveis.";
-          } else if (status) {
+          if (status && status.dataset.kpiErrors) {
             status.textContent = `Painel atualizado parcialmente. ${status.dataset.kpiErrors}`;
+          } else if (status) {
+            status.textContent = "";
           }
         } finally {
           dashboardLoading = false;

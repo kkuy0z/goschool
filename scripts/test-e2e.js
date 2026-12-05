@@ -491,14 +491,45 @@ async function testAcademic() {
   expectStatus(notice, 201, "Acadêmico: publicar aviso");
   assert.equal(Number(notice.data.destinatarios), 1);
 
-  const call = await api("POST", "/api/academico/chamada", teacher, {
-    turmaId,
+  const callDates = [0, 1, 2, 3].map((daysAgo) =>
+    new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10)
+  );
+  for (let index = 0; index < callDates.length; index += 1) {
+    const call = await api("POST", "/api/academico/chamada", teacher, {
+      turmaId,
+      disciplina: "Desenvolvimento de Sistemas",
+      periodoLetivo: "1º bimestre",
+      data: callDates[index],
+      presencas: [{ alunoId: student.id, presente: index !== 0 }],
+    });
+    expectStatus(call, 200, "Acadêmico: registrar chamada " + (index + 1));
+  }
+
+  const evaluation = await api("POST", "/api/academico/lancamentos", teacher, {
+    alunoId: student.id,
     disciplina: "Desenvolvimento de Sistemas",
     periodoLetivo: "1º bimestre",
-    data: new Date().toISOString().slice(0, 10),
-    presencas: [{ alunoId: student.id, presente: false }],
+    avaliacao: {
+      descricao: "Avaliação ponderada CI",
+      nota: 4,
+      notaMaxima: 10,
+      peso: 1,
+      data: callDates[0],
+    },
   });
-  expectStatus(call, 200, "Acadêmico: registrar chamada");
+  expectStatus(evaluation, 201, "Acadêmico: registrar avaliação ponderada");
+  assert.equal(Number(evaluation.data.frequenciaPercentual), 75);
+
+  const parallelRecovery = await api("POST", "/api/academico/recuperacoes", teacher, {
+    alunoId: student.id,
+    disciplina: "Desenvolvimento de Sistemas",
+    tipo: "paralela",
+    periodoLetivo: "1º bimestre",
+    nota: 8,
+    notaMaxima: 10,
+  });
+  expectStatus(parallelRecovery, 201, "Acadêmico: registrar recuperação paralela");
+  assert.equal(Number(parallelRecovery.data.resultado.periodos[0].media), 8);
 
   const deadline = Date.now() + 15000;
   let absenceNotification = false;
@@ -545,6 +576,11 @@ async function testAcademic() {
 
   const panel = await timedApi("GET", "/api/academico/painel-aluno", student, undefined, 1500, "RNF20 painel acadêmico");
   expectStatus(panel, 200, "Acadêmico: painel do aluno");
+  const subjectResult = panel.data.desempenho.find((item) => item.disciplina === "Desenvolvimento de Sistemas");
+  assert.ok(subjectResult, "Painel deve retornar o desempenho da disciplina");
+  assert.equal(Number(subjectResult.media_anual), 8, "Recuperação paralela deve compor a média anual");
+  assert.equal(Number(subjectResult.frequencia_percentual), 75);
+  assert.ok(panel.data.recuperacoes.some((item) => item.tipo === "paralela"));
   assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
 
   const [attendance] = await db.execute(

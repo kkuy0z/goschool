@@ -73,4 +73,18 @@ A especificação OpenAPI está em [docs/api/openapi.json](docs/api/openapi.json
 
 ## Implantação
 
-O Render ainda não está configurado para a nova topologia. Antes da implantação, consulte [services/README.md](services/README.md) e configure os dez serviços HTTP e os quatro Background Workers, mantendo o Gateway como única entrada pública.
+A implantação atual no Render utiliza cinco Web Services vinculados à branch `main`:
+
+| Serviço Render | Comando de inicialização | Componentes |
+|---|---|---|
+| `goschool` | `npm run start --workspace=gateway` | Gateway e PWA |
+| `goschool-auth` | `npm run start --workspace=auth-service` | Autenticação e sessão |
+| `goschool-core` | `npm run start:production --workspace=users-service` | Usuários, notificações, reservas, configurações, privacidade e worker Outbox |
+| `goschool-academic` | `npm run start:production --workspace=academic-service` | Serviço acadêmico e worker de chamadas |
+| `goschool-operations` | `npm run start:production --workspace=operations-service` | Cardápio, operações e workers de importação |
+
+Os dez domínios HTTP continuam separados no código. Em produção, os serviços Core, Academic e Operations agrupam esses domínios e iniciam os quatro workers por meio dos scripts `start:production`; não são necessários quatro Background Workers adicionais.
+
+Todos os serviços usam `npm ci` como comando de build. O Gateway deve ser o ponto de entrada da aplicação e receber as URLs dos serviços configuradas no ambiente. **A configuração atual do Render ainda mantém os cinco serviços como Web Services com endereços públicos e listas de IP abertas.** As rotas internas continuam protegidas por autenticação, mas isso não equivale a uma rede privada. A restrição de acesso público aos quatro serviços internos permanece como hardening de infraestrutura pendente.
+
+Antes de considerar uma versão pronta para produção, confirme os deploys como `live`, a saúde dos serviços, as variáveis de ambiente e o acesso de rede entre Gateway e serviços internos. O teste `npm run test:groups` valida localmente a topologia agrupada de cinco processos.

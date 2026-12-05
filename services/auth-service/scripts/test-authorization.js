@@ -198,6 +198,25 @@ async function testAuthorization(users) {
   const studentToken = tokenFor(users.aluno);
   const teacherToken = tokenFor(users.professor);
 
+  const dedPath = "/api/ded/importacoes/999999/excel";
+  const dedDirect = `http://${HOST}:4007${dedPath}`;
+  const dedGateway = `http://${HOST}:3000${dedPath}`;
+  for (const base of [dedDirect, dedGateway]) {
+    const teacherResponse = await request(base, teacherToken);
+    assert.equal(
+      teacherResponse.status,
+      404,
+      "Professor deve passar pela autorização do DED antes da consulta do arquivo inexistente",
+    );
+    const adminResponse = await request(base, tokenFor(users.adm));
+    assert.equal(
+      adminResponse.status,
+      403,
+      "Administrador não deve acessar importações do DED",
+    );
+  }
+  process.stdout.write("[PASS] DED: acesso exclusivo de professor no serviço e Gateway\\n");
+
   for (const route of protectedRoutes) {
     const direct = `http://${HOST}:${route.port}${route.path}`;
     const anonymous = await request(direct);

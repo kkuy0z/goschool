@@ -3753,3 +3753,138 @@ html[data-theme="escuro"] .empty-state-action:hover {
   width: 100%;
   text-align: center;
 }
+
+
+/* Refinamento do modal de edição: mais área útil, respiro e hierarquia visual. */
+.meal-edit-box {
+  width: min(1080px, calc(100vw - 48px)) !important;
+  max-width: 1080px !important;
+  max-height: min(94dvh, 980px) !important;
+  border: 1px solid #d7e3ed;
+  border-radius: 20px;
+  box-shadow: 0 28px 90px rgb(8 28 52 / 28%);
+}
+.meal-edit-box > .modal-header {
+  padding: 22px 30px !important;
+  background: linear-gradient(135deg, #ffffff 0%, #f4f9fd 100%);
+}
+.meal-edit-box > .modal-header h2 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+.meal-edit-box > .modal-header .modal-text {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.meal-edit-content {
+  padding: 26px 30px 30px !important;
+  background: #f8fafc;
+}
+.meal-edit-content #mealForm {
+  gap: 20px !important;
+}
+.meal-edit-content #mealForm > .form-row {
+  gap: 18px 22px !important;
+}
+.meal-edit-content #mealForm .form-group {
+  gap: 8px;
+}
+.meal-edit-content #mealForm .form-label {
+  font-size: 13px !important;
+}
+.meal-edit-content #mealForm .form-input,
+.meal-edit-content #mealForm .form-select {
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 9px;
+  font-size: 13.5px;
+}
+.meal-edit-content #mealForm #mealDescricao {
+  min-height: 84px;
+  height: 84px;
+  padding: 11px 13px;
+}
+.meal-edit-content #mealForm .meal-extra-fields {
+  border-color: #d7e3ed;
+  border-radius: 12px;
+  background: #fff;
+}
+.meal-edit-content #mealForm .meal-extra-fields > summary {
+  padding: 13px 16px;
+  font-size: 13px;
+}
+.meal-edit-content #mealForm .meal-extra-content {
+  gap: 18px 22px !important;
+  padding: 12px 16px 18px !important;
+}
+.meal-edit-content #mealForm .allergen-checkboxes {
+  gap: 10px;
+  padding: 16px;
+  border-radius: 11px;
+  background: #fff;
+}
+.meal-edit-content #mealForm .allergen-checkboxes label {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+.meal-edit-content #mealForm #mealAllergenPreview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #d8e8f4;
+  border-radius: 10px;
+  background: #f0f7fc;
+  line-height: 1.5;
+}
+.meal-edit-content #mealForm #mealAllergenPreview strong {
+  flex-basis: 100%;
+  color: #17466c;
+  font-size: 12px;
+}
+.meal-edit-content #mealForm #mealAllergenPreview .tag {
+  margin: 0;
+}
+.meal-edit-content #mealForm .form-actions {
+  gap: 12px;
+  padding-top: 16px;
+}
+.meal-edit-content #mealForm .form-actions button {
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 9px;
+}
+html[data-theme="escuro"] .meal-edit-content {
+  background: #0f172a;
+}
+html[data-theme="escuro"] .meal-edit-content #mealForm .meal-extra-fields,
+html[data-theme="escuro"] .meal-edit-content #mealForm .allergen-checkboxes {
+  background: #1e293b;
+  border-color: #334155;
+}
+html[data-theme="escuro"] .meal-edit-content #mealForm #mealAllergenPreview {
+  background: #172b40;
+  border-color: #31516c;
+}
+html[data-theme="escuro"] .meal-edit-content #mealForm #mealAllergenPreview strong {
+  color: #bfdbfe;
+}
+@media (max-width: 760px) {
+  .meal-edit-box {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    border-radius: 14px;
+  }
+  .meal-edit-box > .modal-header {
+    padding: 16px 18px !important;
+  }
+  .meal-edit-content {
+    padding: 18px !important;
+  }
+  .meal-edit-content #mealForm > .form-row,
+  .meal-edit-content #mealForm .meal-extra-content {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

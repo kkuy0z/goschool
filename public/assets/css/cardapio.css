@@ -3402,3 +3402,62 @@ html[data-theme="escuro"] .admin-manage-modal #adminRestrictionsList .meal-list-
     min-height: 0;
   }
 }
+
+/* Ações dos cards de refeição: separação consistente em todas as visualizações */
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.card-actions > .btn-edit {
+  border-color: #0e8fc7;
+  background: #0e8fc7;
+  color: #fff;
+}
+
+.card-actions > .btn-edit:hover {
+  border-color: #0a6d99;
+  background: #0a6d99;
+}
+
+.card-actions > .btn-danger {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #b42318;
+}
+
+.card-actions > .btn-danger:hover {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+@media (max-width: 480px) {
+  .card-actions {
+    gap: 8px;
+  }
+
+  .card-actions > button {
+    flex: 1 1 auto;
+  }
+}
+

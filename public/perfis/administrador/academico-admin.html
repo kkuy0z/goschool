@@ -1,199 +1,139 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoSchool | Acadêmico</title><link rel="stylesheet" href="/perfis/administrador/css/adm.css"><link rel="stylesheet" href="/assets/css/global-theme.css?v=2"><link rel="stylesheet" href="/assets/css/sidebar-theme.css"><link rel="stylesheet" href="/assets/css/admin-sidebar.css?v=3"><script src="/auth.js"></script><script src="/theme.js"></script><style>
-.wrap{max-width:1050px;margin:auto;padding:28px}.card{background:var(--surface,#fff);border:1px solid var(--border,#ddd);border-radius:14px;padding:22px;margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}label{display:grid;gap:6px;font-weight:600;font-size:14px}input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}button{padding:11px 18px;border:0;border-radius:8px;background:#1261a0;color:white;font-weight:700;cursor:pointer}.hint{color:#64748b;font-size:13px}
-
-html[data-theme="escuro"]{color-scheme:dark}html[data-theme="claro"]{color-scheme:light}
-body{margin:0;background:var(--gs-bg,#101820);color:var(--gs-text-primary,#f4f7fb);font-family:system-ui,sans-serif}
-.wrap{width:min(100% - 32px,1180px);max-width:1180px;padding:clamp(16px,3vw,32px);box-sizing:border-box}
-h1{font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.2;margin:.55em 0}
-h2{font-size:clamp(1.1rem,2vw,1.35rem);margin-top:0}
-.card{background:var(--gs-surface,#182430);border-color:var(--gs-border,#334155);box-shadow:0 8px 24px #0002}
-input,select,textarea{background:var(--gs-surface,#182430);color:inherit;border-color:var(--gs-border,#334155);box-sizing:border-box;max-width:100%}
-button{min-height:42px}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--gs-accent,#60a5fa);outline-offset:2px}
-@media(max-width:700px){.wrap{width:100%;padding:16px}.card{padding:16px;margin:14px 0}.grid{grid-template-columns:1fr}}
-\n.academico-formularios{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px;margin-top:18px}.academico-formularios>.card{min-width:0;margin:0!important}.academico-formularios .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.academico-formularios form>label{margin-top:14px}.academico-formularios form>.grid{margin-top:14px}.academico-formularios form>button{margin-top:16px}.academico-formularios form>.hint{line-height:1.5}\n@media(max-width:900px){.academico-formularios{grid-template-columns:1fr}.academico-formularios .grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}\n@media(max-width:560px){.academico-formularios .grid{grid-template-columns:1fr}}\n</style><style id="goschool-module-identity">
-:root{--module-bg:var(--gs-background,#f4f9fd);--module-surface:var(--gs-surface,#fff);--module-text:var(--gs-text-primary,#0b2341);--module-muted:var(--gs-text-secondary,#4a607a);--module-border:var(--gs-border,#cbe8f8);--module-blue:#0e8fc7;--module-blue-soft:#e6f5fd}
-html[data-theme="escuro"]{--module-bg:#0f172a;--module-surface:#1e293b;--module-text:#f8fafc;--module-muted:#94a3b8;--module-border:#334155;--module-blue:#38b6ff;--module-blue-soft:#1e3a5f}
-body{margin:0!important;background:var(--module-bg)!important;color:var(--module-text)!important;font-family:"Open Sans",system-ui,sans-serif!important;line-height:1.5}
-body.admin-sidebar-enabled>main.wrap{width:calc(100% - 256px);max-width:none;margin:0 0 0 256px;padding:0 28px 42px;box-sizing:border-box}
-.wrap>header,.wrap>.top{margin:0 -28px 26px;padding:24px 28px;background:linear-gradient(90deg,#0b6994,#0e7eb0);border-bottom:3px solid #38b6ff;color:#fff}
-.wrap>header h1,.wrap>.top h1{margin:0;font-family:"League Spartan",system-ui,sans-serif;font-size:clamp(23px,2.4vw,30px);font-weight:800;color:#fff}
-.wrap>header p,.wrap>.top p{margin:6px 0 0;color:#e6f5fd}
-.wrap>header a,.wrap>.top a{color:#fff}
-.panel,.card{background:var(--module-surface)!important;color:var(--module-text)!important;border:1px solid var(--module-border)!important;border-radius:12px!important;padding:22px!important;margin:0 0 22px!important;box-shadow:0 2px 8px rgb(11 35 65 / 6%)}
-.panel h2,.card h2{font-family:"League Spartan",system-ui,sans-serif;font-size:21px;color:var(--module-text);margin:0 0 18px}
-.panel p,.card p{color:var(--module-muted)}
-label{color:var(--module-text)}
-input,select,textarea{width:100%;min-width:0;background:var(--module-surface)!important;color:var(--module-text)!important;border:1px solid var(--module-border)!important;border-radius:8px;padding:11px 12px;font:inherit;box-sizing:border-box}
-button,.btn-primary{background:#0e8fc7!important;color:#fff!important;border:1px solid #0e8fc7!important;border-radius:8px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}
-button:hover:not(:disabled){background:#0a6d99!important}
-table{width:100%;border-collapse:collapse;color:var(--module-text)}
-th{background:var(--module-blue-soft);color:var(--module-text);font-weight:700}
-th,td{padding:12px 14px;border-bottom:1px solid var(--module-border);text-align:left}
-.table-wrap,.table-responsive{width:100%;max-width:100%;overflow-x:auto}
-a{color:var(--module-blue)}
-.status,[role=status]{color:var(--module-muted)}
-@media(max-width:760px){body.admin-sidebar-enabled>main.wrap{width:100%;margin:0;padding:0 16px 28px}.wrap>header,.wrap>.top{margin:0 -16px 18px;padding:70px 16px 20px}.panel,.card{padding:16px!important;margin-bottom:16px!important}.grid{grid-template-columns:1fr}.top{display:block}.top>a:last-child{display:inline-block;margin-top:8px}form{display:grid;grid-template-columns:1fr}label{min-width:0}table{min-width:560px}}
-</style><style id="reservas-visual-identity">
-/* Identidade visual alinhada à página Reservas */
-:root{--rv-bg:#edf6fc;--rv-card:#fff;--rv-text:#183653;--rv-muted:#6b8298;--rv-border:#dbeaf5;--rv-blue:#078ac4;--rv-soft:#f0f8fd}
-html[data-theme="escuro"]{--rv-bg:#0b0f14;--rv-card:#151b23;--rv-text:#f1f5f9;--rv-muted:#aebccc;--rv-border:#303b49;--rv-blue:#38a9df;--rv-soft:#202a36}
-body{margin:0!important;padding:0!important;display:block!important;min-height:100vh;background:var(--rv-bg)!important;color:var(--rv-text)!important;font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;backdrop-filter:none!important}
-body.admin-sidebar-enabled>main.wrap{width:100%!important;max-width:none!important;margin:0!important;padding:0 24px 42px!important;box-sizing:border-box}
-body:before{content:"";display:block;height:54px;background:#087da9;border-bottom:3px solid #42b9e8}
-.admin-shared-sidebar,.admin-sidebar-toggle,.admin-sidebar-overlay{display:none!important}
-.wrap>header,.wrap>.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:12px 0 22px!important;padding:16px 20px!important;background:var(--rv-card)!important;color:var(--rv-text)!important;border:1px solid var(--rv-border)!important;border-radius:16px!important;box-shadow:0 5px 22px #16456a0a!important}
-.wrap>header h1,.wrap>.top h1{margin:0!important;font-size:1.1rem!important;font-weight:750!important;color:var(--rv-text)!important}
-.wrap>header p,.wrap>.top p{margin:5px 0 0!important;color:var(--rv-muted)!important;font-size:.88rem}
-.wrap>header a,.wrap>.top a{color:var(--rv-blue)!important}
-.wrap>h1{margin:12px 0 4px!important;padding:16px 20px 0;background:var(--rv-card);border:1px solid var(--rv-border);border-bottom:0;border-radius:16px 16px 0 0;font-size:1.1rem!important;color:var(--rv-text)!important}
-.wrap>h1+p{margin:0 0 22px!important;padding:0 20px 16px;background:var(--rv-card);border:1px solid var(--rv-border);border-top:0;border-radius:0 0 16px 16px;color:var(--rv-muted)!important;font-size:.88rem}
-.panel,.card{margin:0 0 18px!important;padding:20px!important;background:var(--rv-card)!important;color:var(--rv-text)!important;border:1px solid var(--rv-border)!important;border-radius:16px!important;box-shadow:0 7px 22px #174b7009!important}
-.panel h2,.card h2{margin:0 0 16px!important;font-size:1.02rem!important;color:var(--rv-text)!important}
-.panel p,.card p{color:var(--rv-muted)}
-label{color:var(--rv-text)!important;font-weight:500}
-input,select,textarea{width:100%;min-width:0;box-sizing:border-box;background:var(--rv-card)!important;color:var(--rv-text)!important;border:1px solid var(--rv-border)!important;border-radius:8px!important;padding:10px 12px!important;font:inherit}
-button,.btn-primary{background:var(--rv-blue)!important;color:#fff!important;border:1px solid var(--rv-blue)!important;border-radius:9px!important;padding:10px 15px!important;font:inherit;font-weight:700;cursor:pointer}
-button:hover:not(:disabled){filter:brightness(.94)}
-button:disabled{opacity:.55}
-table{width:100%;border-collapse:separate!important;border-spacing:0;color:var(--rv-text)!important}
-th{padding:12px 14px!important;text-align:left;background:var(--rv-soft)!important;color:var(--rv-muted)!important;font-size:.78rem;font-weight:750;text-transform:uppercase;letter-spacing:.035em;border-bottom:1px solid var(--rv-border)!important}
-td{padding:14px!important;color:var(--rv-text)!important;border-bottom:1px solid var(--rv-border)!important}
-tbody tr:last-child td{border-bottom:0!important}
-.table-wrap, .table-responsive, .panel>div[style*="overflow"]{width:100%;max-width:100%;overflow-x:auto}
-a{color:var(--rv-blue)}
-.status,[role=status],.hint,.muted{color:var(--rv-muted)!important}
-@media(max-width:760px){body.admin-sidebar-enabled>main.wrap{padding:0 12px 28px!important}.wrap>header,.wrap>.top{margin:8px 0 16px!important;padding:14px!important}.panel,.card{padding:16px!important}.wrap>header,.wrap>.top{display:block}.wrap>header a:last-child,.wrap>.top a:last-child{display:inline-block;margin-top:8px}form,.grid{grid-template-columns:1fr!important}form{display:grid}table{min-width:560px}}
-</style><style id="academico-duas-colunas">
-.academico-formularios{
-  display:grid!important;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  align-items:start;
-  gap:20px;
-  width:100%;
-  margin:20px 0 0;
+<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoSchool | Acadêmico</title><link rel="stylesheet" href="/perfis/administrador/css/adm.css"><link rel="stylesheet" href="/assets/css/global-theme.css?v=2"><link rel="stylesheet" href="/assets/css/sidebar-theme.css"><link rel="stylesheet" href="/assets/css/admin-sidebar.css?v=3"><script src="/auth.js"></script><script src="/theme.js"></script><style id="academico-admin-visual">
+:root {
+  --academic-bg: #edf6fc;
+  --academic-surface: #ffffff;
+  --academic-text: #183653;
+  --academic-muted: #6b8298;
+  --academic-border: #dbeaf5;
+  --academic-blue: #078ac4;
+  --academic-blue-hover: #066f9e;
+  --academic-soft: #f0f8fd;
 }
-.academico-formularios>form.card{
-  display:flex;
-  flex-direction:column;
-  min-width:0;
-  width:100%;
-  margin:0!important;
-  box-sizing:border-box;
+html[data-theme="escuro"] {
+  color-scheme: dark;
+  --academic-bg: #0b1220;
+  --academic-surface: #151b23;
+  --academic-text: #f1f5f9;
+  --academic-muted: #aebccc;
+  --academic-border: #303b49;
+  --academic-blue: #38a9df;
+  --academic-blue-hover: #238fc2;
+  --academic-soft: #202a36;
 }
-.academico-formularios .grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:14px;
-}
-@media(max-width:900px){
-  .academico-formularios{grid-template-columns:minmax(0,1fr)!important}
-}
-@media(max-width:560px){
-  .academico-formularios .grid{grid-template-columns:minmax(0,1fr)}
-}
-<style id="academico-admin-layout-fix">
-/* Reorganização do painel de configuração acadêmica */
-body.admin-sidebar-enabled {
+html[data-theme="claro"] { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
   min-height: 100vh;
   margin: 0 !important;
   padding: 0 !important;
   display: block !important;
-  background: var(--rv-bg, #edf6fc) !important;
-  color: var(--rv-text, #183653) !important;
+  background: var(--academic-bg) !important;
+  color: var(--academic-text) !important;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  line-height: 1.5;
+}
+body::before {
+  content: "";
+  display: block;
+  height: 54px;
+  background: #087da9;
+  border-bottom: 3px solid #42b9e8;
 }
 body.admin-sidebar-enabled > main.wrap {
-  display: block;
-  width: min(100% - 48px, 1280px) !important;
-  max-width: 1280px !important;
+  width: min(100% - 48px, 1180px) !important;
+  max-width: 1180px !important;
   margin: 0 auto !important;
-  padding: 30px 0 48px !important;
-  box-sizing: border-box;
+  padding: 28px 0 48px !important;
 }
-body.admin-sidebar-enabled > main.wrap > a:first-child {
+main.wrap > a:first-child {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 18px;
-  color: var(--rv-blue, #078ac4) !important;
+  color: var(--academic-blue) !important;
   font-size: .9rem;
   font-weight: 650;
   text-decoration: none;
 }
-body.admin-sidebar-enabled > main.wrap > a:first-child:hover {
-  text-decoration: underline;
-}
-body.admin-sidebar-enabled > main.wrap > h1 {
+main.wrap > a:first-child:hover { text-decoration: underline; }
+main.wrap > h1 {
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: 0 !important;
   background: transparent !important;
-  color: var(--rv-text, #183653) !important;
+  color: var(--academic-text) !important;
   font-size: clamp(1.7rem, 3vw, 2.2rem) !important;
   font-weight: 800;
   line-height: 1.2;
 }
-body.admin-sidebar-enabled > main.wrap > h1 + p {
-  margin: 8px 0 26px !important;
+main.wrap > h1 + p {
+  margin: 8px 0 24px !important;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: 0 !important;
   background: transparent !important;
-  color: var(--rv-muted, #6b8298) !important;
+  color: var(--academic-muted) !important;
   font-size: .95rem;
   line-height: 1.6;
 }
-.academico-formularios {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+.academico-formularios.card {
+  display: flex !important;
+  flex-direction: column !important;
   align-items: stretch !important;
-  gap: 22px !important;
+  gap: 0 !important;
   width: 100%;
   margin: 0 !important;
-}
-.academico-formularios > form.card {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-width: 0;
-  width: 100%;
-  margin: 0 !important;
-  padding: 24px !important;
-  box-sizing: border-box;
-  border: 1px solid var(--rv-border, #dbeaf5) !important;
+  padding: 26px !important;
+  border: 1px solid var(--academic-border) !important;
   border-radius: 16px !important;
-  background: var(--rv-card, #fff) !important;
-  box-shadow: 0 6px 24px rgb(22 69 106 / 7%) !important;
+  background: var(--academic-surface) !important;
+  box-shadow: 0 7px 22px rgb(23 75 112 / 7%) !important;
 }
-.academico-formularios > form.card h2 {
+.academico-formularios > .academic-section-form {
+  display: block !important;
+  width: 100%;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 22px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.academico-formularios > .academic-section-form:first-child { padding-top: 0 !important; }
+.academico-formularios > .academic-section-form:last-child { padding-bottom: 0 !important; }
+.academico-formularios > .academic-section-form + .academic-section-form {
+  border-top: 1px solid var(--academic-border) !important;
+}
+.academico-formularios h2 {
   margin: 0 0 8px !important;
-  color: var(--rv-text, #183653) !important;
-  font-size: 1.12rem !important;
+  color: var(--academic-text) !important;
+  font-size: 1.08rem !important;
   font-weight: 750;
-  line-height: 1.3;
+  line-height: 1.35;
 }
-.academico-formularios > form.card > .hint {
-  margin: 0 0 16px;
-  color: var(--rv-muted, #6b8298) !important;
-  font-size: .85rem;
-  line-height: 1.55;
+.academico-formularios .hint,
+.academico-formularios p:not([role="status"]) {
+  color: var(--academic-muted) !important;
+  font-size: .88rem;
+  line-height: 1.6;
 }
+.academico-formularios .hint { margin: 0 0 16px; }
 .academico-formularios .grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 16px !important;
-  margin: 12px 0 16px;
+  margin: 14px 0 16px;
 }
-.academico-formularios form > label {
+.academico-formularios label {
   display: grid;
   gap: 7px;
   min-width: 0;
-  margin: 0 0 15px;
-  color: var(--rv-text, #183653) !important;
+  margin: 0 0 14px;
+  color: var(--academic-text) !important;
   font-size: .88rem;
   font-weight: 650;
 }
+.academico-formularios .grid label { margin: 0; }
 .academico-formularios input,
 .academico-formularios select,
 .academico-formularios textarea {
@@ -203,112 +143,117 @@ body.admin-sidebar-enabled > main.wrap > h1 + p {
   max-width: 100%;
   min-height: 42px;
   padding: 10px 12px !important;
-  box-sizing: border-box;
-  border: 1px solid var(--rv-border, #dbeaf5) !important;
+  border: 1px solid var(--academic-border) !important;
   border-radius: 9px !important;
-  background: var(--rv-card, #fff) !important;
-  color: var(--rv-text, #183653) !important;
+  background: var(--academic-surface) !important;
+  color: var(--academic-text) !important;
   font: inherit;
   font-size: .9rem;
+  transition: border-color .16s ease, box-shadow .16s ease;
 }
 .academico-formularios textarea {
-  min-height: 94px;
+  min-height: 96px;
   resize: vertical;
   line-height: 1.5;
 }
 .academico-formularios input:focus,
 .academico-formularios select:focus,
 .academico-formularios textarea:focus {
-  outline: 2px solid var(--rv-blue, #078ac4);
-  outline-offset: 2px;
+  outline: none;
+  border-color: var(--academic-blue) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--academic-blue) 16%, transparent);
 }
-.academico-formularios form > button {
-  align-self: flex-start;
+.academico-formularios input:disabled,
+.academico-formularios select:disabled { opacity: .7; cursor: not-allowed; }
+.academico-formularios button {
   min-height: 42px;
-  margin: 2px 0 10px !important;
-  padding: 10px 18px !important;
-  border: 1px solid var(--rv-blue, #078ac4) !important;
+  margin: 4px 8px 8px 0 !important;
+  padding: 10px 17px !important;
+  border: 1px solid var(--academic-blue) !important;
   border-radius: 9px !important;
-  background: var(--rv-blue, #078ac4) !important;
+  background: var(--academic-blue) !important;
   color: #fff !important;
+  font: inherit;
   font-size: .9rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background .16s ease, transform .16s ease, filter .16s ease;
 }
-.academico-formularios form > button:hover {
-  filter: brightness(.94);
+.academico-formularios button:hover:not(:disabled) {
+  background: var(--academic-blue-hover) !important;
 }
-.academico-formularios form > [role="status"] {
+.academico-formularios button:active:not(:disabled) { transform: translateY(1px); }
+.academico-formularios button:focus-visible,
+main.wrap > a:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--academic-blue) 35%, transparent);
+  outline-offset: 3px;
+}
+.academico-formularios [role="status"] {
   min-height: 1.4em;
-  margin: 4px 0 0;
-  color: var(--rv-muted, #6b8298) !important;
+  margin: 6px 0 0;
+  color: var(--academic-muted) !important;
   font-size: .86rem;
   line-height: 1.5;
 }
-html[data-theme="escuro"] .academico-formularios > form.card {
-  background: #151b23 !important;
-  border-color: #303b49 !important;
+.academico-formularios [role="status"]:empty { display: none; }
+.academico-formularios .optional {
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--academic-border);
 }
-html[data-theme="escuro"] .academico-formularios input,
-html[data-theme="escuro"] .academico-formularios select,
-html[data-theme="escuro"] .academico-formularios textarea {
-  background: #151b23 !important;
-  border-color: #303b49 !important;
-  color: #f1f5f9 !important;
+.academico-formularios .optional summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  color: var(--academic-blue) !important;
+  font-size: .9rem;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
 }
-@media (max-width: 960px) {
+.academico-formularios .optional summary::-webkit-details-marker { display: none; }
+.academico-formularios .optional summary::before {
+  content: "+";
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 1px solid var(--academic-border);
+  border-radius: 7px;
+  font-size: 1rem;
+  line-height: 1;
+}
+.academico-formularios .optional[open] summary::before { content: "−"; }
+.academico-formularios .optional[open] summary { margin-bottom: 14px; }
+.academico-formularios .optional > .grid { margin-top: 12px; }
+.academico-formularios .optional > .hint { margin: 8px 0 14px; }
+html[data-theme="escuro"] .academico-formularios.card {
+  background: var(--academic-surface) !important;
+  border-color: var(--academic-border) !important;
+}
+@media (max-width: 760px) {
   body.admin-sidebar-enabled > main.wrap {
-    width: min(100% - 36px, 760px) !important;
-    padding-top: 24px !important;
+    width: min(100% - 32px, 680px) !important;
+    padding: 22px 0 36px !important;
   }
-  .academico-formularios {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 18px !important;
-  }
+  .academico-formularios.card { padding: 20px !important; }
 }
 @media (max-width: 560px) {
   body.admin-sidebar-enabled > main.wrap {
-    width: 100% !important;
-    padding: 20px 14px 32px !important;
+    width: calc(100% - 28px) !important;
+    padding: 18px 0 30px !important;
   }
-  body.admin-sidebar-enabled > main.wrap > h1 + p {
-    margin-bottom: 20px !important;
-  }
-  .academico-formularios > form.card {
-    padding: 18px !important;
-  }
-  .academico-formularios .grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 12px !important;
-  }
-  .academico-formularios form > button {
-    width: 100%;
-  }
+  main.wrap > h1 { font-size: 1.65rem !important; }
+  .academico-formularios.card { padding: 16px !important; border-radius: 13px !important; }
+  .academico-formularios > .academic-section-form { padding: 18px 0 !important; }
+  .academico-formularios .grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
+  .academico-formularios button { width: 100%; margin-right: 0 !important; }
 }
-</style></style><style id="academic-collapsible-sections">
-.academico-formularios .optional{grid-column:1/-1;margin-top:14px;padding:14px 0 0;border-top:1px solid var(--rv-border,#dbeaf5)}
-.academico-formularios .optional summary{display:flex;align-items:center;gap:10px;min-height:24px;color:var(--rv-blue,#078ac4);font-size:.9rem;font-weight:750;cursor:pointer;list-style:none}
-.academico-formularios .optional summary::-webkit-details-marker{display:none}
-.academico-formularios .optional summary::before{content:"+";display:inline-grid;place-items:center;width:23px;height:23px;border:1px solid var(--rv-border,#dbeaf5);border-radius:7px;font-size:1rem;line-height:1}
-.academico-formularios .optional[open] summary::before{content:"−"}
-.academico-formularios .optional[open] summary{margin-bottom:12px}
-.academico-formularios .optional>.grid{margin-top:10px}
-.academico-formularios .optional>.hint{margin:8px 0 12px}
-html[data-theme="escuro"] .academico-formularios .optional{border-color:#303b49}
-html[data-theme="escuro"] .academico-formularios .optional summary{color:#7dd3fc}
-html[data-theme="escuro"] .academico-formularios .optional summary::before{border-color:#475569}
-@media(max-width:560px){.academico-formularios .optional{padding-top:12px}}
-</style>
-<style id="academico-painel-unico">
-.academico-formularios.card{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:100%;margin:0!important;padding:24px!important;border:1px solid var(--rv-border,#dbeaf5)!important;border-radius:16px!important;background:var(--rv-card,#fff)!important;box-shadow:0 7px 22px #174b7009!important;box-sizing:border-box}
-.academico-formularios>.academic-section-form{display:block!important;min-width:0;width:100%;margin:0!important;padding:20px 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box}
-.academico-formularios>.academic-section-form+.academic-section-form{border-top:1px solid var(--rv-border,#dbeaf5)!important}
-.academico-formularios>.academic-section-form:first-child{padding-top:0!important}
-.academico-formularios>.academic-section-form:last-child{padding-bottom:0!important}
-.academico-formularios>.academic-section-form h2{margin-top:0!important}
-.academico-formularios .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-html[data-theme="escuro"] .academico-formularios.card{background:#151b23!important;border-color:#303b49!important}
-@media(max-width:560px){.academico-formularios.card{padding:16px!important}.academico-formularios>.academic-section-form{padding:16px 0!important}.academico-formularios .grid{grid-template-columns:minmax(0,1fr)!important}}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}
 </style></head><body class="admin-sidebar-enabled"><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

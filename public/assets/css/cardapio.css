@@ -3336,3 +3336,69 @@ html[data-theme="escuro"] .admin-manage-modal #adminRestrictionsList .meal-list-
     min-height: 120px !important;
   }
 }
+
+
+/* Refinamento visual dos painéis de ingredientes e restrições. */
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:first-of-type {
+  align-items: stretch !important;
+}
+.admin-manage-modal #ingredientForm,
+.admin-manage-modal #restrictionForm {
+  min-height: 172px;
+  align-content: start !important;
+  justify-items: stretch;
+  text-align: left !important;
+}
+.admin-manage-modal #ingredientForm > .form-group,
+.admin-manage-modal #restrictionForm > .form-group {
+  width: 100%;
+  text-align: left !important;
+}
+.admin-manage-modal #ingredientForm .form-label,
+.admin-manage-modal #restrictionForm .form-label,
+.admin-manage-modal #ingredientRestrictionForm .form-label,
+.admin-manage-modal #mealIngredientForm .form-label {
+  display: block;
+  width: 100%;
+  text-align: left !important;
+  font-weight: 650;
+}
+.admin-manage-modal #ingredientForm .form-input,
+.admin-manage-modal #restrictionForm .form-input,
+.admin-manage-modal #ingredientRestrictionForm .form-select,
+.admin-manage-modal #mealIngredientForm .form-select {
+  text-align: left !important;
+}
+.admin-manage-modal #ingredientForm .btn-primary,
+.admin-manage-modal #restrictionForm .btn-primary,
+.admin-manage-modal #ingredientRestrictionForm .btn-primary,
+.admin-manage-modal #mealIngredientForm .btn-primary {
+  justify-self: start !important;
+  margin: 0 !important;
+}
+.admin-manage-modal #ingredientRestrictionForm,
+.admin-manage-modal #mealIngredientForm {
+  text-align: left !important;
+}
+.admin-manage-modal #ingredientRestrictionForm .section-title,
+.admin-manage-modal #mealIngredientForm .section-title {
+  text-align: left !important;
+  line-height: 1.35;
+}
+.admin-manage-modal #ingredientRestrictionForm .form-hint,
+.admin-manage-modal #mealIngredientForm .form-hint {
+  text-align: left !important;
+}
+.admin-manage-modal .admin-collapsible-content:has(#ingredientForm) > .form-row:nth-of-type(2) > div {
+  min-height: 112px;
+}
+.admin-manage-modal #adminIngredientsList,
+.admin-manage-modal #adminRestrictionsList {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 760px) {
+  .admin-manage-modal #ingredientForm,
+  .admin-manage-modal #restrictionForm {
+    min-height: 0;
+  }
+}

@@ -1686,3 +1686,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:900px){.config-topbar{grid-template-columns:auto minmax(0,1fr);gap:14px}.config-top-actions{grid-column:2;justify-content:flex-start}.info-cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
 @media(max-width:600px){.config-topbar{padding:18px 16px;grid-template-columns:1fr auto}.config-back-btn{grid-column:1/-1;justify-self:start}.config-page-heading{grid-column:1/-1}.config-top-actions{grid-column:1/-1;justify-content:space-between}.content-wrapper{padding:18px 12px 32px}.config-tabs{margin-bottom:16px;padding:7px}.config-tab-btn{padding:10px 12px;font-size:12px}.config-section{padding:17px;margin-bottom:14px}.form-row{grid-template-columns:minmax(0,1fr)}.form-actions{justify-content:stretch}.form-actions button{flex:1 1 100%}.profile-form-actions button{flex:1 1 100%}.theme-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.theme-option{min-width:0;padding:9px 5px}.theme-preview{width:100%;max-width:64px;height:38px}}
 @media(prefers-reduced-motion:reduce){.config-option,.config-back-btn,.config-tab-panel.active{animation:none;transition:none}}
+
+
+/* Alergias e restrições personalizadas */
+.alergias-personalizadas{margin-top:22px;padding:18px;border:1px solid var(--gs-border);border-radius:14px;background:var(--gs-background-secondary)}
+.alergias-personalizadas h3{margin:0 0 6px;color:var(--gs-text-primary);font-size:var(--gs-font-size-md);font-weight:var(--gs-font-weight-semibold)}
+.alergias-personalizadas .config-section-desc{margin:0 0 14px}
+.alergias-personalizadas-form{display:flex;gap:10px;align-items:center}
+.alergias-personalizadas-form .form-input{flex:1;min-width:0}
+.alergias-personalizadas-lista{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.alergia-personalizada-tag{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--gs-border);border-radius:999px;background:var(--gs-surface);color:var(--gs-text-primary);font-size:13px}
+.alergia-personalizada-tag button{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--gs-background-secondary);color:var(--gs-text-primary);font-size:17px;line-height:1;cursor:pointer}
+.alergia-personalizada-tag button:hover{background:var(--gs-primary-bg);color:var(--gs-primary)}
+@media(max-width:560px){.alergias-personalizadas-form{align-items:stretch;flex-direction:column}.alergias-personalizadas-form .btn-secondary{width:100%}}
+html[data-theme="escuro"] .alergias-personalizadas{background:var(--gs-surface);border-color:var(--gs-border)}
+html[data-theme="escuro"] .alergia-personalizada-tag{background:var(--gs-background-secondary)}

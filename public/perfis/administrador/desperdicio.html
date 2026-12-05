@@ -623,8 +623,20 @@
             const evolucao = graficos?.evolucao || { labels: [], data: [] };
             const distribuicao = graficos?.distribuicao || { labels: [], data: [] };
 
-            if (graficoEvolucao) graficoEvolucao.destroy();
-            graficoEvolucao = new Chart(document.getElementById('chart-evolucao'), {
+            const canvasEvolucao = document.getElementById('chart-evolucao');
+            const canvasDistribuicao = document.getElementById('chart-distribuicao');
+
+            // Recupera também instâncias criadas anteriormente que não estejam
+            // mais referenciadas pelas variáveis locais do dashboard.
+            const instanciaEvolucao = Chart.getChart(canvasEvolucao);
+            const instanciaDistribuicao = Chart.getChart(canvasDistribuicao);
+
+            if (graficoEvolucao && !graficoEvolucao._destroyed) graficoEvolucao.destroy();
+            if (instanciaEvolucao && instanciaEvolucao !== graficoEvolucao) instanciaEvolucao.destroy();
+            if (graficoDistribuicao && !graficoDistribuicao._destroyed) graficoDistribuicao.destroy();
+            if (instanciaDistribuicao && instanciaDistribuicao !== graficoDistribuicao) instanciaDistribuicao.destroy();
+
+            graficoEvolucao = new Chart(canvasEvolucao, {
                 type: 'line',
                 data: {
                     labels: evolucao.labels || [],
@@ -673,7 +685,7 @@
                 plugins: [pluginEstadoVazio]
             });
 
-            graficoDistribuicao = new Chart(document.getElementById('chart-distribuicao'), {
+            graficoDistribuicao = new Chart(canvasDistribuicao, {
                 type: 'doughnut',
                 data: {
                     labels: distribuicao.labels || [],

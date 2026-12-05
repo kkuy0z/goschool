@@ -776,6 +776,51 @@ app.get(
   exigirAdminCardapio,
   async (_req, res) => {
     try {
+      // Corrige ingredientes antigos cadastrados antes da associação automática.
+      // Só associa termos inequívocos; "farinha" isoladamente não implica trigo.
+      const normalizarIngrediente = (valor) =>
+        String(valor || "")
+          .normalize("NFD")
+          .replace(/[\\u0300-\\u036f]/g, "")
+          .toLocaleLowerCase("pt-BR")
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim();
+      const aliasesConhecidos = {
+        leite: ["leite", "leites", "leite em po", "leite condensado", "leite evaporado", "leite integral", "leite desnatado", "queijo", "queijos", "iogurte", "coalhada", "requeijao", "creme de leite", "manteiga", "chantilly", "caseina", "soro do leite"],
+        ovos: ["ovo", "ovos", "clara de ovo", "gema de ovo"],
+        gluten: ["gluten", "trigo", "farinha de trigo", "cevada", "centeio", "malte"],
+        peixes: ["peixe", "peixes", "atum", "sardinha", "tilapia", "salmao", "bacalhau"],
+      };
+      const nomesRestricao = {
+        leite: ["leite", "leites", "leite e derivados"],
+        ovos: ["ovo", "ovos"],
+        gluten: ["gluten", "trigo"],
+        peixes: ["peixe", "peixes"],
+      };
+      const [ingredientsToRepair] = await pool.execute(
+        "SELECT id,nome FROM ingredientes WHERE ativo=1",
+      );
+      const [activeRestrictions] = await pool.execute(
+        "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+      );
+      for (const ingredient of ingredientsToRepair) {
+        const ingredientName = normalizarIngrediente(ingredient.nome);
+        for (const [category, aliases] of Object.entries(aliasesConhecidos)) {
+          if (!aliases.includes(ingredientName)) continue;
+          const matchingRestriction = activeRestrictions.find((restriction) => {
+            const restrictionName = normalizarIngrediente(restriction.nome);
+            return nomesRestricao[category].includes(restrictionName) ||
+              aliases.includes(restrictionName);
+          });
+          if (matchingRestriction) {
+            await pool.execute(
+              "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
+              [ingredient.id, matchingRestriction.id],
+            );
+          }
+        }
+      }
+
       const [rows] = await pool.execute(
         "SELECT i.id,i.nome,i.ativo,ra.id AS restricao_id,ra.nome AS restricao_nome FROM ingredientes i LEFT JOIN ingrediente_restricoes ir ON ir.ingrediente_id=i.id LEFT JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 ORDER BY i.nome,ra.nome",
       );

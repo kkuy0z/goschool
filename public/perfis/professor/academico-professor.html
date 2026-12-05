@@ -23,6 +23,264 @@ button[type=submit]{min-height:40px;margin-top:14px;padding:0 18px;border:0;bord
 [role=status]{min-height:1.3em;margin:10px 0 0;color:var(--blue-dark);font-size:12px;font-weight:600}[role=status]:empty{display:none}.optional{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}.optional summary{color:var(--blue-dark);font-size:12px;font-weight:700;cursor:pointer}.optional[open] summary{margin-bottom:12px}.optional .grid{margin-top:10px}
 html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{background:#0b1220;color:#f8fafc}html[data-theme="escuro"] .card{background:#172033;color:#f8fafc;border-color:#334155}html[data-theme="escuro"] .wrap>header h1,html[data-theme="escuro"] .card h2,html[data-theme="escuro"] label{color:#f8fafc}html[data-theme="escuro"] .wrap>header p,html[data-theme="escuro"] .muted{color:#aab8ca}html[data-theme="escuro"] .wrap>header a,html[data-theme="escuro"] .card h3,html[data-theme="escuro"] .optional summary{color:#7dd3fc}html[data-theme="escuro"] input,html[data-theme="escuro"] select,html[data-theme="escuro"] textarea{background:#0f172a;color:#f8fafc;border-color:#475569}html[data-theme="escuro"] .check{background:#0f172a;color:#f8fafc;border-color:#475569}html[data-theme="escuro"] [role=status]{color:#7dd3fc}
 @media(max-width:760px){.wrap{grid-template-columns:1fr;padding:20px 14px 36px}.wrap>header,.wrap>section,.left-column,#gradeForm{grid-column:1}.wrap>header h1{font-size:27px}}@media(max-width:520px){.card{padding:16px}.grid,#attendanceForm .grid:first-of-type,#attendanceList{grid-template-columns:1fr}button[type=submit]{width:100%}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+    
+/* Refinamento visual da área acadêmica do professor */
+:root {
+  --blue: #087fae;
+  --blue-dark: #08658c;
+  --bg: #f2f7fb;
+  --surface: #ffffff;
+  --ink: #18334d;
+  --muted: #687f93;
+  --border: #dce8f1;
+  --radius: 14px;
+}
+body {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgb(14 143 199 / 8%), transparent 34%),
+    var(--bg);
+}
+.wrap {
+  width: min(1240px, 100%);
+  padding: 30px 28px 52px;
+  grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr);
+  column-gap: 20px;
+  row-gap: 18px;
+}
+.wrap > header {
+  padding: 4px 0 10px;
+}
+.wrap > header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  transition: color .18s ease;
+}
+.wrap > header h1 {
+  margin: 5px 0 5px;
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -.5px;
+}
+.wrap > header p {
+  font-size: 14px;
+}
+.wrap > section {
+  padding: 18px 22px;
+  border-left: 4px solid var(--blue);
+}
+.wrap > section h2 {
+  margin-bottom: 12px;
+}
+.wrap > section .grid {
+  grid-template-columns: minmax(220px, 420px);
+  margin: 0;
+}
+.wrap > section #loadMsg {
+  margin-top: 10px;
+}
+.left-column {
+  grid-column: 1;
+  grid-row: span 2;
+  gap: 18px;
+}
+#gradeForm {
+  grid-column: 2;
+  grid-row: auto;
+}
+#recoveryForm {
+  grid-column: 2;
+}
+.card {
+  padding: 22px;
+  border-radius: var(--radius);
+  box-shadow: 0 5px 18px rgb(23 59 87 / 5%);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.card:hover {
+  border-color: #c8dce9;
+  box-shadow: 0 8px 24px rgb(23 59 87 / 7%);
+}
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 14px;
+  font-size: 20px;
+  letter-spacing: -.15px;
+}
+.card h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 5px;
+  background: var(--border);
+}
+.card h3 {
+  margin: 20px 0 10px;
+  font-size: 16px;
+}
+.card > .muted {
+  margin: -5px 0 15px;
+  line-height: 1.55;
+}
+.grid {
+  gap: 14px;
+  align-items: start;
+  margin: 0 0 14px;
+}
+#attendanceForm .grid:first-of-type {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#attendanceList {
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+label {
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+input, select, textarea {
+  min-height: 42px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+textarea {
+  min-height: 112px;
+  line-height: 1.55;
+}
+input:hover, select:hover, textarea:hover {
+  border-color: #b9cfde;
+}
+.check {
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #f6fafd;
+}
+.check label {
+  margin: 0;
+  cursor: pointer;
+}
+#markAll {
+  flex: 0 0 16px;
+}
+button[type="submit"] {
+  min-height: 42px;
+  margin-top: 12px;
+  padding: 0 19px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--blue-dark), var(--blue));
+  box-shadow: 0 3px 8px rgb(8 101 140 / 16%);
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+button[type="submit"]:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 5px 12px rgb(8 101 140 / 22%);
+  transform: translateY(-1px);
+}
+button[type="submit"]:active:not(:disabled) {
+  transform: translateY(0);
+}
+[role="status"] {
+  padding: 0;
+  line-height: 1.5;
+}
+.optional {
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.optional summary {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+#noticeStudentField[hidden],
+#recoveryPeriodField[hidden] {
+  display: none !important;
+}
+html[data-theme="escuro"] body {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgb(56 169 223 / 9%), transparent 34%),
+    #0b1220 !important;
+}
+html[data-theme="escuro"] .card {
+  box-shadow: 0 6px 20px rgb(0 0 0 / 14%) !important;
+}
+html[data-theme="escuro"] .card:hover {
+  border-color: #43566e !important;
+}
+html[data-theme="escuro"] .wrap > section {
+  border-left-color: #38a9df !important;
+}
+html[data-theme="escuro"] .card h2::after {
+  background: #334155;
+}
+html[data-theme="escuro"] .check {
+  background: #0f172a !important;
+}
+html[data-theme="escuro"] input:hover,
+html[data-theme="escuro"] select:hover,
+html[data-theme="escuro"] textarea:hover {
+  border-color: #64748b !important;
+}
+html[data-theme="escuro"] button[type="submit"] {
+  background: linear-gradient(135deg, #087fae, #159acb) !important;
+}
+@media (max-width: 900px) {
+  .wrap {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 24px 18px 40px;
+  }
+  .left-column {
+    grid-row: auto;
+  }
+}
+@media (max-width: 760px) {
+  .wrap {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+  }
+  .wrap > header,
+  .wrap > section,
+  .left-column,
+  #gradeForm,
+  #recoveryForm {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .wrap > section .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card {
+    padding: 19px;
+  }
+}
+@media (max-width: 560px) {
+  .wrap {
+    padding: 18px 12px 32px;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .card h2 {
+    font-size: 18px;
+  }
+  .grid,
+  #attendanceForm .grid:first-of-type,
+  #attendanceList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  button[type="submit"] {
+    width: 100%;
+  }
+}
+
     </style>  
     <style id="academico-dark-theme-fix">
       html[data-theme="escuro"] { color-scheme: dark; }

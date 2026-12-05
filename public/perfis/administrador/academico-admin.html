@@ -326,6 +326,81 @@ html[data-theme="escuro"] .academico-formularios.card {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* Compactação das seções: menos espaço vazio e hierarquia mais uniforme */
+.academico-formularios.card {
+  padding: 20px !important;
+}
+.academico-formularios > .academic-section-form {
+  padding: 14px 0 !important;
+}
+.academico-formularios > .academic-section-form:first-child {
+  padding-top: 0 !important;
+}
+.academico-formularios > .academic-section-form:last-child {
+  padding-bottom: 0 !important;
+}
+.academico-formularios > .academic-section-form > h2 {
+  padding: 0 0 8px !important;
+  margin-bottom: 6px !important;
+  border-bottom: 0 !important;
+}
+.academico-formularios .hint {
+  margin-bottom: 10px !important;
+}
+.academico-formularios .grid,
+.academico-formularios .academic-section-form > .grid {
+  column-gap: 16px !important;
+  row-gap: 12px !important;
+  margin: 10px 0 12px !important;
+}
+.academico-formularios label {
+  gap: 5px !important;
+  margin-bottom: 9px !important;
+}
+.academico-formularios .optional {
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+}
+.academico-formularios .optional summary {
+  min-height: 26px;
+}
+.academico-formularios .optional[open] summary {
+  margin-bottom: 8px !important;
+}
+.academico-formularios .optional > .grid {
+  margin: 8px 0 10px !important;
+}
+.academico-formularios .registrar-dado {
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+}
+.academico-formularios .registrar-dado > p.hint {
+  margin: 6px 0 12px !important;
+}
+.academico-formularios .registrar-dado .registrar-dado-grid {
+  column-gap: 16px !important;
+  row-gap: 12px !important;
+  margin-bottom: 12px !important;
+}
+.academico-formularios .registrar-dado > .registrar-observacao {
+  margin-bottom: 12px !important;
+}
+.academico-formularios button {
+  margin-top: 2px !important;
+  margin-bottom: 4px !important;
+}
+.academico-formularios [role="status"] {
+  margin-top: 3px !important;
+}
+@media (max-width: 760px) {
+  .academico-formularios.card { padding: 16px !important; }
+  .academico-formularios > .academic-section-form { padding: 12px 0 !important; }
+}
+@media (max-width: 560px) {
+  .academico-formularios.card { padding: 14px !important; }
+  .academico-formularios > .academic-section-form { padding: 10px 0 !important; }
+}
 </style></head><body><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

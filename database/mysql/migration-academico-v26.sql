@@ -49,21 +49,22 @@ JOIN turmas t ON t.id=u.turma_id
 SET r.ano_letivo=t.ano_letivo
 WHERE r.ano_letivo IS NULL;
 
--- Permite histórico de desempenho por ano letivo.
-SET @has_old = (SELECT COUNT(*) FROM information_schema.STATISTICS
- WHERE TABLE_SCHEMA=@db AND TABLE_NAME='desempenho_academico'
- AND INDEX_NAME='uq_desempenho_aluno_disciplina_periodo');
-SET @sql = IF(@has_old>0,
- 'ALTER TABLE desempenho_academico DROP INDEX uq_desempenho_aluno_disciplina_periodo',
- 'SELECT ''Índice antigo já removido''');
-PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
-
+-- Permite histórico de desempenho por ano letivo. Cria primeiro o novo
+-- índice (também atende à FK de aluno_id) antes de remover o índice anterior.
 SET @has_new = (SELECT COUNT(*) FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA=@db AND TABLE_NAME='desempenho_academico'
  AND INDEX_NAME='uq_da_aluno_disciplina_periodo_ano');
 SET @sql = IF(@has_new=0,
  'ALTER TABLE desempenho_academico ADD UNIQUE KEY uq_da_aluno_disciplina_periodo_ano (aluno_id,disciplina,periodo_letivo,ano_letivo)',
  'SELECT ''Índice por ano já existe''');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @has_old = (SELECT COUNT(*) FROM information_schema.STATISTICS
+ WHERE TABLE_SCHEMA=@db AND TABLE_NAME='desempenho_academico'
+ AND INDEX_NAME='uq_desempenho_aluno_disciplina_periodo');
+SET @sql = IF(@has_old>0,
+ 'ALTER TABLE desempenho_academico DROP INDEX uq_desempenho_aluno_disciplina_periodo',
+ 'SELECT ''Índice antigo já removido''');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
 SET @sql = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=@db AND TABLE_NAME='academico_avaliacoes' AND INDEX_NAME='idx_aa_aluno_ano_disciplina')=0,

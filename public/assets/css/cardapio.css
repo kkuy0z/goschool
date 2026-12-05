@@ -4161,3 +4161,26 @@ html[data-theme="escuro"] .admin-manage-modal .form-actions {
     position: static;
   }
 }
+
+/* Declaração explícita de ausência de alergênicos. */
+.allergen-none-option {
+  grid-column: 1 / -1;
+  border: 1px solid #9acdb5 !important;
+  background: #effaf4 !important;
+  color: #17633f !important;
+  font-weight: 700;
+}
+.allergen-none-option:has(input:checked) {
+  border-color: #269b68 !important;
+  background: #dcf5e7 !important;
+  box-shadow: 0 0 0 2px rgb(38 155 104 / 12%);
+}
+html[data-theme="escuro"] .allergen-none-option {
+  border-color: #326b55 !important;
+  background: #123326 !important;
+  color: #a7f3c5 !important;
+}
+html[data-theme="escuro"] .allergen-none-option:has(input:checked) {
+  background: #17452f !important;
+  border-color: #3b9b6d !important;
+}

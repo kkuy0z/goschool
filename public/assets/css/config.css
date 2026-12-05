@@ -1980,3 +1980,13 @@ main.main-content {
 @media (prefers-reduced-motion: reduce) {
   .config-section, .config-option, .alergenos-categoria, .alergeno-item { transition: none !important; }
 }
+
+/* O deslocamento lateral só existe quando a sidebar foi realmente ativada. */
+main.main-content { width: 100%; margin-left: 0; }
+body.admin-sidebar-enabled main.main-content {
+  width: calc(100% - var(--admin-sidebar-width));
+  margin-left: var(--admin-sidebar-width);
+}
+@media (max-width: 760px) {
+  body.admin-sidebar-enabled main.main-content { width: 100%; margin-left: 0; }
+}

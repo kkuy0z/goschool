@@ -3919,3 +3919,245 @@ html[data-theme="escuro"] .ingredient-search-option:hover,
 html[data-theme="escuro"] .ingredient-search-option[aria-selected="true"] { background: #263e54; }
 html[data-theme="escuro"] .ingredient-search-create { color: #7dd3fc; border-color: #3b5064; }
 html[data-theme="escuro"] .selected-ingredient-tag { background: #17364b; border-color: #315b78; color: #bae6fd; }
+
+
+/* Modal de gerenciamento — acabamento visual e hierarquia consistentes. */
+.admin-manage-modal {
+  padding: 18px !important;
+  background: rgb(5 20 38 / 72%) !important;
+  backdrop-filter: blur(7px);
+}
+.admin-manage-modal .admin-manage-box {
+  width: min(860px, calc(100dvh - 36px), calc(100vw - 36px)) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  max-width: none !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  border: 1px solid #d8e6f1 !important;
+  border-radius: 20px !important;
+  background: #f5f9fd !important;
+  box-shadow: 0 30px 90px rgb(3 18 33 / 38%) !important;
+}
+.admin-manage-modal .admin-manage-box > .modal-header {
+  min-height: 76px;
+  padding: 17px 22px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #dce8f2 !important;
+  background: linear-gradient(115deg, #ffffff 0%, #eef7fd 100%) !important;
+}
+.admin-manage-modal .admin-manage-box > .modal-header .modal-title {
+  margin: 0;
+  color: #102f4e;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.admin-manage-modal .admin-manage-box > .modal-header .modal-text {
+  margin: 4px 0 0;
+  color: #62788d;
+  font-size: 12px;
+}
+.admin-manage-modal #adminCardapioContent {
+  gap: 11px !important;
+  padding: 16px 18px 20px !important;
+  background: #f5f9fd;
+  scrollbar-width: thin;
+  scrollbar-color: #b8cede transparent;
+}
+.admin-manage-modal #adminCardapioContent > details.admin-collapsible {
+  overflow: hidden;
+  border: 1px solid #dce7f0 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: 0 2px 7px rgb(15 45 70 / 4%);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.admin-manage-modal #adminCardapioContent > details.admin-collapsible[open] {
+  border-color: #a9d2e9 !important;
+  box-shadow: 0 5px 16px rgb(15 65 95 / 7%);
+}
+.admin-manage-modal .admin-collapsible-summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 13px 17px !important;
+  color: #163b5b;
+  font-size: 13px !important;
+  font-weight: 750;
+  letter-spacing: -.01em;
+  cursor: pointer;
+  list-style: none;
+}
+.admin-manage-modal .admin-collapsible-summary::-webkit-details-marker { display: none; }
+.admin-manage-modal .admin-collapsible-summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid #6c8ba4;
+  border-bottom: 2px solid #6c8ba4;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 160ms ease;
+}
+.admin-manage-modal details[open] > .admin-collapsible-summary::after {
+  transform: rotate(225deg) translate(-2px, -1px);
+}
+.admin-manage-modal .admin-collapsible-content {
+  padding: 15px 17px 17px !important;
+  border-top: 1px solid #edf2f6;
+  background: #fff;
+}
+.admin-manage-modal .form-label {
+  margin: 0;
+  color: #24445f !important;
+  font-size: 11.5px !important;
+  font-weight: 750;
+}
+.admin-manage-modal .form-input,
+.admin-manage-modal .form-select,
+.admin-manage-modal .form-textarea {
+  min-height: 39px;
+  padding: 9px 11px;
+  border: 1px solid #d4e1eb;
+  border-radius: 8px;
+  background: #fbfdff;
+  color: #173650;
+  font-size: 12.5px;
+  box-shadow: none;
+}
+.admin-manage-modal .form-input:focus,
+.admin-manage-modal .form-select:focus,
+.admin-manage-modal .form-textarea:focus {
+  border-color: #1595ca;
+  box-shadow: 0 0 0 3px rgb(21 149 202 / 12%);
+}
+.admin-manage-modal .form-hint {
+  color: #71869a;
+  font-size: 10.5px;
+}
+.admin-manage-modal .btn-primary,
+.admin-manage-modal .btn-secondary,
+.admin-manage-modal .btn-danger {
+  min-height: 36px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.admin-manage-modal .allergen-checkboxes {
+  gap: 7px;
+  padding: 11px;
+  border: 1px solid #dce7f0;
+  border-radius: 9px;
+  background: #f8fbfe;
+}
+.admin-manage-modal .allergen-checkboxes label {
+  min-height: 31px;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.admin-manage-modal .ingredient-picker { gap: 8px; }
+.admin-manage-modal .ingredient-search-results {
+  z-index: 50;
+  max-height: 220px;
+  border-color: #cbdce9;
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgb(12 39 61 / 16%);
+}
+.admin-manage-modal .selected-ingredient-tags { gap: 6px; }
+.admin-manage-modal .selected-ingredient-tag {
+  min-height: 29px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.admin-manage-modal .form-actions {
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+  justify-content: flex-end;
+  padding: 12px 0 2px !important;
+  border-top: 1px solid #e1eaf1;
+  background: #fff;
+}
+.admin-manage-modal .meal-list-item {
+  padding: 11px 13px;
+  border-color: #e0eaf2;
+  border-radius: 9px;
+  background: #fbfdff;
+}
+.admin-manage-modal .import-guide {
+  padding: 10px 12px;
+  border: 1px solid #dce7f0;
+  border-radius: 9px;
+  background: #f8fbfe;
+}
+html[data-theme="escuro"] .admin-manage-modal .admin-manage-box,
+html[data-theme="escuro"] .admin-manage-modal #adminCardapioContent {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+html[data-theme="escuro"] .admin-manage-modal .admin-manage-box > .modal-header {
+  background: linear-gradient(115deg, #17263a, #1e334a) !important;
+  border-color: #334155 !important;
+}
+html[data-theme="escuro"] .admin-manage-modal .admin-manage-box > .modal-header .modal-title,
+html[data-theme="escuro"] .admin-manage-modal .admin-collapsible-summary,
+html[data-theme="escuro"] .admin-manage-modal .form-label {
+  color: #e2edf7 !important;
+}
+html[data-theme="escuro"] .admin-manage-modal .admin-collapsible-content,
+html[data-theme="escuro"] .admin-manage-modal #adminCardapioContent > details.admin-collapsible {
+  background: #172438 !important;
+  border-color: #334155 !important;
+}
+html[data-theme="escuro"] .admin-manage-modal .form-input,
+html[data-theme="escuro"] .admin-manage-modal .form-select,
+html[data-theme="escuro"] .admin-manage-modal .form-textarea {
+  background: #0f1d30;
+  border-color: #3a5067;
+  color: #e2e8f0;
+}
+html[data-theme="escuro"] .admin-manage-modal .allergen-checkboxes,
+html[data-theme="escuro"] .admin-manage-modal .meal-list-item,
+html[data-theme="escuro"] .admin-manage-modal .import-guide {
+  background: #132238;
+  border-color: #334b63;
+}
+html[data-theme="escuro"] .admin-manage-modal .form-actions {
+  background: #172438;
+  border-color: #334155;
+}
+@media (max-width: 700px) {
+  .admin-manage-modal { padding: 8px !important; }
+  .admin-manage-modal .admin-manage-box {
+    width: calc(100vw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+    aspect-ratio: auto;
+    border-radius: 14px !important;
+  }
+  .admin-manage-modal .admin-manage-box > .modal-header {
+    min-height: 64px;
+    padding: 13px 15px !important;
+  }
+  .admin-manage-modal #adminCardapioContent {
+    padding: 11px !important;
+    gap: 9px !important;
+  }
+  .admin-manage-modal .admin-collapsible-content {
+    padding: 12px !important;
+  }
+  .admin-manage-modal #mealForm {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-manage-modal #mealForm > .form-row,
+  .admin-manage-modal .meal-extra-content,
+  .admin-manage-modal .admin-collapsible-content > .form-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-manage-modal .form-actions {
+    position: static;
+  }
+}

@@ -503,6 +503,14 @@ app.get(
               escalaNotas: 10,
               mediaMinima: 6,
               frequencia: "aulas",
+              frequenciaMinima: 75,
+              periodicidade: "bimestre",
+              quantidadePeriodos: 4,
+              calculoPeriodo: "ponderada",
+              calculoAnual: "aritmetica",
+              modeloRecuperacaoParalela: "maior_nota",
+              modeloRecuperacaoFinal: "media_duas",
+              limiteDisciplinasRecuperacaoFinal: 3,
               limiteFaltas: null,
               criteriosRecuperacao: "",
               campos: [],
@@ -549,20 +557,32 @@ app.put(
       return res
         .status(400)
         .json({ sucesso: false, erro: "Limite de faltas inválido." });
+    const quantidadePeriodos = Number(c.quantidadePeriodos ?? 4);
+    const frequenciaMinima = Number(c.frequenciaMinima ?? 75);
+    const periodicidade = c.periodicidade === "trimestre" ? "trimestre" : "bimestre";
+    if (![3, 4].includes(quantidadePeriodos) ||
+        (periodicidade === "bimestre" && quantidadePeriodos !== 4) ||
+        (periodicidade === "trimestre" && quantidadePeriodos !== 3)) {
+      return res.status(400).json({ sucesso: false, erro: "A quantidade deve ser 4 bimestres ou 3 trimestres." });
+    }
+    if (!Number.isFinite(frequenciaMinima) || frequenciaMinima < 0 || frequenciaMinima > 100) {
+      return res.status(400).json({ sucesso: false, erro: "A frequência mínima deve ficar entre 0 e 100%." });
+    }
     const configuracao = {
-      escalaNotas,
+      escalaNotas: 10,
       mediaMinima,
-      frequencia: ["aulas", "periodos", "dias"].includes(c.frequencia)
-        ? c.frequencia
-        : "aulas",
+      frequencia: ["aulas", "periodos", "dias"].includes(c.frequencia) ? c.frequencia : "aulas",
+      frequenciaMinima,
+      periodicidade,
+      quantidadePeriodos,
+      calculoPeriodo: "ponderada",
+      calculoAnual: ["aritmetica", "ponderada"].includes(c.calculoAnual) ? c.calculoAnual : "aritmetica",
+      modeloRecuperacaoParalela: ["maior_nota", "substituicao"].includes(c.modeloRecuperacaoParalela) ? c.modeloRecuperacaoParalela : "maior_nota",
+      modeloRecuperacaoFinal: ["media_duas", "nota_minima"].includes(c.modeloRecuperacaoFinal) ? c.modeloRecuperacaoFinal : "media_duas",
+      limiteDisciplinasRecuperacaoFinal: Math.min(30, Math.max(0, Number(c.limiteDisciplinasRecuperacaoFinal ?? 3))),
       limiteFaltas,
       criteriosRecuperacao: String(c.criteriosRecuperacao || "").slice(0, 2000),
-      campos: Array.isArray(c.campos)
-        ? c.campos
-            .slice(0, 30)
-            .map((x) => String(x).trim().slice(0, 100))
-            .filter(Boolean)
-        : [],
+      campos: Array.isArray(c.campos) ? c.campos.slice(0, 30).map((x) => String(x).trim().slice(0, 100)).filter(Boolean) : [],
     };
     try {
       await pool.execute(

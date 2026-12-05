@@ -13,3 +13,48 @@
 .admin-nav-group.is-active>.admin-nav-group-trigger{color:#38b6ff!important}
 .admin-nav-group-items .menu-item.active{background:rgb(56 182 255 / 16%)!important;color:#38b6ff!important}
 @media(max-height:720px){.admin-nav-group-trigger{min-height:37px!important}.admin-nav-group-items .menu-item{min-height:37px!important}}
+
+/* Mantém as dimensões da sidebar estáveis durante a expansão dos grupos. */
+.admin-shared-sidebar{
+  box-sizing:border-box!important;
+  width:var(--admin-sidebar-width,256px)!important;
+  min-width:var(--admin-sidebar-width,256px)!important;
+  max-width:var(--admin-sidebar-width,256px)!important;
+  flex:0 0 var(--admin-sidebar-width,256px)!important;
+  overflow:hidden!important;
+}
+.admin-shared-sidebar>.menu{
+  box-sizing:border-box;
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  width:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+  scrollbar-gutter:stable;
+  overscroll-behavior:contain;
+}
+.admin-shared-sidebar .admin-nav-group,
+.admin-shared-sidebar .admin-nav-group-trigger,
+.admin-shared-sidebar .admin-nav-group-items{
+  box-sizing:border-box;
+  min-width:0;
+  width:100%;
+}
+.admin-shared-sidebar .admin-nav-group-trigger{
+  flex:0 0 auto;
+}
+.admin-shared-sidebar .admin-nav-group-items .menu-item{
+  max-width:100%;
+  overflow:hidden;
+}
+@media(max-width:760px){
+  .admin-shared-sidebar{
+    width:min(290px,86vw)!important;
+    min-width:min(290px,86vw)!important;
+    max-width:min(290px,86vw)!important;
+    flex-basis:min(290px,86vw)!important;
+  }
+}

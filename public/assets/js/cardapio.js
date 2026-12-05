@@ -805,6 +805,10 @@ function atualizarPreviaAlergenicos() {
     if (!preview) return;
 
     const detected = alergênicosDetectados();
+    if (document.getElementById('noAllergensCheckbox')?.checked) {
+        preview.textContent = 'Marcado: esta refeição foi declarada sem alergênicos.';
+        return;
+    }
     const normalizedDetected = new Set(detected.map(normalizarTextoAlergenico));
     const checkboxes = Array.from(document.querySelectorAll('#allergenCheckboxes input[name="alergicos"]'));
 
@@ -912,22 +916,40 @@ function configurarCadastroAlergenico() {
 function renderAllergenCheckboxes(selected = []) {
     const container = document.getElementById('allergenCheckboxes');
     if (!container) return;
-
-    // Alergênicos padrão se não houver do backend
-    const alergenicosPadrao = [
-        'Glúten', 'Leite', 'Ovos', 'Peixe', 'Crustáceos', 'Moluscos',
-        'Amendoim', 'Soja', 'Castanhas', 'Aipo', 'Mostarda', 'Gergelim',
-        'Sulfitos', 'Lupino'
-    ];
-
-    const alergenicos = allAllergens.length > 0 ? allAllergens : alergenicosPadrao;
-
-    container.innerHTML = alergenicos.map(alergia => `
-        <label class="allergen-checkbox">
-            <input type="checkbox" name="alergicos" value="${escapeHtml(alergia)}" ${selected.includes(alergia) ? 'checked' : ''}>
-            <span>${escapeHtml(alergia)}</span>
+    const defaults = ['Glúten', 'Leite', 'Ovos', 'Peixe', 'Crustáceos', 'Moluscos', 'Amendoim', 'Soja', 'Castanhas', 'Aipo', 'Mostarda', 'Gergelim', 'Sulfitos', 'Lupino'];
+    const allergens = allAllergens.length ? allAllergens : defaults;
+    container.innerHTML = `
+        <label class="allergen-checkbox allergen-none-option">
+            <input type="checkbox" id="noAllergensCheckbox">
+            <span>Não possui alergênicos</span>
         </label>
-    `).join('');
+        ${allergens.map(name => `
+            <label class="allergen-checkbox">
+                <input type="checkbox" name="alergicos" value="${escapeHtml(name)}" ${selected.includes(name) ? 'checked' : ''}>
+                <span>${escapeHtml(name)}</span>
+            </label>
+        `).join('')}
+    `;
+    const none = container.querySelector('#noAllergensCheckbox');
+    none?.addEventListener('change', () => {
+        if (!none.checked) return;
+        const detected = alergênicosDetectados();
+        if (detected.length) {
+            none.checked = false;
+            alert('Há possíveis alergênicos identificados no título ou nos ingredientes: ' + detected.join(', ') + '. Revise os dados antes de declarar ausência de alergênicos.');
+            return;
+        }
+        container.querySelectorAll('input[name="alergicos"]').forEach(input => {
+            input.checked = false;
+            delete input.dataset.autoDetected;
+        });
+        atualizarPreviaAlergenicos();
+    });
+    container.querySelectorAll('input[name="alergicos"]').forEach(input => {
+        input.addEventListener('change', () => {
+            if (input.checked && none) none.checked = false;
+        });
+    });
 }
 
 async function reduzirImagemParaEnvio(file) {
@@ -964,9 +986,16 @@ async function salvarRefeicao() {
     const formData = new FormData(form);
 
     atualizarPreviaAlergenicos();
-    const selectedAllergens = [...new Set([...formData.getAll('alergicos'), ...alergênicosDetectados()])];
-    if (!selectedAllergens.length) {
-        alert('Selecione pelo menos um alergênico antes de salvar a refeição.');
+    const noAllergens = Boolean(document.getElementById('noAllergensCheckbox')?.checked);
+    const detectedAllergens = alergênicosDetectados();
+    if (noAllergens && detectedAllergens.length) {
+        alert('Não é possível declarar ausência de alergênicos enquanto o título ou os ingredientes indicarem: ' + detectedAllergens.join(', ') + '. Revise os dados da refeição.');
+        document.getElementById('mealAllergenPreview')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+    const selectedAllergens = noAllergens ? [] : [...new Set([...formData.getAll('alergicos'), ...detectedAllergens])];
+    if (!selectedAllergens.length && !noAllergens) {
+        alert('Selecione os alergênicos ou marque “Não possui alergênicos”.');
         document.getElementById('allergenCheckboxes')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
     }
@@ -981,6 +1010,7 @@ async function salvarRefeicao() {
         carboidrato: formData.get('carboidrato') ? parseFloat(formData.get('carboidrato')) : null,
         imagem: formData.get('imagem') || null,
         alergicos: selectedAllergens,
+        sem_alergenicos: noAllergens,
         observacoes: formData.get('observacoes')
     };
 
@@ -1062,6 +1092,8 @@ async function editarRefeicao(id) {
 
         // Renderizar checkboxes com selecionados
         renderAllergenCheckboxes(meal.alergicos || []);
+        const noneOption = document.getElementById('noAllergensCheckbox');
+        if (noneOption) noneOption.checked = Array.isArray(meal.alergicos) && meal.alergicos.length === 0;
 
         // Atualizar UI
         document.getElementById('mealFormTitle').textContent = 'Editar Refeição';

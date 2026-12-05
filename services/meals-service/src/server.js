@@ -867,8 +867,9 @@ app.post(
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
+      // Reaproveita ingredientes já cadastrados para também corrigir vínculos antigos.
       const [insert] = await conn.execute(
-        "INSERT INTO ingredientes(nome) VALUES(?)",
+        "INSERT INTO ingredientes(nome) VALUES(?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
         [nome],
       );
 
@@ -906,6 +907,7 @@ app.post(
         sucesso: true,
         id: insert.insertId,
         nome,
+        existente: insert.affectedRows === 0 || insert.affectedRows === 2,
         restricoes: restricoesAssociadas,
       });
     } catch (error) {

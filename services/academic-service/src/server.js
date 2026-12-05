@@ -903,6 +903,12 @@ function academicPeriods(config) {
     ? ["1º trimestre", "2º trimestre", "3º trimestre"]
     : ["1º bimestre", "2º bimestre", "3º bimestre", "4º bimestre"];
 }
+function normalizeAcademicPeriod(value, config) {
+  const input=String(value||"").trim();
+  return academicPeriods(config).find((period) =>
+    period.localeCompare(input,"pt-BR",{sensitivity:"base"})===0
+  ) || null;
+}
 async function loadAcademicConfig(conn, turmaId = null, anoLetivo = null) {
   const [globalRows] = await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
   let raw = globalRows[0]?.configuracao || {};
@@ -1224,7 +1230,7 @@ app.post(
     const b = req.body || {};
     const alunoId = Number(b.alunoId);
     const disciplina = String(b.disciplina || "").trim();
-    const periodo = String(b.periodoLetivo || "").trim();
+    let periodo = String(b.periodoLetivo || "").trim();
     const avaliacao = b.avaliacao && typeof b.avaliacao === "object" ? b.avaliacao : null;
     const descricao = String(avaliacao?.descricao || "").trim();
     const nota = Number(avaliacao?.nota);
@@ -1264,10 +1270,12 @@ app.post(
         throw new Error("A turma do aluno não possui ano letivo válido.");
       }
       const config = await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
-      if (!academicPeriods(config).includes(periodo)) {
+      const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
+      if (!periodoNormalizado) {
         await conn.rollback();
         return res.status(400).json({ sucesso: false, erro: "O período informado não corresponde à periodicidade configurada pela escola." });
       }
+      periodo=periodoNormalizado;
       if (notaMaxima > 10) {
         // A nota é normalizada para a escala institucional de 0 a 10 na apuração.
       }
@@ -1407,7 +1415,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
   const alunoId = Number(b.alunoId);
   const disciplina = String(b.disciplina || "").trim();
   const tipo = String(b.tipo || "");
-  const periodo = tipo === "paralela" ? String(b.periodoLetivo || "").trim() : null;
+  let periodo = tipo === "paralela" ? String(b.periodoLetivo || "").trim() : null;
   const nota = Number(b.nota);
   const notaMaxima = Number(b.notaMaxima ?? 10);
   if (!Number.isSafeInteger(alunoId) || alunoId <= 0 ||
@@ -1431,9 +1439,13 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
     const anoLetivo=Number(students[0].ano_letivo);
     const config=await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
     const periods=academicPeriods(config);
-    if (tipo==="paralela" && !periods.includes(periodo)) {
-      await conn.rollback();
-      return res.status(400).json({sucesso:false,erro:"Período letivo inválido para a configuração atual."});
+    if (tipo==="paralela") {
+      const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
+      if (!periodoNormalizado) {
+        await conn.rollback();
+        return res.status(400).json({sucesso:false,erro:"Período letivo inválido para a configuração atual."});
+      }
+      periodo=periodoNormalizado;
     }
     const [attendance]=await conn.execute(
       tipo==="paralela"
@@ -1737,7 +1749,7 @@ app.get(
   async (req, res) => {
     const turmaId=Number(req.params.id);
     const disciplina=String(req.query.disciplina||"").trim();
-    const periodo=String(req.query.periodo||"").trim();
+    let periodo=String(req.query.periodo||"").trim();
     if(!Number.isSafeInteger(turmaId)||turmaId<=0||!disciplina||disciplina.length>80||!periodo||periodo.length>20)
       return res.status(400).json({sucesso:false,erro:"Informe turma, disciplina e período válidos."});
     const conn=await pool.getConnection();
@@ -1750,8 +1762,10 @@ app.get(
       }
       const anoLetivo=Number(classes[0].ano_letivo);
       const config=await loadAcademicConfig(conn,turmaId,anoLetivo);
-      if(!academicPeriods(config).includes(periodo))
+      const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
+      if(!periodoNormalizado)
         return res.status(400).json({sucesso:false,erro:"Período incompatível com as regras da turma."});
+      periodo=periodoNormalizado;
       const [students]=await conn.execute("SELECT id,nome FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",[turmaId]);
       const notas=[];
       for(const student of students){
@@ -1852,10 +1866,12 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
       );
 
     const config = await loadAcademicConfig(conn, turmaId, Number(students[0]?.ano_letivo));
-    if (!academicPeriods(config).includes(periodo)) {
+    const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
+    if (!periodoNormalizado) {
       await conn.rollback();
       return res.status(400).json({ sucesso: false, erro: "Período incompatível com a configuração acadêmica." });
     }
+    periodo=periodoNormalizado;
     for (const p of presencas) {
       const student = students.find((row) => Number(row.id) === Number(p.alunoId));
       await recomputeStudentSubject(

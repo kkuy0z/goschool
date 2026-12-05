@@ -103,65 +103,28 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
       </form>
       </div>
       <form id="gradeForm" class="card">
-        <h2>Registrar notas</h2>
+        <h2>Registrar avaliação</h2>
         <label style="margin-bottom:12px">Aluno<select id="gradeAluno" required disabled>
           <option value="">Selecione uma turma primeiro</option>
         </select></label>
         <div class="grid">
-          <label
-            >Disciplina<input id="disciplina" maxlength="80" required /></label
-          ><label
-            >Período letivo<input
-              id="periodo"
-              maxlength="20"
-              placeholder="Ex.: 1º bimestre"
-              required
-          /></label>
-          <label
-            >Nota acumulada<input
-              id="nota"
-              type="number"
-              min="0"
-              max="10"
-              step=".01"
-              required /></label>
-          <label
-            >Frequência (%)<input
-              id="frequencia"
-              type="number"
-              min="0"
-              max="100"
-              step=".01"
-              required
-          /></label>
+          <label>Disciplina<input id="disciplina" maxlength="80" required /></label>
+          <label>Período letivo<select id="periodo" required>
+            <option value="1º bimestre">1º bimestre</option>
+            <option value="2º bimestre">2º bimestre</option>
+            <option value="3º bimestre">3º bimestre</option>
+            <option value="4º bimestre">4º bimestre</option>
+          </select></label>
         </div>
-        <p class="muted">A média mínima da escola é considerada automaticamente.</p>
-        <details class="optional"><summary>Adicionar avaliação (opcional)</summary>
+        <p class="muted">Cada lançamento representa uma avaliação. A média do bimestre é calculada automaticamente pela soma das notas normalizadas multiplicadas pelos respectivos pesos. A frequência é calculada pelas chamadas registradas.</p>
         <div class="grid">
-          <label
-            >Descrição<input
-              id="avDescricao"
-              maxlength="160"
-              placeholder="Prova, trabalho…" /></label
-          ><label
-            >Nota<input id="avNota" type="number" min="0" step=".01" /></label
-          ><label
-            >Nota máxima<input
-              id="avMax"
-              type="number"
-              min=".01"
-              step=".01" /></label
-          ><label>Data<input id="avData" type="date" /></label>
+          <label>Descrição da avaliação<input id="avDescricao" maxlength="160" placeholder="Prova, trabalho, atividade…" required /></label>
+          <label>Nota obtida<input id="avNota" type="number" min="0" max="10" step=".01" required /></label>
+          <label>Nota máxima<input id="avMax" type="number" min=".01" step=".01" value="10" required /></label>
+          <label>Peso<input id="avPeso" type="number" min=".01" max="100" step=".01" value="1" required /></label>
+          <label>Data da avaliação<input id="avData" type="date" /></label>
         </div>
-        </details><details class="optional"><summary>Registrar uma aula específica (opcional)</summary>
-        <div class="grid">
-          <label>Data da aula<input id="freqData" type="date" /></label
-          ><label class="check"
-            ><input id="presente" type="checkbox" checked /> Presente nessa
-            aula</label
-          >
-        </div>
-        </details><button type="submit">Salvar notas</button>
+        <button type="submit">Registrar avaliação</button>
         <p id="gradeMsg" role="status"></p>
       </form>
     </main>
@@ -275,33 +238,30 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
       });
       $("gradeForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        $("gradeMsg").textContent = "Salvando…";
-        const av = $("avDescricao").value.trim()
-          ? {
-              descricao: $("avDescricao").value,
-              nota: $("avNota").value,
-              notaMaxima: $("avMax").value,
-              data: $("avData").value || null,
-            }
-          : null;
-        const frequencias = $("freqData").value
-          ? [{ data: $("freqData").value, presente: $("presente").checked }]
-          : [];
+        $("gradeMsg").textContent = "Registrando avaliação…";
+        const avaliacao = {
+          descricao: $("avDescricao").value.trim(),
+          nota: $("avNota").value,
+          notaMaxima: $("avMax").value,
+          peso: $("avPeso").value,
+          data: $("avData").value || null,
+        };
         try {
           const d = await jsonCall("/api/academico/lancamentos", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               alunoId: $("gradeAluno").value,
-              disciplina: $("disciplina").value,
+              disciplina: $("disciplina").value.trim(),
               periodoLetivo: $("periodo").value,
-              nota: $("nota").value,
-              frequenciaPercentual: $("frequencia").value,
-              avaliacao: av,
-              frequencias,
+              avaliacao,
             }),
           });
           $("gradeMsg").textContent = d.mensagem;
+          $("avDescricao").value = "";
+          $("avNota").value = "";
+          $("avPeso").value = "1";
+          $("avData").value = "";
         } catch (x) {
           $("gradeMsg").textContent = x.message;
         }

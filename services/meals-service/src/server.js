@@ -274,10 +274,11 @@ function validarDadosRefeicao(body) {
     return "Informe uma URL HTTP/HTTPS ou selecione uma imagem JPG, PNG ou WebP.";
   if (
     !Array.isArray(body.alergicos) ||
-    body.alergicos.length === 0 ||
-    body.alergicos.some((x) => typeof x !== "string" || !x.trim() || x.length > 80)
+    body.alergicos.some((x) => typeof x !== "string" || !x.trim() || x.length > 80) ||
+    (body.alergicos.length === 0 && body.sem_alergenicos !== true) ||
+    (body.sem_alergenicos === true && body.alergicos.length > 0)
   )
-    return "Selecione pelo menos um alergênico para a refeição.";
+    return "Selecione os alergênicos ou declare que a refeição não possui alergênicos.";
   return null;
 }
 

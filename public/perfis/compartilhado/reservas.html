@@ -147,7 +147,6 @@ html[data-theme="escuro"] .reservas-table tbody tr:hover td {
 }
 
 </style>
-    <link rel="stylesheet" href="/assets/css/admin-sidebar.css?v=2">
     <link rel="manifest" href="/manifest.json" />
     <script src="/pwa-register.js" defer></script>
   <style>
@@ -484,7 +483,94 @@ html[data-theme="escuro"] .calendar-break{background:repeating-linear-gradient(1
 html[data-theme="escuro"] .calendar-break span{background:#202a36;color:#aebccc}
 </style>
     <link rel="icon" type="image/png" href="/logo-simplificada.png?v=2" />
-  </head><body class="admin-sidebar-page">
+  
+<style id="reservas-page-polish">
+/* Layout independente: reservas não utiliza navegação lateral. */
+html,body{width:100%;min-height:100%;margin:0}
+body{padding:0!important;background:#f1f6fb!important;color:#183653!important;font-family:Inter,"Segoe UI",system-ui,sans-serif!important}
+.reserva-shell{width:min(1500px,100%)!important;max-width:1500px!important;margin:0 auto!important;padding:26px clamp(14px,3vw,38px) 40px!important;display:flex!important;flex-direction:column!important;gap:18px!important}
+.reserva-shell:before{display:none!important}
+.reserva-head{width:100%!important;margin:0!important;padding:20px 24px!important;min-height:unset!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:18px!important;background:linear-gradient(115deg,#fff 0%,#f5fbff 100%)!important;border:1px solid #d9e8f3!important;border-left:4px solid #078fc9!important;border-radius:16px!important;box-shadow:0 8px 26px rgba(22,67,99,.06)!important}
+.reserva-head h1{font-size:clamp(1.25rem,2vw,1.55rem)!important;line-height:1.2!important;color:#173a5b!important;letter-spacing:-.025em}
+.reserva-head p{margin:6px 0 0!important;font-size:.9rem!important;color:#6a8197!important;line-height:1.5}
+.reserva-head>div:last-child{display:flex!important;align-items:center!important;gap:10px!important}
+.reserva-head .btn-secondary,.reserva-head .btn-primary{min-height:40px!important;padding:9px 15px!important;border-radius:10px!important;font-weight:700!important}
+.reserva-head .btn-primary{background:#078ac4!important;border-color:#078ac4!important}
+.reserva-body{width:100%!important;max-width:none!important;padding:0!important;display:flex!important;flex-direction:column!important;gap:16px!important}
+.reserva-toolbar-compact{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;min-height:68px!important;margin:0!important;padding:14px 18px!important;background:#fff!important;border:1px solid #dce8f1!important;border-radius:14px!important;box-shadow:0 4px 16px rgba(24,59,91,.035)!important}
+.reserva-toolbar-compact #hello{margin:0!important;font-size:1rem!important;font-weight:750!important;color:#24445f!important}
+.reserva-filter-tools{display:flex!important;align-items:center!important;gap:10px!important}
+.reserva-filter-tools label{font-size:.82rem!important;font-weight:700!important;color:#60788e!important}
+#filterResource{width:min(260px,35vw)!important;min-width:190px!important;min-height:39px!important}
+#refresh{min-height:39px!important;border-radius:9px!important}
+.reserva-tabs{width:max-content!important;max-width:100%!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;margin:0!important;padding:5px!important;background:#fff!important;border:1px solid #dce8f1!important;border-radius:12px!important;box-shadow:0 3px 12px rgba(24,59,91,.035)!important}
+.reserva-tab{min-height:38px!important;padding:8px 16px!important;border:1px solid transparent!important;border-radius:9px!important;font-size:.84rem!important;font-weight:700!important;color:#5b7186!important}
+.reserva-tab.active{background:#e8f6fd!important;border-color:#c9e7f6!important;color:#087eaf!important}
+.reserva-panel{min-width:0!important}
+.reserva-table-card{width:100%!important;margin:0!important;padding:20px!important;background:#fff!important;border:1px solid #dce8f1!important;border-radius:15px!important;box-shadow:0 5px 20px rgba(24,59,91,.04)!important}
+.reserva-table-card h2{margin:0 0 15px!important;font-size:1.08rem!important;font-weight:750!important;color:#1d405e!important}
+.table-scroll{width:100%!important;overflow-x:auto!important;border:1px solid #e2ebf2!important;border-radius:11px!important}
+.reservas-table{width:100%!important;min-width:760px!important;border-collapse:separate!important;border-spacing:0!important;font-size:.86rem!important}
+.reservas-table th{padding:12px 14px!important;background:#f1f7fb!important;color:#60788e!important;border-bottom:1px solid #e0eaf2!important;font-size:.72rem!important;font-weight:750!important;letter-spacing:.045em!important}
+.reservas-table td{padding:13px 14px!important;color:#38556f!important;border-bottom:1px solid #edf2f6!important;vertical-align:middle!important}
+.reservas-table tbody tr:last-child td{border-bottom:0!important}
+.reservas-table tbody tr:hover td{background:#f7fbfe!important}
+.reserva-live-card .live-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;margin:0 0 16px!important;padding:0 0 14px!important;border-bottom:1px solid #e4edf4!important}
+.reserva-live-card .live-heading h2{margin:0!important}
+.reserva-live-card .live-heading p{margin:4px 0 0!important;color:#71869a!important;font-size:.84rem!important}
+.live-calendar{width:100%!important;min-width:0!important}
+.calendar-scroll{width:100%!important;overflow-x:auto!important}
+.calendar-grid{min-width:850px!important;border:1px solid #dce7ef!important;border-radius:12px!important;background:#fff!important}
+.calendar-day>header,.calendar-day-spacer{background:#f0f7fb!important;color:#31536e!important}
+.calendar-track{background:repeating-linear-gradient(to bottom,transparent 0,transparent 59px,#e9eff4 59px,#e9eff4 60px)!important}
+.reserva-empty,.calendar-empty{padding:30px 18px!important;text-align:center!important;color:#71869a!important;background:#f8fbfd!important;border:1px dashed #cbdce8!important;border-radius:11px!important}
+.reserva-modal-box{border-radius:16px!important}
+@media(max-width:760px){
+ .reserva-shell{padding:12px 10px 26px!important;gap:12px!important}
+ .reserva-head{padding:15px!important;align-items:flex-start!important;flex-direction:column!important}
+ .reserva-head>div:last-child{width:100%!important;display:grid!important;grid-template-columns:1fr 1fr!important}
+ .reserva-toolbar-compact{align-items:stretch!important;flex-direction:column!important;padding:13px!important}
+ .reserva-filter-tools{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important}
+ #filterResource{width:100%!important;min-width:0!important}
+ .reserva-tabs{width:100%!important}
+ .reserva-tab{flex:1 1 0!important;padding:9px 8px!important;white-space:normal!important}
+ .reserva-table-card{padding:14px 12px!important}
+ .reserva-live-card .live-heading{align-items:flex-start!important;flex-direction:column!important}
+}
+@media(max-width:440px){
+ .reserva-filter-tools{grid-template-columns:1fr!important}
+ #filterResource{grid-column:auto!important}
+ .reserva-head>div:last-child{grid-template-columns:1fr!important}
+}
+html[data-theme="escuro"] body{background:#0f172a!important;color:#e5edf5!important}
+html[data-theme="escuro"] .reserva-head,
+html[data-theme="escuro"] .reserva-toolbar-compact,
+html[data-theme="escuro"] .reserva-tabs,
+html[data-theme="escuro"] .reserva-table-card{background:#1e293b!important;border-color:#334155!important;box-shadow:0 6px 20px rgba(0,0,0,.16)!important}
+html[data-theme="escuro"] .reserva-head h1,
+html[data-theme="escuro"] .reserva-toolbar-compact #hello,
+html[data-theme="escuro"] .reserva-table-card h2{color:#f1f5f9!important}
+html[data-theme="escuro"] .reserva-head p,
+html[data-theme="escuro"] .reserva-filter-tools label,
+html[data-theme="escuro"] .reserva-live-card .live-heading p{color:#aebccc!important}
+html[data-theme="escuro"] .reserva-table-card .table-scroll,
+html[data-theme="escuro"] .reservas-table,
+html[data-theme="escuro"] .reservas-table th,
+html[data-theme="escuro"] .reservas-table td{background:#1e293b!important;color:#dce5ef!important;border-color:#334155!important}
+html[data-theme="escuro"] .reservas-table th{background:#263449!important;color:#c7d7e8!important}
+html[data-theme="escuro"] .reservas-table tbody tr:hover td{background:#263449!important}
+html[data-theme="escuro"] .reserva-tab{color:#c1cedb!important}
+html[data-theme="escuro"] .reserva-tab.active{background:#17364a!important;border-color:#31516e!important;color:#8bd5ff!important}
+html[data-theme="escuro"] .calendar-grid{background:#1e293b!important;border-color:#334155!important}
+html[data-theme="escuro"] .calendar-day>header,
+html[data-theme="escuro"] .calendar-day-spacer{background:#263449!important;color:#dce5ef!important;border-color:#334155!important}
+html[data-theme="escuro"] .calendar-day{border-color:#334155!important}
+html[data-theme="escuro"] .calendar-track{background:repeating-linear-gradient(to bottom,transparent 0,transparent 59px,#334155 59px,#334155 60px)!important}
+html[data-theme="escuro"] .reserva-empty,
+html[data-theme="escuro"] .calendar-empty{background:#172334!important;border-color:#334155!important;color:#aebccc!important}
+</style>
+
+</head><body>
 <section class="reserva-shell" role="dialog" aria-modal="true" aria-labelledby="title">
 <header class="reserva-head"><div><h1 id="title">Reservas de espaços</h1><p>Solicite e acompanhe a utilização dos espaços escolares.</p></div><div><a class="btn-secondary" id="back" href="/professor.html">← Voltar ao painel</a> <button class="btn-primary" id="new" type="button">＋ Nova reserva</button></div></header>
 <main class="reserva-body"><div class="reserva-toolbar-compact"><span id="hello">Suas reservas</span><div class="reserva-filter-tools"><label for="filterResource">Espaço</label><select class="form-select" id="filterResource"><option value="">Todos os espaços</option></select><button class="btn-secondary" id="refresh" type="button">↻ Atualizar</button></div></div><nav class="reserva-tabs" role="tablist" aria-label="Abas de reservas"><button class="reserva-tab active" id="tabMine" type="button" role="tab" aria-selected="true" aria-controls="panelMine">Minhas reservas</button><button class="reserva-tab" id="tabLive" type="button" role="tab" aria-selected="false" aria-controls="panelLive">Reservas Ao Vivo <span class="live-dot"></span></button></nav><div class="reserva-sections"><section id="panelMine" class="reserva-panel" role="tabpanel" aria-labelledby="tabMine"><section class="reserva-table-card"><h2>Minhas próximas reservas</h2><div class="table-scroll"><table class="reservas-table"><thead><tr><th>Dia</th><th>Espaço</th><th>Horário</th><th>Atividade</th><th>Solicitado por</th><th>Situação</th><th></th></tr></thead><tbody id="mineRows"><tr><td colspan="6" class="table-empty">Carregando…</td></tr></tbody></table></div></section></section><section id="panelLive" class="reserva-panel" role="tabpanel" aria-labelledby="tabLive" hidden><section class="reserva-table-card reserva-live-card"><div class="live-heading"><div><h2>Reservas Ao Vivo</h2><p>Visualize a ocupação dos espaços ao longo dos próximos dias.</p></div><span class="live-indicator"><i></i> Atualização automática</span></div><div id="liveCalendar" class="live-calendar"><div class="calendar-loading">Carregando agenda…</div></div></section><p class="live-note"><span></span> A agenda é atualizada automaticamente.</p></section></div>
@@ -615,5 +701,4 @@ $("form").onsubmit=async e=>{e.preventDefault();if(!dataPermitida($("reserveDate
 document.addEventListener("DOMContentLoaded",async()=>{setTab("mine");if(!await Auth.init({requireAuth:true,allowedRoles:["professor","coordenador","adm"]}))return;try{let me=await api("/api/me"),d=await me.json();user=d.usuario||null;if(user){$("hello").textContent="Olá, "+user.nome+".";if(user.tipo==="adm")$("back").href="/adm.html";}await resources();await load();setInterval(()=>load().catch(()=>{}),5000);}catch(e){$("todayRows").innerHTML='<tr><td colspan="6" class="table-empty">'+esc(e.message)+'</td></tr>';$("weekRows").innerHTML='<tr><td colspan="7" class="table-empty">'+esc(e.message)+'</td></tr>';}});
 })();
 </script><script src="/preferences.js" defer></script>
-    <script src="/admin-sidebar.js?v=2" defer></script>
 </body></html>

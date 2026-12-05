@@ -124,7 +124,7 @@ a{color:var(--rv-blue)}
  $("disciplinaOutra").addEventListener("blur",salvarMateriaDigitada);
  $("tipoPeriodo").addEventListener("change",()=>{const tipo=$("tipoPeriodo").value;const total=tipo==="trimestre"?3:4;const atual=Number($("bimestre").value.match(/^([1-4])/ )?.[1]||1);$("bimestre").replaceChildren(...Array.from({length:total},(_,i)=>new Option((i+1)+"º "+tipo,(i+1)+"º "+tipo)));$("bimestre").value=Math.min(atual,total)+"º "+tipo;});
 
- const auth=await Auth.init({requireAuth:true,allowedRoles:["adm"]});if(!auth)return;
+ const auth=await Auth.init({requireAuth:true,allowedRoles:["professor"]});if(!auth)return;
  await carregarTurmas();
  async function carregarTurmas(){
   const select=$("turma");select.replaceChildren(new Option("Carregando turmas…",""));select.disabled=true;

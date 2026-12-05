@@ -28,6 +28,25 @@ function configurarAcoesRefeicao() {
     document.documentElement.dataset.mealActionsConfigured = 'true';
 }
 
+function abrirGerenciarCardapio() {
+    const modal = document.getElementById('tab-settings');
+    if (!modal || currentUserRole !== 'ADM') return;
+
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    carregarListaRefeicoesAdmin();
+}
+
+function fecharGerenciarCardapio() {
+    const modal = document.getElementById('tab-settings');
+    if (!modal) return;
+
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+}
+
 async function inicializarCardapio() {
     configurarAcoesRefeicao();
     // Obter role do usuário autenticado
@@ -674,6 +693,10 @@ async function editarRefeicao(id) {
 
         const meal = data.cardapio;
 
+        // O formulário fica dentro do modal administrativo; abra-o antes de
+        // preencher os campos para que a edição fique imediatamente visível.
+        abrirGerenciarCardapio();
+
         // Preencher formulário
         document.getElementById('mealId').value = meal.id;
         document.getElementById('mealNome').value = meal.nome || '';
@@ -822,34 +845,6 @@ async function carregarListaRefeicoesAdmin() {
             </div>
         `).join('');
 
-        // Vincula os eventos diretamente aos botões recém-renderizados.
-        // A lista é recriada a cada atualização; por isso os listeners são
-        // registrados depois de substituir o conteúdo do container.
-        container.querySelectorAll('button[data-meal-action]').forEach(button => {
-            button.addEventListener('click', async event => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (button.disabled) return;
-
-                const mealId = Number(button.dataset.mealId);
-                if (!Number.isSafeInteger(mealId) || mealId <= 0) {
-                    console.error('[Cardápio] ID inválido no botão de ação:', button.dataset.mealId);
-                    alert('Não foi possível identificar esta refeição. Atualize a página.');
-                    return;
-                }
-
-                button.disabled = true;
-                try {
-                    if (button.dataset.mealAction === 'edit') {
-                        await editarRefeicao(mealId);
-                    } else if (button.dataset.mealAction === 'delete') {
-                        await excluirRefeicao(mealId);
-                    }
-                } finally {
-                    button.disabled = false;
-                }
-            });
-        });
     } catch (err) {
         console.error('[Cardápio] Erro ao carregar lista admin:', err);
         container.innerHTML = '<p class="empty-state-text">Erro ao carregar refeições</p>';

@@ -933,7 +933,15 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
         : Math.max(original, recovery);
     }
     if (original !== null) {
-      const actorId = professorId || 0;
+      let actorId = professorId;
+      if (!actorId) {
+        const [actorRows] = await conn.execute(
+          "SELECT professor_id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
+          [alunoId, disciplina, periodo, anoLetivo],
+        );
+        actorId = Number(actorRows[0]?.professor_id || 0);
+      }
+      if (!actorId) throw new Error("Não foi possível identificar o professor responsável pela avaliação.");
       await conn.execute(
         `INSERT INTO desempenho_academico
           (aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,ano_letivo)
@@ -1202,19 +1210,14 @@ app.post(
     const nota = Number(avaliacao?.nota);
     const notaMaxima = Number(avaliacao?.notaMaxima);
     const peso = Number(avaliacao?.peso ?? 1);
-    if (
-      !Number.isSafeInteger(alunoId) || alunoId <= 0 ||
-      !disciplina || disciplina.length > 80 ||
-      !periodo || periodo.length > 20 ||
-      !descricao || descricao.length > 160 ||
-      !Number.isFinite(nota) || nota < 0 ||
-      !Number.isFinite(notaMaxima) || notaMaxima <= 0 || nota > notaMaxima ||
-      !Number.isFinite(peso) || peso <= 0 || peso > 100
-    ) {
-      return res.status(400).json({
-        sucesso: false,
-        erro: "Informe aluno, disciplina, período e uma avaliação válida. O peso deve ser maior que zero e até 100.",
-      });
+    if (!Number.isSafeInteger(alunoId) || alunoId <= 0 ||
+        !disciplina || disciplina.length > 80 ||
+        !periodo || periodo.length > 20 ||
+        !descricao || descricao.length > 160 ||
+        !Number.isFinite(nota) || nota < 0 ||
+        !Number.isFinite(notaMaxima) || notaMaxima <= 0 || nota > notaMaxima ||
+        !Number.isFinite(peso) || peso <= 0 || peso > 100) {
+      return res.status(400).json({ sucesso: false, erro: "Dados da avaliação inválidos." });
     }
     if (avaliacao.data && !/^\d{4}-\d{2}-\d{2}$/.test(String(avaliacao.data))) {
       return res.status(400).json({ sucesso: false, erro: "Data da avaliação inválida." });
@@ -1223,73 +1226,54 @@ app.post(
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      const [configRows] = await conn.execute(
-        "SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1",
-      );
-      let config = configRows[0]?.configuracao || {};
-      if (typeof config === "string") config = JSON.parse(config);
-      const mediaMinima = Number(config.mediaMinima ?? 6);
-      const frequenciaMinima = Number(config.frequenciaMinima ?? 75);
-      if (!Number.isFinite(mediaMinima) || mediaMinima < 0 || mediaMinima > 10) {
-        throw new Error("A média mínima institucional está inválida.");
-      }
-
-      const [student] = req.sessionUser.tipo === "adm"
+      const [students] = req.sessionUser.tipo === "adm"
         ? await conn.execute(
-            "SELECT id,turma_id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",
+            "SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
             [alunoId],
           )
-        : await professorPodeAcessarAluno(conn, req.sessionUser.id, alunoId)
-            .then((row) => row ? [[row]] : [[]]);
-      if (!student.length) {
+        : await conn.execute(
+            "SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
+            [req.sessionUser.id, alunoId],
+          );
+      if (!students.length) {
         await conn.rollback();
         return res.status(403).json({ sucesso: false, erro: "Aluno não encontrado ou fora das suas turmas." });
       }
-
+      const anoLetivo = Number(students[0].ano_letivo);
+      if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
+        throw new Error("A turma do aluno não possui ano letivo válido.");
+      }
+      const [configRows] = await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+      const config = parseAcademicConfig(configRows[0]?.configuracao);
+      if (!academicPeriods(config).includes(periodo)) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso: false, erro: "O período informado não corresponde à periodicidade configurada pela escola." });
+      }
+      if (notaMaxima > 10) {
+        // A nota é normalizada para a escala institucional de 0 a 10 na apuração.
+      }
       await conn.execute(
-        "INSERT INTO academico_avaliacoes(aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?)",
-        [alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, avaliacao.data || null],
+        "INSERT INTO academico_avaliacoes(aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        [alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, anoLetivo, avaliacao.data || null],
       );
-
-      const [gradeRows] = await conn.execute(
-        `SELECT
-           COALESCE(SUM((nota / nota_maxima) * 10 * peso) / NULLIF(SUM(peso), 0), 0) AS media,
-           COUNT(*) AS total
-         FROM academico_avaliacoes
-         WHERE aluno_id=? AND LOWER(TRIM(disciplina))=LOWER(TRIM(?)) AND periodo_letivo=?`,
-        [alunoId, disciplina, periodo],
-      );
-      const mediaPeriodo = Number(Number(gradeRows[0]?.media || 0).toFixed(2));
-      const [attendanceRows] = await conn.execute(
-        `SELECT COUNT(*) AS total, COALESCE(SUM(presente=1),0) AS presencas
-         FROM academico_frequencia
-         WHERE aluno_id=? AND LOWER(TRIM(disciplina))=LOWER(TRIM(?)) AND periodo_letivo=?`,
-        [alunoId, disciplina, periodo],
-      );
-      const totalAulas = Number(attendanceRows[0]?.total || 0);
-      const frequencia = totalAulas
-        ? Number((Number(attendanceRows[0].presencas) * 100 / totalAulas).toFixed(2))
-        : 100;
-      const risco = mediaPeriodo < mediaMinima || (totalAulas > 0 && frequencia < frequenciaMinima);
-
-      await conn.execute(
-        "INSERT INTO desempenho_academico(aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),nota=VALUES(nota),media_minima=VALUES(media_minima),frequencia_percentual=VALUES(frequencia_percentual),risco_recuperacao=VALUES(risco_recuperacao)",
-        [alunoId, req.sessionUser.id, disciplina, mediaPeriodo, mediaMinima, frequencia, risco, periodo],
-      );
-
-      const eventKey = "risco:" + alunoId + ":" + disciplina.toLocaleLowerCase("pt-BR") + ":" + periodo;
+      const resultado = await recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, Number(req.sessionUser.id));
+      const periodoAtual = resultado.periodos.find((x) => x.periodo === periodo);
+      const eventKey = "risco:" + alunoId + ":" + disciplina.toLocaleLowerCase("pt-BR") + ":" + periodo + ":" + anoLetivo;
+      const risco = periodoAtual && periodoAtual.media !== null &&
+        (periodoAtual.media < config.mediaMinima ||
+         (periodoAtual.frequencia !== null && periodoAtual.frequencia < config.frequenciaMinima));
       if (risco) {
-        const tituloRisco = "Atenção: risco de recuperação";
-        const mensagemRisco = "Sua média ou frequência em " + disciplina + " está abaixo do limite configurado. Consulte seu professor.";
-        const [createdRisk] = await conn.execute(
+        const titulo = "Atenção: risco de recuperação";
+        const mensagem = "Sua média ou frequência em " + disciplina + " está abaixo do limite configurado para " + periodo + ".";
+        const [created] = await conn.execute(
           "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'risco_recuperacao',?,?,?,?)",
-          [alunoId, disciplina, tituloRisco, mensagemRisco, eventKey],
+          [alunoId, disciplina, titulo, mensagem, eventKey],
         );
-        if (createdRisk.affectedRows) {
+        if (created.affectedRows) {
           await enqueueOutboxEvent(conn, {
             chaveEvento: "push:" + eventKey,
             tipoEvento: "notificacao.push.solicitada",
-            payload: { usuarioId: Number(alunoId), titulo: tituloRisco, mensagem: mensagemRisco, tag: eventKey, url: "/aluno.html" },
+            payload: { usuarioId: alunoId, titulo, mensagem, tag: eventKey, url: "/aluno.html" },
           });
         }
       } else {
@@ -1298,22 +1282,19 @@ app.post(
           [alunoId, eventKey],
         );
       }
-
       await enqueueOutboxEvent(conn, {
         chaveEvento: "academico.avaliacao:" + crypto.randomUUID(),
         tipoEvento: "academico.avaliacao.registrada",
-        payload: {
-          alunoId, professorId: Number(req.sessionUser.id), disciplina,
-          periodoLetivo: periodo, mediaPeriodo, peso, riscoRecuperacao: risco,
-        },
+        payload: { alunoId, professorId: Number(req.sessionUser.id), disciplina, periodoLetivo: periodo, anoLetivo, mediaPeriodo: periodoAtual?.media ?? null },
       });
       await conn.commit();
       return res.status(201).json({
         sucesso: true,
-        mediaPeriodo,
-        frequenciaPercentual: frequencia,
-        riscoRecuperacao: risco,
-        mensagem: "Avaliação registrada. Média ponderada do período: " + mediaPeriodo.toFixed(2) + ".",
+        anoLetivo,
+        mediaPeriodo: periodoAtual?.media ?? null,
+        frequenciaPercentual: periodoAtual?.frequencia,
+        mediaAnual: resultado.mediaAnual,
+        mensagem: "Avaliação registrada. Média do período: " + (periodoAtual?.media === null ? "aguardando avaliações" : periodoAtual.media.toFixed(2)) + ".",
       });
     } catch (e) {
       await conn.rollback();
@@ -1324,6 +1305,100 @@ app.post(
     }
   },
 );
+
+app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res) => {
+  const b = req.body || {};
+  const alunoId = Number(b.alunoId);
+  const disciplina = String(b.disciplina || "").trim();
+  const tipo = String(b.tipo || "");
+  const periodo = tipo === "paralela" ? String(b.periodoLetivo || "").trim() : null;
+  const nota = Number(b.nota);
+  const notaMaxima = Number(b.notaMaxima ?? 10);
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0 ||
+      !disciplina || disciplina.length > 80 ||
+      !["paralela","final"].includes(tipo) ||
+      (tipo === "paralela" && (!periodo || periodo.length > 20)) ||
+      !Number.isFinite(nota) || nota < 0 ||
+      !Number.isFinite(notaMaxima) || notaMaxima <= 0 || nota > notaMaxima) {
+    return res.status(400).json({ sucesso: false, erro: "Dados da recuperação inválidos." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [students] = req.sessionUser.tipo === "adm"
+      ? await conn.execute("SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[alunoId])
+      : await conn.execute("SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,alunoId]);
+    if (!students.length) {
+      await conn.rollback();
+      return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
+    }
+    const anoLetivo=Number(students[0].ano_letivo);
+    const [configRows]=await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+    const config=parseAcademicConfig(configRows[0]?.configuracao);
+    const periods=academicPeriods(config);
+    if (tipo==="paralela" && !periods.includes(periodo)) {
+      await conn.rollback();
+      return res.status(400).json({sucesso:false,erro:"Período letivo inválido para a configuração atual."});
+    }
+    const [attendance]=await conn.execute(
+      tipo==="paralela"
+        ? "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?"
+        : "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND ano_letivo=?",
+      tipo==="paralela" ? [alunoId,disciplina,periodo,anoLetivo] : [alunoId,disciplina,anoLetivo],
+    );
+    const total=Number(attendance[0]?.total||0);
+    const frequency=total ? Number((Number(attendance[0].presencas)*100/total).toFixed(2)) : 100;
+    if (total && frequency < config.frequenciaMinima) {
+      await conn.rollback();
+      return res.status(409).json({sucesso:false,erro:"Recuperação bloqueada: frequência de "+frequency.toFixed(2)+"% abaixo do mínimo de "+config.frequenciaMinima+"%."});
+    }
+    const current=await recomputeStudentSubject(conn,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
+    if (tipo==="paralela") {
+      const item=current.periodos.find(x=>x.periodo===periodo);
+      if (!item || item.mediaOriginal===null) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Não é possível registrar recuperação sem avaliações no período."});
+      }
+      if (item.mediaOriginal >= config.mediaMinima) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"O aluno já atingiu a média mínima neste período."});
+      }
+    } else {
+      if (current.mediaAnual===null || current.mediaAnual>=config.mediaMinima) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Recuperação final disponível apenas quando a média anual está abaixo da mínima."});
+      }
+      const [countRows]=await conn.execute(
+        "SELECT COUNT(DISTINCT disciplina) total FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? AND tipo='final'",
+        [alunoId,anoLetivo],
+      );
+      const [already]=await conn.execute(
+        "SELECT 1 FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? AND tipo='final' AND disciplina=? LIMIT 1",
+        [alunoId,anoLetivo,disciplina],
+      );
+      if (!already.length && Number(countRows[0]?.total||0)>=config.limiteDisciplinasRecuperacaoFinal) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Limite de disciplinas para recuperação final já atingido ("+config.limiteDisciplinasRecuperacaoFinal+")."});
+      }
+    }
+    await conn.execute(
+      "INSERT INTO academico_recuperacoes(aluno_id,professor_id,disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima) VALUES(?,?,?,?,?,?,?,?)",
+      [alunoId,req.sessionUser.id,disciplina,tipo,periodo,anoLetivo,nota,notaMaxima],
+    );
+    const updated=await recomputeStudentSubject(conn,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
+    await enqueueOutboxEvent(conn,{
+      chaveEvento:"academico.recuperacao:"+crypto.randomUUID(),
+      tipoEvento:"academico.recuperacao.registrada",
+      payload:{alunoId,professorId:Number(req.sessionUser.id),disciplina,tipo,periodoLetivo:periodo,anoLetivo,nota},
+    });
+    await conn.commit();
+    return res.status(201).json({sucesso:true,resultado:updated,mensagem:"Recuperação registrada e resultado recalculado."});
+  } catch(e) {
+    await conn.rollback();
+    console.error("[academico] recuperação:",e.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível registrar a recuperação."});
+  } finally { conn.release(); }
+});
 
 app.get("/api/academico/painel-aluno", async (req, res) => {
   try {

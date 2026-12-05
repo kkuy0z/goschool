@@ -740,7 +740,7 @@ function atualizarPreviaAlergenicos() {
 
         const key = normalizarTextoAlergenico(name);
         const checkbox = checkboxes.find(input => normalizarTextoAlergenico(input.value) === key);
-        if (checkbox) {
+        if (checkbox && !checkbox.checked) {
             checkbox.checked = true;
             checkbox.dataset.autoDetected = 'true';
         }

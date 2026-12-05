@@ -2652,3 +2652,143 @@ html[data-theme="escuro"] .admin-manage-box .modal-header {
   .admin-manage-box .modal-header { padding: 16px; }
   .admin-manage-box #adminCardapioContent { padding: 14px; }
 }
+
+
+/* Modal de gerenciamento: interface compacta e com hierarquia clara */
+.admin-manage-box {
+  width: min(980px, 100%) !important;
+  max-height: 88vh !important;
+  border-radius: 16px !important;
+}
+.admin-manage-box > .modal-header {
+  padding: 13px 18px !important;
+  min-height: 62px;
+}
+.admin-manage-box .modal-title { font-size: 19px; }
+.admin-manage-box .modal-text { font-size: 12px; line-height: 1.35; }
+.admin-manage-box #adminCardapioContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px 16px !important;
+}
+.admin-manage-box #adminCardapioContent > .card {
+  min-width: 0;
+  margin: 0 !important;
+  padding: 13px 15px !important;
+  border: 1px solid #dce6ee;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.admin-manage-box #mealFormContainer .section-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.admin-manage-box .form-grid,
+.admin-manage-box .form-row {
+  gap: 9px 12px !important;
+  margin: 0 0 9px !important;
+}
+.admin-manage-box .form-group { gap: 4px !important; }
+.admin-manage-box .form-label {
+  margin: 0 0 3px !important;
+  font-size: 11px !important;
+  line-height: 1.25;
+}
+.admin-manage-box .form-input,
+.admin-manage-box .form-select,
+.admin-manage-box .form-textarea {
+  min-height: 36px;
+  padding: 7px 9px !important;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.admin-manage-box .form-textarea { min-height: 62px; }
+.admin-manage-box #mealDescricao { min-height: 54px; }
+.admin-manage-box #mealObservacoes { min-height: 44px; }
+.admin-manage-box #mealForm .form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin-manage-box #mealForm .form-row:has(#mealDiaSemana) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.admin-manage-box #mealForm .form-row:has(#mealCarboidrato) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin-manage-box #mealImagemArquivo { min-height: 34px; }
+.admin-manage-box .form-hint,
+.admin-manage-box .section-description {
+  margin: 4px 0 0 !important;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.admin-manage-box .allergen-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  max-height: 92px;
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid #e1eaf1;
+  border-radius: 9px;
+}
+.admin-manage-box .allergen-add-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 8px 10px;
+}
+.admin-manage-box .allergen-add-form > .form-label { flex: 0 0 100%; margin: 0 !important; }
+.admin-manage-box .allergen-add-row { display: flex; flex: 1; gap: 7px; margin: 0; }
+.admin-manage-box .allergen-add-row input { min-width: 0; }
+.admin-manage-box .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.admin-manage-box .form-actions button,
+.admin-manage-box .btn-primary,
+.admin-manage-box .btn-secondary {
+  min-height: 35px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.admin-manage-box .card-header {
+  margin: 0 0 8px;
+  padding: 0;
+}
+.admin-manage-box .card-header .section-title { margin: 0; font-size: 15px; }
+.admin-manage-box .meal-list { gap: 7px; }
+.admin-manage-box .meal-list:empty { display: none; }
+.admin-manage-box #adminCardapioContent > .card:nth-of-type(n+3) .form-row {
+  align-items: start;
+}
+.admin-manage-box details.import-guide { margin: 7px 0; }
+.admin-manage-box details.import-guide summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+html[data-theme="escuro"] .admin-manage-box #adminCardapioContent > .card {
+  border-color: #344354;
+  background: #182330;
+}
+html[data-theme="escuro"] .admin-manage-box .allergen-checkboxes {
+  border-color: #344354;
+}
+@media (max-width: 700px) {
+  .admin-manage-box { max-height: 94vh !important; }
+  .admin-manage-box #mealForm .form-row,
+  .admin-manage-box #mealForm .form-row:has(#mealDiaSemana),
+  .admin-manage-box #mealForm .form-row:has(#mealCarboidrato) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-manage-box #adminCardapioContent { padding: 9px !important; }
+  .admin-manage-box #adminCardapioContent > .card { padding: 11px !important; }
+}

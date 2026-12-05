@@ -230,6 +230,15 @@ main.wrap > a:focus-visible {
 .academico-formularios .optional > .grid { margin-top: 12px; }
 .academico-formularios .optional > .hint { margin: 8px 0 14px; }
 
+/* Refinamento visual consistente da configuração acadêmica */
+.academico-formularios > .academic-section-form > h2 { padding-bottom:12px; border-bottom:1px solid var(--academic-border); }
+.academico-formularios .academic-section-form > .grid { align-items:start; column-gap:20px !important; row-gap:18px !important; }
+.academico-formularios .academic-section-form label { line-height:1.4; }
+.academico-formularios .academic-section-form input,.academico-formularios .academic-section-form select,.academico-formularios .academic-section-form textarea { min-height:44px; }
+.academico-formularios .optional summary:hover { color:var(--academic-blue-hover) !important; }
+.academico-formularios .registrar-dado-grid input[hidden] { display:none !important; }
+.academico-formularios .registrar-dado-grid input:not([hidden]) { margin-top:8px; }
+@media (max-width:760px) { .academico-formularios .academic-section-form > .grid { column-gap:14px !important; row-gap:14px !important; } }
 /* Formulário de registro acadêmico */
 .academico-formularios .registrar-dado {
   margin-top: 18px;
@@ -380,13 +389,13 @@ html[data-theme="escuro"] .academico-formularios.card {
 <summary>Registrar dado acadêmico</summary>
 <p class="hint">Use o nome completo exatamente como consta na conta institucional do aluno.</p>
 <div class="grid registrar-dado-grid">
-<label>Nome completo<input id="nome" required maxlength="200"></label>
-<label>Disciplina<input id="disc" required maxlength="160"></label>
-<label>Tipo<input id="tipo" required maxlength="80" placeholder="Nota, falta, aviso..."></label>
-<label>Descrição<input id="desc" required maxlength="240"></label>
+<label>Aluno<select id="nome" required><option value="">Carregando alunos do banco…</option></select></label>
+<label>Disciplina<select id="disc" required><option value="">Carregando disciplinas…</option></select><input id="discCustom" maxlength="160" placeholder="Digite a nova disciplina" hidden></label>
+<label>Tipo de registro<select id="tipo" required><option value="">Carregando categorias…</option></select><input id="tipoCustom" maxlength="80" placeholder="Digite o novo tipo" hidden></label>
+<label>Descrição<input id="desc" required maxlength="240" placeholder="Ex.: Avaliação, ocorrência, acompanhamento…"></label>
 <label>Valor (opcional)<input id="valor" type="number" step=".01"></label>
-<label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01"></label>
-<label>Período<input id="periodo" maxlength="80"></label>
+<label>Valor máximo (opcional)<input id="max" type="number" min=".01" step=".01" value="10"></label>
+<label>Período<select id="periodo"><option value="">Sem período específico</option></select></label>
 <label>Data<input id="data" type="date"></label>
 </div>
 <label class="registrar-observacao">Observação<textarea id="obs" rows="3" placeholder="Adicione informações complementares, se necessário."></textarea></label>
@@ -396,7 +405,12 @@ html[data-theme="escuro"] .academico-formularios.card {
 </form>
 </div></main>
 <script>
-const $=id=>document.getElementById(id);document.addEventListener('DOMContentLoaded',async()=>{if(!await Auth.init({requireAuth:true,allowedRoles:['adm']}))return;loadClassConfigOptions();try{const r=await Auth.apiCall('/api/academico/configuracao'),d=await r.json();if(!r.ok)throw Error(d.erro);const c=d.configuracao;$('escala').value=10;$('media').value=c.mediaMinima??6;$('periodicidade').value=c.periodicidade||'bimestre';$('freqMin').value=c.frequenciaMinima??75;$('freq').value='aulas';$('limite').value=c.limiteFaltas??'';$('calculoAnual').value=c.calculoAnual||'aritmetica';$('pesosPeriodos').value=(c.pesosPeriodos||[1,1,1,1]).join(',');syncPeriodWeights('pesosPeriodos','periodicidade');$('recParalela').value=c.modeloRecuperacaoParalela||'maior_nota';$('recFinal').value=c.modeloRecuperacaoFinal||'media_duas';$('limiteRec').value=c.limiteDisciplinasRecuperacaoFinal??3;$('rec').value=c.criteriosRecuperacao||'';$('campos').value=(c.campos||[]).join('\n');}catch(e){$('cfgMsg').textContent=e.message;}});
+const $=id=>document.getElementById(id);
+function fillOptions(selectId,values,placeholder,allowOther){const select=$(selectId);select.replaceChildren(new Option(placeholder,''));(values||[]).forEach(value=>select.add(new Option(value,value)));if(allowOther)select.add(new Option('Outra opção…','__other__'));}
+function setupCustomOption(selectId,inputId){const select=$(selectId),input=$(inputId);select.addEventListener('change',()=>{input.hidden=select.value!=='__other__';input.required=select.value==='__other__';if(!input.hidden)input.focus();else input.value='';});}
+async function loadRegistrationOptions(){const response=await Auth.apiCall('/api/academico/opcoes-registro');const data=await response.json();if(!response.ok)throw Error(data.erro||'Falha ao carregar opções acadêmicas.');$('nome').replaceChildren(new Option('Selecione um aluno',''));(data.alunos||[]).forEach(student=>{const suffix=student.turma==='Sem turma'?'':' — '+student.turma+(student.ano_letivo?' ('+student.ano_letivo+')':'');$('nome').add(new Option(student.nome+suffix,String(student.id)));});fillOptions('disc',data.disciplinas,'Selecione uma disciplina',true);fillOptions('tipo',data.categorias,'Selecione um tipo',true);$('periodo').replaceChildren(new Option('Sem período específico',''));(data.periodos||[]).forEach(period=>$('periodo').add(new Option(period,period)));$('max').value=String(data.escalaNotas||10);$('data').value=new Date().toLocaleDateString('en-CA');}
+setupCustomOption('disc','discCustom');setupCustomOption('tipo','tipoCustom');
+document.addEventListener('DOMContentLoaded',async()=>{if(!await Auth.init({requireAuth:true,allowedRoles:['adm']}))return;loadClassConfigOptions();try{await loadRegistrationOptions();}catch(e){$('regMsg').textContent=e.message;}try{const r=await Auth.apiCall('/api/academico/configuracao'),d=await r.json();if(!r.ok)throw Error(d.erro);const c=d.configuracao;$('escala').value=10;$('media').value=c.mediaMinima??6;$('periodicidade').value=c.periodicidade||'bimestre';$('freqMin').value=c.frequenciaMinima??75;$('freq').value='aulas';$('limite').value=c.limiteFaltas??'';$('calculoAnual').value=c.calculoAnual||'aritmetica';$('pesosPeriodos').value=(c.pesosPeriodos||[1,1,1,1]).join(',');syncPeriodWeights('pesosPeriodos','periodicidade');$('recParalela').value=c.modeloRecuperacaoParalela||'maior_nota';$('recFinal').value=c.modeloRecuperacaoFinal||'media_duas';$('limiteRec').value=c.limiteDisciplinasRecuperacaoFinal??3;$('rec').value=c.criteriosRecuperacao||'';$('campos').value=(c.campos||[]).join('\n');}catch(e){$('cfgMsg').textContent=e.message;}});
 $('cfg').onsubmit=async e=>{e.preventDefault();const configuracao={escalaNotas:10,mediaMinima:$('media').value,periodicidade:$('periodicidade').value,quantidadePeriodos:$('periodicidade').value==='bimestre'?4:3,frequenciaMinima:$('freqMin').value,frequencia:$('freq').value,limiteFaltas:$('limite').value,calculoAnual:$('calculoAnual').value,pesosPeriodos:$('pesosPeriodos').value.split(',').map(v=>Number(v.trim())),modeloRecuperacaoParalela:$('recParalela').value,modeloRecuperacaoFinal:$('recFinal').value,limiteDisciplinasRecuperacaoFinal:$('limiteRec').value,criteriosRecuperacao:$('rec').value,campos:$('campos').value.split('\n').map(s=>s.trim()).filter(Boolean)};try{const r=await Auth.apiCall('/api/academico/configuracao',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({configuracao})}),d=await r.json();if(!r.ok)throw Error(d.erro);$('cfgMsg').textContent='Regras salvas.';}catch(x){$('cfgMsg').textContent=x.message;}};
 function syncPeriodWeights(inputId,periodicityId){
   const input=$(inputId),count=$(periodicityId).value==='trimestre'?3:4;
@@ -446,6 +460,10 @@ $('classCfgReset').onclick=async()=>{
     if(!r.ok)throw Error(d.erro);$('classCfgMsg').textContent=d.mensagem;await loadClassConfig();
   }catch(x){$('classCfgMsg').textContent=x.message;}
 };
-$('reg').onsubmit=async e=>{e.preventDefault();const body={nome_aluno:$('nome').value,disciplina:$('disc').value,categoria:$('tipo').value,descricao:$('desc').value,valor:$('valor').value,valor_maximo:$('max').value,periodo:$('periodo').value,data_registro:$('data').value,observacao:$('obs').value};try{const r=await Auth.apiCall('/api/academico/registros',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.erro);$('regMsg').textContent='Registro salvo.';e.target.reset();}catch(x){$('regMsg').textContent=x.message;}};
+$('reg').onsubmit=async e=>{
+e.preventDefault();const student=$('nome').selectedOptions[0];
+const body={aluno_id:$('nome').value,nome_aluno:student?.textContent||'',disciplina:$('disc').value==='__other__'?$('discCustom').value:$('disc').value,categoria:$('tipo').value==='__other__'?$('tipoCustom').value:$('tipo').value,descricao:$('desc').value,valor:$('valor').value,valor_maximo:$('max').value,periodo:$('periodo').value,data_registro:$('data').value,observacao:$('obs').value};
+try{const r=await Auth.apiCall('/api/academico/registros',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.erro);$('regMsg').textContent='Registro salvo.';e.target.reset();await loadRegistrationOptions();}catch(x){$('regMsg').textContent=x.message;}
+};
 </script>
 </body></html>

@@ -1628,3 +1628,61 @@ html[data-theme="escuro"] #panel-perfil .config-section-danger {
 .config-tabs {
   justify-content: center;
 }
+
+
+/* Refinamento visual — configurações GoSchool */
+.config-topbar{
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:22px;padding:22px clamp(20px,3vw,42px);
+  background:linear-gradient(120deg,#102a43 0%,#163d60 58%,#1d5277 100%);
+  border:0;box-shadow:0 10px 30px rgba(15,23,42,.14);
+}
+.config-back-btn{display:inline-flex;align-items:center;gap:9px;padding:10px 13px;border:1px solid rgba(255,255,255,.2);border-radius:10px;color:#eaf4ff;text-decoration:none;background:rgba(255,255,255,.07);font-weight:600;transition:.18s ease}
+.config-back-btn:hover{background:rgba(255,255,255,.15);transform:translateY(-1px)}
+.config-brand{display:none}
+.config-page-heading{min-width:0}
+.config-page-heading h1{margin:0;color:#fff;font-size:clamp(24px,3vw,32px);font-weight:750;letter-spacing:-.035em}
+.config-page-heading p{margin:6px 0 0;color:#c7dced;font-size:14px}
+.config-top-actions{display:flex;align-items:center;gap:14px}
+.config-top-actions .user-name{color:#eef6ff;max-width:220px}
+.config-top-actions .btn-secondary{color:#fff;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.config-top-actions .btn-secondary:hover{background:rgba(255,255,255,.18);color:#fff}
+.content-wrapper{max-width:1180px;padding:30px clamp(16px,3vw,36px) 48px}
+.config-tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;gap:7px;margin:0 0 22px;padding:10px;background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:14px;box-shadow:0 5px 18px rgba(15,23,42,.06);overflow-x:auto;scrollbar-width:thin}
+.config-tab-btn{flex:0 0 auto;padding:11px 16px;border-radius:10px;font-weight:650}
+.config-tab-btn.active{box-shadow:inset 0 0 0 1px rgba(56,189,248,.12)}
+.config-section{padding:clamp(18px,2.5vw,28px);border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.045);margin-bottom:20px}
+.config-section-header{margin-bottom:20px;padding-bottom:14px}
+.config-section-header h2{font-size:19px;letter-spacing:-.02em}
+.config-section-desc{max-width:850px;font-size:14px}
+.config-form{gap:20px}
+.form-row{gap:18px}
+.form-group{min-width:0}
+.form-input,.form-select,.form-textarea{min-height:43px;border-radius:9px;box-sizing:border-box}
+.form-textarea{min-height:108px}
+.form-actions{align-items:center;flex-wrap:wrap;gap:10px}
+.profile-form-actions{justify-content:flex-start}
+.config-options{gap:10px}
+.config-option{padding:17px 18px;border-radius:12px;transition:border-color .18s ease,background .18s ease}
+.config-option:hover{border-color:var(--gs-primary)}
+.config-option-info h3{font-size:14px}
+.config-option-info p{font-size:13px;line-height:1.5}
+.theme-option{min-width:92px;padding:12px;border-radius:12px;background:var(--gs-surface)}
+.theme-preview{width:68px;height:44px}
+.alergenos-grid{gap:16px}
+.alergenos-categoria{padding:18px;border-radius:13px}
+.alergenos-lista{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:9px}
+.alergeno-item{min-height:46px;border-radius:10px}
+.info-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.info-card{padding:18px;border-radius:13px}
+.info-card h3{font-size:15px}
+.info-card p{font-size:13px;line-height:1.6}
+.privacy-history-item{padding:12px 14px;margin:8px 0;border:1px solid var(--gs-border);border-radius:10px;background:var(--gs-background-secondary);list-style:none}
+#privacidadeHistorico ul{padding:0;margin:12px 0}
+.account-close-modal{color:var(--gs-text-primary);background:var(--gs-surface);border-color:var(--gs-border)}
+.account-close-modal-content p{color:var(--gs-text-secondary)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:3px}
+[hidden]{display:none!important}
+@media(max-width:900px){.config-topbar{grid-template-columns:auto minmax(0,1fr);gap:14px}.config-top-actions{grid-column:2;justify-content:flex-start}.info-cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+@media(max-width:600px){.config-topbar{padding:18px 16px;grid-template-columns:1fr auto}.config-back-btn{grid-column:1/-1;justify-self:start}.config-page-heading{grid-column:1/-1}.config-top-actions{grid-column:1/-1;justify-content:space-between}.content-wrapper{padding:18px 12px 32px}.config-tabs{margin-bottom:16px;padding:7px}.config-tab-btn{padding:10px 12px;font-size:12px}.config-section{padding:17px;margin-bottom:14px}.form-row{grid-template-columns:minmax(0,1fr)}.form-actions{justify-content:stretch}.form-actions button{flex:1 1 100%}.profile-form-actions button{flex:1 1 100%}.theme-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.theme-option{min-width:0;padding:9px 5px}.theme-preview{width:100%;max-width:64px;height:38px}}
+@media(prefers-reduced-motion:reduce){.config-option,.config-back-btn,.config-tab-panel.active{animation:none;transition:none}}

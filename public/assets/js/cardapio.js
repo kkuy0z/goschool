@@ -596,7 +596,11 @@ async function configurarIngredientesRefeicao(forceReload = false) {
     const select = document.getElementById('mealIngredients');
     if (!select || (select.dataset.configured && !forceReload)) return;
     select.dataset.configured = 'true';
-    select.addEventListener('change', atualizarPreviaAlergenicos);
+    select.addEventListener('change', () => {
+        atualizarPreviaAlergenicos();
+        renderizarIngredientesSelecionados();
+        renderizarResultadosBuscaIngredientes();
+    });
     try {
         const response = await Auth.apiCall('/api/cardapio/admin/ingredientes');
         const data = await response.json();
@@ -609,6 +613,8 @@ async function configurarIngredientesRefeicao(forceReload = false) {
             option.textContent = item.nome;
             select.append(option);
         });
+        renderizarIngredientesSelecionados();
+        renderizarResultadosBuscaIngredientes();
         atualizarPreviaAlergenicos();
     } catch (error) {
         const preview = document.getElementById('mealAllergenPreview');
@@ -618,40 +624,130 @@ async function configurarIngredientesRefeicao(forceReload = false) {
 }
 
 function configurarCadastroRapidoIngrediente() {
-    const input = document.getElementById('quickIngredientName');
-    const button = document.getElementById('quickAddIngredientBtn');
+    const input = document.getElementById('ingredientSearch');
     const status = document.getElementById('quickIngredientStatus');
-    if (!input || !button || button.dataset.configured === 'true') return;
-    button.dataset.configured = 'true';
-    const add = async () => {
-        const nome = input.value.trim().replace(/\\s+/g, ' ');
-        if (nome.length < 2 || nome.length > 120) {
-            status.textContent = 'Informe um ingrediente entre 2 e 120 caracteres.';
-            return;
+    if (!input || input.dataset.configured === 'true') return;
+    input.dataset.configured = 'true';
+    input.addEventListener('input', renderizarResultadosBuscaIngredientes);
+    input.addEventListener('focus', renderizarResultadosBuscaIngredientes);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            document.getElementById('ingredientSearchResults')?.setAttribute('hidden', '');
         }
-        button.disabled = true;
-        status.textContent = 'Cadastrando ingrediente...';
-        try {
-            const response = await Auth.apiCall('/api/cardapio/admin/ingredientes', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
-                body: JSON.stringify({ nome })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.erro || 'Não foi possível cadastrar o ingrediente.');
-            input.value = '';
-            await configurarIngredientesRefeicao(true);
-            const select = document.getElementById('mealIngredients');
-            const option = Array.from(select.options).find(item => Number(item.value) === Number(data.id));
-            if (option) option.selected = true;
-            atualizarPreviaAlergenicos();
-            status.textContent = 'Ingrediente cadastrado e selecionado.';
-        } catch (error) {
-            status.textContent = error.message;
-        } finally { button.disabled = false; }
-    };
-    button.addEventListener('click', add);
-    input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); add(); } });
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            const query = input.value.trim().replace(/\\s+/g, ' ');
+            const exact = mealIngredientCatalog.find(item => normalizarTextoAlergenico(item.nome) === normalizarTextoAlergenico(query));
+            if (exact) selecionarIngrediente(exact.id);
+            else if (query.length >= 2) cadastrarIngredientePelaBusca(query);
+        }
+    });
+    document.addEventListener('click', event => {
+        const picker = document.querySelector('.ingredient-picker');
+        if (picker && !picker.contains(event.target)) {
+            document.getElementById('ingredientSearchResults')?.setAttribute('hidden', '');
+        }
+    });
+}
+
+function renderizarResultadosBuscaIngredientes() {
+    const input = document.getElementById('ingredientSearch');
+    const results = document.getElementById('ingredientSearchResults');
+    if (!input || !results) return;
+    const query = input.value.trim();
+    const normalized = normalizarTextoAlergenico(query);
+    const filtered = mealIngredientCatalog.filter(item => !normalized || normalizarTextoAlergenico(item.nome).includes(normalized));
+    results.replaceChildren();
+    filtered.slice(0, 8).forEach(item => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'ingredient-search-option';
+        option.setAttribute('role', 'option');
+        option.textContent = item.nome;
+        option.setAttribute('aria-selected', String(ingredientesSelecionados().includes(Number(item.id))));
+        option.addEventListener('click', () => selecionarIngrediente(item.id));
+        results.append(option);
+    });
+    const exact = mealIngredientCatalog.some(item => normalizarTextoAlergenico(item.nome) === normalized);
+    if (query.length >= 2 && !exact) {
+        const create = document.createElement('button');
+        create.type = 'button';
+        create.className = 'ingredient-search-create';
+        create.textContent = `+ Cadastrar “${query}”`;
+        create.addEventListener('click', () => cadastrarIngredientePelaBusca(query));
+        results.append(create);
+    }
+    if (!results.children.length) {
+        const empty = document.createElement('p');
+        empty.className = 'ingredient-search-empty';
+        empty.textContent = query ? 'Nenhum ingrediente encontrado.' : 'Comece digitando para buscar no cadastro.';
+        results.append(empty);
+    }
+    results.hidden = false;
+}
+
+function selecionarIngrediente(id) {
+    const select = document.getElementById('mealIngredients');
+    const option = Array.from(select?.options || []).find(item => Number(item.value) === Number(id));
+    if (!option) return;
+    option.selected = !option.selected;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const input = document.getElementById('ingredientSearch');
+    if (input) { input.value = ''; input.focus(); }
+    renderizarResultadosBuscaIngredientes();
+}
+
+function renderizarIngredientesSelecionados() {
+    const select = document.getElementById('mealIngredients');
+    const container = document.getElementById('selectedIngredientTags');
+    if (!select || !container) return;
+    container.replaceChildren();
+    Array.from(select.selectedOptions).forEach(option => {
+        const tag = document.createElement('button');
+        tag.type = 'button';
+        tag.className = 'selected-ingredient-tag';
+        tag.textContent = `${option.textContent} ×`;
+        tag.setAttribute('aria-label', `Remover ${option.textContent}`);
+        tag.addEventListener('click', () => {
+            option.selected = false;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        container.append(tag);
+    });
+}
+
+async function cadastrarIngredientePelaBusca(nome) {
+    const input = document.getElementById('ingredientSearch');
+    const status = document.getElementById('quickIngredientStatus');
+    const results = document.getElementById('ingredientSearchResults');
+    const normalized = String(nome || '').trim().replace(/\\s+/g, ' ');
+    if (normalized.length < 2 || normalized.length > 120) {
+        if (status) status.textContent = 'Informe um ingrediente entre 2 e 120 caracteres.';
+        return;
+    }
+    const exact = mealIngredientCatalog.find(item => normalizarTextoAlergenico(item.nome) === normalizarTextoAlergenico(normalized));
+    if (exact) { selecionarIngrediente(exact.id); return; }
+    results?.setAttribute('hidden', '');
+    if (status) status.textContent = `Cadastrando “${normalized}”...`;
+    try {
+        const response = await Auth.apiCall('/api/cardapio/admin/ingredientes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': Auth.getCsrfToken() },
+            body: JSON.stringify({ nome: normalized })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.erro || 'Não foi possível cadastrar o ingrediente.');
+        await configurarIngredientesRefeicao(true);
+        const select = document.getElementById('mealIngredients');
+        const option = Array.from(select.options).find(item => Number(item.value) === Number(data.id));
+        if (option) option.selected = true;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        if (input) { input.value = ''; input.focus(); }
+        if (status) status.textContent = 'Ingrediente cadastrado e adicionado à refeição.';
+        renderizarResultadosBuscaIngredientes();
+    } catch (error) {
+        if (status) status.textContent = error.message;
+    }
 }
 
 function ingredientesSelecionados() {

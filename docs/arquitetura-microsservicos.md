@@ -78,4 +78,4 @@ A configuração atual do Render mantém os cinco serviços como Web Services co
 - Os dez serviços HTTP ainda compartilham o mesmo banco MySQL. A separação física de bancos por domínio não foi realizada; a integridade transacional atual continua centralizada.
 - Os testes E2E são testes de API pelo Gateway, não automação visual de navegador. O login Google real depende de credenciais externas e não é executado no CI.
 - A instalação offline e atualização da PWA em navegadores/dispositivos reais ainda exigem validação manual.
-- O Render ainda não foi alterado. A implantação deve ser feita depois de configurar os dez Web Services e quatro Background Workers, mantendo o Gateway como única entrada pública.
+- A implantação atual usa cinco Web Services agrupados. Os quatro serviços internos ainda possuem domínios públicos e allowlists abertas; restringir o acesso externo é uma pendência de hardening.

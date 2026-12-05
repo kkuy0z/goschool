@@ -347,6 +347,60 @@
     const grid = document.getElementById("alergenosGrid");
     if (!grid) return;
 
+    const predefined = new Set(ALLERGENS.flatMap((group) => group.items));
+    const normalize = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+    const customInput = document.getElementById("novaAlergia");
+    const addCustomButton = document.getElementById("btnAdicionarAlergia");
+    const customList = document.getElementById("alergiasPersonalizadasLista");
+
+    function customAllergens() {
+      return selectedAllergens.filter((name) => !predefined.has(name));
+    }
+
+    function renderCustomAllergens() {
+      if (!customList) return;
+      customList.innerHTML = customAllergens().map((name) => `
+        <span class="alergia-personalizada-tag">
+          <span>${escapeHtml(name)}</span>
+          <button type="button" data-remove-allergy="${escapeHtml(name)}" aria-label="Remover ${escapeHtml(name)}">×</button>
+        </span>
+      `).join("");
+    }
+
+    function addCustomAllergen() {
+      const name = String(customInput?.value || "").trim().replace(/\\s+/g, " ");
+      if (name.length < 2 || name.length > 100) {
+        showStatus("Informe uma alergia com pelo menos 2 caracteres.", "error");
+        customInput?.focus();
+        return;
+      }
+      if (selectedAllergens.some((item) => normalize(item) === normalize(name))) {
+        showStatus("Essa alergia já está na sua lista.", "error");
+        customInput?.select();
+        return;
+      }
+      selectedAllergens.push(name);
+      if (customInput) customInput.value = "";
+      renderCustomAllergens();
+      customInput?.focus();
+    }
+
+    renderCustomAllergens();
+    addCustomButton?.addEventListener("click", addCustomAllergen);
+    customInput?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addCustomAllergen();
+      }
+    });
+    customList?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-allergy]");
+      if (!button) return;
+      const name = button.dataset.removeAllergy;
+      selectedAllergens = selectedAllergens.filter((item) => item !== name);
+      renderCustomAllergens();
+    });
+
     grid.innerHTML = ALLERGENS.map((group) => `
       <section class="alergenos-categoria">
         <h4 class="alergenos-categoria-titulo">${escapeHtml(group.category)}</h4>
@@ -364,7 +418,10 @@
     const saveButton = document.getElementById("btnSalvarAlergias");
     saveButton?.addEventListener("click", async () => {
       const previousAllergens = [...selectedAllergens];
-      selectedAllergens = Array.from(grid.querySelectorAll('input[type="checkbox"]:checked')).map((input) => input.value);
+      selectedAllergens = [
+        ...Array.from(grid.querySelectorAll('input[type="checkbox"]:checked')).map((input) => input.value),
+        ...customAllergens()
+      ];
       if (saveButton.disabled) return;
       saveButton.disabled = true;
       const text = saveButton.querySelector(".btn-text");
@@ -378,6 +435,7 @@
           grid.querySelectorAll('input[type="checkbox"]').forEach((input) => {
             input.checked = previousAllergens.includes(input.value);
           });
+          renderCustomAllergens();
         }
       } finally {
         saveButton.disabled = false;

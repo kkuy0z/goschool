@@ -4451,3 +4451,247 @@ html[data-theme="escuro"] #tab-weekly .weekly-meal-card .card-actions {
   #tab-weekly .weekly-day-meals { grid-template-columns: 1fr; padding: 10px; gap: 9px; }
   #tab-weekly .weekly-meal-card { padding: 13px; }
 }
+
+
+/* Restrições alimentares — cadastro global com hierarquia visual */
+#restrictionsContent {
+  display: grid;
+  gap: 18px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+#restrictionsContent .restriction-catalog-section {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #d9e6ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(20 55 85 / 6%);
+}
+
+#restrictionsContent .restriction-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid #e8eff5;
+  background: linear-gradient(115deg, #f2f9fe, #fff);
+}
+
+#restrictionsContent .restriction-section-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #cce5f3;
+  border-radius: 12px;
+  background: #e7f5fc;
+  color: #087eae;
+  font-size: 20px;
+}
+
+#restrictionsContent .restriction-section-title {
+  margin: 0 0 5px;
+  color: #173b5b;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+#restrictionsContent .restriction-section-heading .form-hint {
+  max-width: 760px;
+  margin: 0;
+  color: #647d92;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+#restrictionsContent .restriction-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e8eff5;
+}
+
+#restrictionsContent .restriction-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+#restrictionsContent .restriction-field label {
+  color: #294b66;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+#restrictionsContent .restriction-field label span {
+  color: #8497a8;
+  font-weight: 500;
+}
+
+#restrictionsContent .restriction-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #d4e2ec;
+  border-radius: 9px;
+  outline: none;
+  background: #fbfdff;
+  color: #173650;
+  font: inherit;
+  font-size: 12px;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+#restrictionsContent .restriction-field input:focus {
+  border-color: #1597c5;
+  box-shadow: 0 0 0 3px rgb(21 151 197 / 12%);
+}
+
+#restrictionsContent .restriction-create-form > button {
+  min-height: 42px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+
+#restrictionsContent #newRestrictionFeedback {
+  grid-column: 1 / -1;
+  min-height: 0;
+  margin: -3px 0 0;
+  font-size: 11px;
+}
+
+#restrictionsContent .restriction-catalog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 24px 4px;
+  color: #294b66;
+  font-size: 12px;
+}
+
+#restrictionsContent .restriction-count {
+  padding: 4px 9px;
+  border: 1px solid #d4e9f4;
+  border-radius: 999px;
+  background: #f0f8fd;
+  color: #26769a;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+#restrictionsContent .restriction-tags {
+  min-height: 66px;
+  margin: 0;
+  padding: 14px 24px 20px;
+  gap: 9px;
+}
+
+#restrictionsContent .restriction-tag {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f2f8fc;
+  box-shadow: none;
+  font-size: 11px;
+}
+
+#restrictionsContent .restriction-tag--inactive {
+  opacity: .58;
+  filter: grayscale(.5);
+}
+
+#restrictionsContent .restriction-global-note {
+  margin: 0 24px 22px;
+  padding: 12px 14px;
+  border: 1px solid #cce8f5;
+  border-radius: 9px;
+  background: #f0f9fe;
+  color: #37627d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#restrictionsContent .restriction-global-note strong {
+  color: #17688f;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-catalog-section {
+  border-color: #34485e;
+  background: #172438;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-section-heading {
+  border-color: #34485e;
+  background: linear-gradient(115deg, #1b3048, #172438);
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-section-title,
+html[data-theme="escuro"] #restrictionsContent .restriction-catalog-heading {
+  color: #e5eff8;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-section-heading .form-hint {
+  color: #b8c9d9;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-field label {
+  color: #d2e0ed;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-field input {
+  border-color: #3a5067;
+  background: #0f1d30;
+  color: #e5eff8;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-create-form,
+html[data-theme="escuro"] #restrictionsContent .restriction-section-heading {
+  border-color: #34485e;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-count {
+  border-color: #36536b;
+  background: #20364b;
+  color: #9bdcff;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-tag {
+  border-color: #36536b;
+  background: #20364b;
+  color: #c8e8fa;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-global-note {
+  border-color: #285b79;
+  background: #17364d;
+  color: #c4deee;
+}
+
+html[data-theme="escuro"] #restrictionsContent .restriction-global-note strong {
+  color: #9bdcff;
+}
+
+@media (max-width: 760px) {
+  #restrictionsContent .restriction-create-form {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  #restrictionsContent .restriction-section-heading {
+    padding: 18px 16px;
+  }
+  #restrictionsContent .restriction-catalog-heading {
+    padding: 15px 16px 4px;
+  }
+  #restrictionsContent .restriction-tags {
+    padding: 12px 16px 16px;
+  }
+  #restrictionsContent .restriction-global-note {
+    margin: 0 16px 16px;
+  }
+}

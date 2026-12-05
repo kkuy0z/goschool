@@ -1743,7 +1743,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     const ids = presencas.map((p) => Number(p.alunoId));
     const [students] = await conn.execute(
-      "SELECT id FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? AND id IN (" +
+      "SELECT u.id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? AND u.id IN (" +
         ids.map(() => "?").join(",") +
         ")",
       [turmaId, ...ids],
@@ -1757,12 +1757,13 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     for (const p of presencas)
       await conn.execute(
-        "INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,data_aula,presente) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),presente=VALUES(presente)",
+        "INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,ano_letivo,data_aula,presente) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),ano_letivo=VALUES(ano_letivo),presente=VALUES(presente)",
         [
           Number(p.alunoId),
           req.sessionUser.id,
           disciplina,
           periodo,
+          Number(students.find((student) => Number(student.id) === Number(p.alunoId))?.ano_letivo),
           data,
           p.presente,
         ],
@@ -1771,27 +1772,20 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     const [configRows] = await conn.execute(
       "SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1",
     );
-    let academicConfig = configRows[0]?.configuracao || {};
-    if (typeof academicConfig === "string") academicConfig = JSON.parse(academicConfig);
-    const minimumAttendance = Number(academicConfig.frequenciaMinima ?? 75);
-    const minimumGrade = Number(academicConfig.mediaMinima ?? 6);
+    const config = parseAcademicConfig(configRows[0]?.configuracao);
+    if (!academicPeriods(config).includes(periodo)) {
+      await conn.rollback();
+      return res.status(400).json({ sucesso: false, erro: "Período incompatível com a configuração acadêmica." });
+    }
     for (const p of presencas) {
-      const [totals] = await conn.execute(
-        `SELECT COUNT(*) AS total, COALESCE(SUM(presente=1),0) AS presencas
-         FROM academico_frequencia
-         WHERE aluno_id=? AND LOWER(TRIM(disciplina))=LOWER(TRIM(?)) AND periodo_letivo=?`,
-        [Number(p.alunoId), disciplina, periodo],
-      );
-      const total = Number(totals[0]?.total || 0);
-      const percentage = total
-        ? Number((Number(totals[0].presencas) * 100 / total).toFixed(2))
-        : 100;
-      await conn.execute(
-        `UPDATE desempenho_academico
-         SET frequencia_percentual=?,
-             risco_recuperacao=(nota < media_minima OR ? < ?)
-         WHERE aluno_id=? AND LOWER(TRIM(disciplina))=LOWER(TRIM(?)) AND periodo_letivo=?`,
-        [percentage, percentage, minimumAttendance, Number(p.alunoId), disciplina, periodo],
+      const student = students.find((row) => Number(row.id) === Number(p.alunoId));
+      await recomputeStudentSubject(
+        conn,
+        Number(p.alunoId),
+        disciplina,
+        Number(student.ano_letivo),
+        config,
+        Number(req.sessionUser.id),
       );
     }
     await enqueueOutboxEvent(conn, {

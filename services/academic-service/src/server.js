@@ -1735,61 +1735,49 @@ app.get(
   "/api/academico/turmas/:id/notas",
   requireAcademicTeacher,
   async (req, res) => {
-    const turmaId = Number(req.params.id),
-      disciplina = String(req.query.disciplina || "").trim(),
-      periodo = String(req.query.periodo || "").trim();
-    if (
-      !Number.isSafeInteger(turmaId) ||
-      turmaId <= 0 ||
-      !disciplina ||
-      disciplina.length > 80 ||
-      !periodo ||
-      periodo.length > 20
-    )
-      return res.status(400).json({
-        sucesso: false,
-        erro: "Informe turma, disciplina e período válidos.",
-      });
-    try {
-      const [access] = await pool.execute(
-        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-        [turmaId, req.sessionUser.id],
-      );
-      if (!access.length)
-        return res
-          .status(403)
-          .json({ sucesso: false, erro: "Turma fora dos seus vínculos." });
-      const [rows] = await pool.execute(
-        "SELECT u.nome,d.nota,d.media_minima,d.frequencia_percentual,(SELECT COUNT(*) FROM academico_avaliacoes a WHERE a.aluno_id=u.id AND a.disciplina=d.disciplina AND a.periodo_letivo=d.periodo_letivo) AS avaliacoes FROM usuarios u JOIN desempenho_academico d ON d.aluno_id=u.id AND d.disciplina=? AND d.periodo_letivo=? WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? UNION ALL SELECT u.nome,NULL,NULL,NULL,(SELECT COUNT(*) FROM academico_avaliacoes a WHERE a.aluno_id=u.id AND a.disciplina=? AND a.periodo_letivo=?) AS avaliacoes FROM usuarios u WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? AND EXISTS(SELECT 1 FROM academico_avaliacoes a WHERE a.aluno_id=u.id AND a.disciplina=? AND a.periodo_letivo=?) AND NOT EXISTS(SELECT 1 FROM desempenho_academico d WHERE d.aluno_id=u.id AND d.disciplina=? AND d.periodo_letivo=?) ORDER BY nome",
-        [
-          disciplina,
-          periodo,
-          turmaId,
-          disciplina,
-          periodo,
-          turmaId,
-          disciplina,
-          periodo,
-          disciplina,
-          periodo,
-        ],
-      );
-      return res.json({
-        sucesso: true,
-        notas: rows.map((r) => ({
-          aluno: r.nome,
-          nota: r.nota,
-          media_minima: r.media_minima,
-          frequencia_percentual: r.frequencia_percentual,
-          avaliacoes: Number(r.avaliacoes),
-        })),
-      });
-    } catch (e) {
-      console.error("[academico] notas turma:", e.message);
-      return res
-        .status(500)
-        .json({ sucesso: false, erro: "Não foi possível consultar as notas." });
-    }
+    const turmaId=Number(req.params.id);
+    const disciplina=String(req.query.disciplina||"").trim();
+    const periodo=String(req.query.periodo||"").trim();
+    if(!Number.isSafeInteger(turmaId)||turmaId<=0||!disciplina||disciplina.length>80||!periodo||periodo.length>20)
+      return res.status(400).json({sucesso:false,erro:"Informe turma, disciplina e período válidos."});
+    const conn=await pool.getConnection();
+    try{
+      const [classes]=await conn.execute("SELECT id,ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+      if(!classes.length)return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});
+      if(req.sessionUser.tipo==="professor"){
+        const [access]=await conn.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",[turmaId,req.sessionUser.id]);
+        if(!access.length)return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
+      }
+      const anoLetivo=Number(classes[0].ano_letivo);
+      const config=await loadAcademicConfig(conn,turmaId,anoLetivo);
+      if(!academicPeriods(config).includes(periodo))
+        return res.status(400).json({sucesso:false,erro:"Período incompatível com as regras da turma."});
+      const [students]=await conn.execute("SELECT id,nome FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",[turmaId]);
+      const notas=[];
+      for(const student of students){
+        const result=await recomputeStudentSubject(conn,Number(student.id),disciplina,anoLetivo,config,null);
+        const period=result.periodos.find(item=>item.periodo===periodo);
+        const [count]=await conn.execute(
+          "SELECT COUNT(*) total FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?",
+          [Number(student.id),disciplina,periodo,anoLetivo],
+        );
+        notas.push({
+          aluno:student.nome,
+          nota:period?.mediaOriginal ?? null,
+          notaEfetiva:period?.media ?? null,
+          media_minima:config.mediaMinima,
+          frequencia_percentual:period?.frequencia ?? null,
+          avaliacoes:Number(count[0]?.total||0),
+          mediaAnual:result.mediaAnual,
+          resultadoFinal:result.resultadoFinal,
+          situacao:result.situacao,
+        });
+      }
+      return res.json({sucesso:true,anoLetivo,notas});
+    }catch(e){
+      console.error("[academico] notas turma:",e.message);
+      return res.status(500).json({sucesso:false,erro:"Não foi possível consultar as notas."});
+    }finally{conn.release();}
   },
 );
 app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {

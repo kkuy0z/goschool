@@ -3659,3 +3659,65 @@ html[data-theme="escuro"] .meal-edit-content #mealForm .meal-extra-fields {
     grid-column: auto;
   }
 }
+
+
+/* Ação de cadastro nos estados vazios do cardápio. */
+.menu-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 190px;
+  cursor: default;
+}
+
+.menu-empty-state > svg {
+  color: var(--gs-blue-logo);
+  opacity: .78;
+}
+
+.empty-state-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  margin-top: 3px;
+  padding: 9px 15px;
+  border: 1px solid var(--gs-blue-logo);
+  border-radius: 9px;
+  background: var(--gs-blue-logo);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.empty-state-action:hover {
+  border-color: var(--gs-navy);
+  background: var(--gs-navy);
+  transform: translateY(-1px);
+}
+
+.empty-state-action span {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.empty-state-action:focus-visible {
+  outline: 3px solid var(--gs-blue-soft);
+  outline-offset: 3px;
+}
+
+html[data-theme="escuro"] .empty-state-action {
+  border-color: #38bdf8;
+  background: #0284c7;
+}
+
+html[data-theme="escuro"] .empty-state-action:hover {
+  border-color: #7dd3fc;
+  background: #0369a1;
+}

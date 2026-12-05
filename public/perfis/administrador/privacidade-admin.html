@@ -92,21 +92,6 @@
           </table>
         </div>
       </section>
-      <section class="privacy-panel" aria-labelledby="purgeTitle">
-        <h2 id="purgeTitle">Anonimização de alunos inativos</h2>
-        <p>Preserva a integridade dos registros acadêmicos, mas remove dados pessoais de contato e saúde. Antes de executar, confirme as obrigações legais de retenção da instituição.</p>
-        <form id="anonymizePreviewForm" class="privacy-toolbar">
-          <label>ID do aluno inativo<input id="anonymizeUserId" type="number" min="1" required></label>
-          <button class="btn-secondary" type="submit" id="btnPreviewAnonymize">Consultar prévia</button>
-        </form>
-        <div class="privacy-description" id="anonymizePreview" aria-live="polite">Informe o ID de uma conta de aluno inativa para consultar os dados abrangidos.</div>
-        <form id="anonymizeForm" class="privacy-detail">
-          <label>Justificativa institucional<textarea id="anonymizeReason" maxlength="500" minlength="20" required placeholder="Registre a base e a justificativa da anonimização..."></textarea></label>
-          <label>Confirmação de execução<input id="anonymizeConfirm" required autocomplete="off" placeholder="Digite ANONIMIZAR"></label>
-          <div class="privacy-actions"><button class="btn-primary" id="btnExecuteAnonymize" type="submit" disabled>Executar anonimização</button></div>
-          <p class="privacy-status" id="anonymizeStatus" role="status" aria-live="polite"></p>
-        </form>
-      </section>
       <dialog class="privacy-modal" id="detailPanel" aria-labelledby="detailTitle">
         <div class="privacy-modal-inner">
         <header class="privacy-modal-header">
@@ -203,58 +188,6 @@
       finally {button.disabled=false;}
     });
 
-    let anonymizePreviewReady = false;
-    $("anonymizePreviewForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      anonymizePreviewReady = false;
-      $("btnExecuteAnonymize").disabled = true;
-      $("anonymizePreview").textContent = "Consultando conta...";
-      try {
-        const id = Number($("anonymizeUserId").value);
-        const data = await api("/api/admin/privacidade/expurgos/" + encodeURIComponent(id) + "/previa");
-        $("anonymizePreview").textContent = JSON.stringify({
-          usuario: data.usuario,
-          registros: data.registros,
-          ja_anonimizado: data.ja_anonimizado,
-          observacao: data.observacao
-        }, null, 2);
-        anonymizePreviewReady = !data.ja_anonimizado;
-        $("btnExecuteAnonymize").disabled = !anonymizePreviewReady;
-        $("anonymizeStatus").textContent = data.ja_anonimizado
-          ? "Esta conta já possui expurgo registrado."
-          : "Prévia disponível. Revise os dados e a política de retenção antes de executar.";
-      } catch (error) {
-        $("anonymizePreview").textContent = error.message || "Não foi possível consultar a prévia.";
-      }
-    });
-    $("anonymizeForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!anonymizePreviewReady) return;
-      const id = Number($("anonymizeUserId").value);
-      const confirmation = $("anonymizeConfirm").value.trim();
-      const reason = $("anonymizeReason").value.trim();
-      if (confirmation !== "ANONIMIZAR") {
-        $("anonymizeStatus").textContent = "Digite ANONIMIZAR exatamente para confirmar.";
-        return;
-      }
-      if (!window.confirm("Esta operação é irreversível. Confirma a anonimização desta conta inativa?")) return;
-      const button = $("btnExecuteAnonymize");
-      button.disabled = true;
-      $("anonymizeStatus").textContent = "Executando anonimização...";
-      try {
-        const result = await api("/api/admin/privacidade/expurgos/" + encodeURIComponent(id), {
-          method: "POST",
-          headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({confirmacao: confirmation, justificativa: reason})
-        });
-        $("anonymizeStatus").textContent = result.mensagem;
-        $("anonymizePreview").textContent = JSON.stringify(result.registros, null, 2);
-        anonymizePreviewReady = false;
-      } catch (error) {
-        $("anonymizeStatus").textContent = error.message || "Não foi possível executar a anonimização.";
-        button.disabled = false;
-      }
-    });
     $("btnRefresh").addEventListener("click",loadRequests);
     $("filterTipo").addEventListener("change",loadRequests);
     $("filterStatus").addEventListener("change",loadRequests);

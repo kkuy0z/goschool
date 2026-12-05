@@ -10,7 +10,6 @@
     ["/perfis/administrador/turmas.html","▤","Turmas"],
     ["/perfis/administrador/estoque.html","▣","Estoque"],
     ["/perfis/administrador/ded-importar.html","⇧","Importar do DED"],
-    ["/perfis/administrador/academico-professor.html","▦","Área acadêmica"],
     ["/perfis/administrador/academico-admin.html","⚙","Configuração acadêmica"],
     ["/perfis/administrador/academico-vinculos.html","⇄","Vínculos de professores"],
     ["/perfis/compartilhado/config.html","⚙","Configurações"]
@@ -24,7 +23,6 @@
     "/perfis/administrador/turmas.html",
     "/perfis/administrador/estoque.html",
     "/perfis/administrador/academico-admin.html",
-    "/perfis/administrador/academico-professor.html",
     "/perfis/administrador/academico-vinculos.html",
     "/perfis/administrador/ded-importar.html",
     "/perfis/compartilhado/reservas.html"

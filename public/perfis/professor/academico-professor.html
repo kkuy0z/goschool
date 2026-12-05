@@ -69,7 +69,7 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
       <div class="left-column">
       <form id="attendanceForm" class="card">
         <h2>Chamada da turma</h2><p class="muted">Registre a presença da turma em uma única etapa.</p>
-        <div class="grid"><label>Disciplina<input id="callDisc" maxlength="80" required /></label><label>Período letivo<input id="callPeriod" maxlength="20" placeholder="Ex.: 1º bimestre" required /></label><label>Data da aula<input id="callDate" type="date" required /></label></div>
+        <div class="grid"><label>Disciplina<input id="callDisc" maxlength="80" required /></label><label>Período letivo<select id="callPeriod" required><option value="1º bimestre">1º bimestre</option><option value="2º bimestre">2º bimestre</option><option value="3º bimestre">3º bimestre</option><option value="4º bimestre">4º bimestre</option></select></label><label>Data da aula<input id="callDate" type="date" required /></label></div>
         <div class="check" style="margin:14px 0"><input id="markAll" type="checkbox" checked /><label for="markAll" style="display:block">Marcar todos como presentes</label></div>
         <div id="attendanceList" class="grid" aria-live="polite"><p class="muted">Selecione uma turma para carregar os alunos.</p></div>
         <button type="submit">Salvar chamada</button><p id="attendanceMsg" role="status"></p>
@@ -175,6 +175,16 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
         loadedStudents.forEach((a) => select.add(new Option(a.nome, a.id)));
         select.disabled = loadedStudents.length === 0;
       }
+      async function loadAcademicPeriods(turmaId) {
+        const d = await jsonCall("/api/academico/regras?turmaId=" + encodeURIComponent(turmaId));
+        const periods = Array.isArray(d.periodos) ? d.periodos : ["1º bimestre","2º bimestre","3º bimestre","4º bimestre"];
+        ["periodo","callPeriod","recoveryPeriod"].forEach((id) => {
+          const select = $(id);
+          const previous = select.value;
+          select.replaceChildren(...periods.map((period) => new Option(period, period)));
+          if (periods.includes(previous)) select.value = previous;
+        });
+      }
       async function loadStudents() {
         const turmaId = $("turma").value;
         loadedStudents = [];
@@ -189,6 +199,7 @@ html[data-theme="escuro"]{color-scheme:dark}html[data-theme="escuro"] body{backg
             "/api/academico/turmas/" + encodeURIComponent(turmaId) + "/alunos",
           );
           loadedStudents = d.alunos || [];
+          await loadAcademicPeriods(turmaId);
           fillStudentSelect($("gradeAluno"), "Selecione o aluno");
           fillStudentSelect($("noticeAluno"), "Selecione o aluno");
           fillStudentSelect($("recoveryAluno"), "Selecione o aluno");

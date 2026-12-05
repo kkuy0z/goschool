@@ -20,6 +20,7 @@
     { category: "Grãos e cereais", items: ["Glúten", "Trigo", "Centeio", "Cevada", "Aveia"] },
     { category: "Leite e ovos", items: ["Leite", "Lactose", "Ovos"] },
     { category: "Oleaginosas e sementes", items: ["Amendoim", "Castanhas", "Amêndoas", "Nozes", "Avelã", "Gergelim"] },
+    { category: "Vegetais", items: ["Abóbora"] },
     { category: "Outros", items: ["Soja", "Peixes", "Crustáceos", "Moluscos", "Mostarda", "Aipo", "Látex"] }
   ];
 

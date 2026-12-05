@@ -462,8 +462,8 @@ $('classCfgReset').onclick=async()=>{
 };
 $('reg').onsubmit=async e=>{
 e.preventDefault();const student=$('nome').selectedOptions[0];
-const body={aluno_id:$('nome').value,nome_aluno:student?.textContent||'',disciplina:$('disc').value==='__other__'?$('discCustom').value:$('disc').value,categoria:$('tipo').value==='__other__'?$('tipoCustom').value:$('tipo').value,descricao:$('desc').value,valor:$('valor').value,valor_maximo:$('max').value,periodo:$('periodo').value,data_registro:$('data').value,observacao:$('obs').value};
-try{const r=await Auth.apiCall('/api/academico/registros',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.erro);$('regMsg').textContent='Registro salvo.';e.target.reset();await loadRegistrationOptions();}catch(x){$('regMsg').textContent=x.message;}
+const body={aluno_id:$('nome').value,nome_aluno:$('nome').value,disciplina:$('disc').value==='__other__'?$('discCustom').value:$('disc').value,categoria:$('tipo').value==='__other__'?$('tipoCustom').value:$('tipo').value,descricao:$('desc').value,valor:$('valor').value,valor_maximo:$('max').value,periodo:$('periodo').value,data_registro:$('data').value,observacao:$('obs').value};
+try{const r=await Auth.apiCall('/api/academico/registros',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.erro);$('regMsg').textContent='Registro salvo.';e.target.reset();$('discCustom').hidden=true;$('discCustom').required=false;$('discCustom').value='';$('tipoCustom').hidden=true;$('tipoCustom').required=false;$('tipoCustom').value='';await loadRegistrationOptions();}catch(x){$('regMsg').textContent=x.message;}
 };
 </script>
 </body></html>

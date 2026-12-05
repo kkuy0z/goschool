@@ -1003,6 +1003,16 @@ function toggleSidebar() {
 
 // Inicializar eventos do sidebar
 document.addEventListener('DOMContentLoaded', () => {
+    // Acordeão: apenas uma seção principal aberta por vez.
+    const adminSections = Array.from(document.querySelectorAll('#adminCardapioContent > details.admin-collapsible'));
+    adminSections.forEach(section => {
+        section.addEventListener('toggle', () => {
+            if (!section.open) return;
+            adminSections.forEach(other => {
+                if (other !== section) other.open = false;
+            });
+        });
+    });
     // O modal de gerenciamento deve iniciar fechado em toda abertura/recarregamento.
     const manageModal = document.getElementById('tab-settings');
     if (manageModal) manageModal.hidden = true;

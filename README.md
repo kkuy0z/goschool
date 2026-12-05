@@ -73,4 +73,4 @@ A especificação OpenAPI está em [docs/api/openapi.json](docs/api/openapi.json
 
 ## Implantação
 
-O Render ainda não está configurado para a nova topologia. Antes da implantação, consulte [services/README.md](services/README.md) e configure os dez serviços HTTP e os três Background Workers, mantendo o Gateway como única entrada pública.
+O Render ainda não está configurado para a nova topologia. Antes da implantação, consulte [services/README.md](services/README.md) e configure os dez serviços HTTP e os quatro Background Workers, mantendo o Gateway como única entrada pública.

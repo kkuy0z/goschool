@@ -1438,7 +1438,6 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
     }
     const anoLetivo=Number(students[0].ano_letivo);
     const config=await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
-    const periods=academicPeriods(config);
     if (tipo==="paralela") {
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if (!periodoNormalizado) {
@@ -1795,11 +1794,11 @@ app.get(
   },
 );
 app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
-  const turmaId = Number(req.body?.turmaId),
-    disciplina = String(req.body?.disciplina || "").trim(),
-    periodo = String(req.body?.periodoLetivo || "").trim(),
-    data = String(req.body?.data || ""),
-    presencas = req.body?.presencas;
+  const turmaId = Number(req.body?.turmaId);
+  const disciplina = String(req.body?.disciplina || "").trim();
+  let periodo = String(req.body?.periodoLetivo || "").trim();
+  const data = String(req.body?.data || "");
+  const presencas = req.body?.presencas;
   if (
     !Number.isSafeInteger(turmaId) ||
     turmaId <= 0 ||

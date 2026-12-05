@@ -137,3 +137,9 @@ html[data-theme="escuro"] .panel tbody tr:hover td{background:#26384d}
  .panel canvas{max-height:220px}
 }
 @media(max-width:380px){.grid{grid-template-columns:1fr}.top{display:grid}.top>a:last-child{justify-self:start}}
+
+/* Distribuição explícita das ações para evitar botões isolados em outra linha. */
+#itemForm,#moveForm{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+#stockImportForm{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+@media(max-width:1000px){#itemForm,#moveForm{grid-template-columns:repeat(2,minmax(0,1fr))}#stockImportForm{grid-template-columns:minmax(0,1fr) auto}}
+@media(max-width:640px){#itemForm,#moveForm,#stockImportForm{grid-template-columns:minmax(0,1fr)}}

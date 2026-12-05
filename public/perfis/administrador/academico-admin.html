@@ -545,6 +545,15 @@ html[data-theme="escuro"] .academico-formularios.card {
 
 
 /* Ajuste final: remove a sobra abaixo de Campos adicionais quando recolhido */
+/* Elimina o vão entre Campos adicionais e Regras específicas por turma */
+.academico-formularios > #cfg {
+  margin-bottom: -14px !important;
+  padding-bottom: 0 !important;
+}
+.academico-formularios > #classCfg {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
 .academico-formularios #cfg > details.optional:last-of-type:not([open]) {
   display: block !important;
   height: 26px !important;

@@ -818,6 +818,12 @@ app.post(
       const alvo = " " + normalizar(termo) + " ";
       return alvo.trim().length > 0 && base.includes(alvo);
     };
+    const compartilhaPalavraRelevante = (primeiro, segundo) => {
+      const ignorar = new Set(["com", "sem", "dos", "das", "por", "para", "uma", "uns", "umas"]);
+      const palavras = (valor) => normalizar(valor).split(" ").filter((p) => p.length >= 3 && !ignorar.has(p));
+      const palavrasSegundo = new Set(palavras(segundo));
+      return palavras(primeiro).some((palavra) => palavrasSegundo.has(palavra));
+    };
 
     const aliases = {
       leite: ["leite", "leites", "leite em po", "leite condensado", "leite evaporado", "leite integral", "leite desnatado", "queijo", "queijos", "iogurte", "coalhada", "requeijao", "creme de leite", "manteiga", "chantilly", "caseina", "soro do leite"],
@@ -866,7 +872,8 @@ app.post(
         // Aceita também restrições compostas, como "Leite e derivados".
         const correspondenciaDireta =
           contemTermo(nome, restricao.nome) ||
-          contemTermo(restricao.nome, nome);
+          contemTermo(restricao.nome, nome) ||
+          compartilhaPalavraRelevante(nome, restricao.nome);
 
         const correspondenciaPorAlias = categoriasDetectadas.some((categoria) =>
           nomeRestricao === canonicos[categoria] ||

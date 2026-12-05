@@ -310,12 +310,12 @@ async function testAuthAndUsers() {
 async function testSettings() {
   const saved = await api("PUT", "/api/configuracoes", student, {
     preferencias: { theme: "escuro", density: "comfortable", cardapio_view: "semanal" },
-    alergias: ["Leite", "Amendoim"],
+    alergias: ["Leite", "Amendoim", "Kiwi (personalizada)"],
   });
   expectStatus(saved, 200, "Configurações: salvar preferências");
   const loaded = await api("GET", "/api/configuracoes", student);
   expectStatus(loaded, 200, "Configurações: consultar preferências");
-  assert.deepEqual(loaded.data.alergias, ["Leite", "Amendoim"]);
+  assert.deepEqual(loaded.data.alergias, ["Leite", "Amendoim", "Kiwi (personalizada)"]);
   assert.equal(loaded.data.preferencias.theme, "escuro");
   process.stdout.write("[PASS] Configurações: gravação e leitura de preferências e alergias\n");
 }

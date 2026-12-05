@@ -273,11 +273,11 @@ function validarDadosRefeicao(body) {
   )
     return "Informe uma URL HTTP/HTTPS ou selecione uma imagem JPG, PNG ou WebP.";
   if (
-    body.alergicos !== undefined &&
-    (!Array.isArray(body.alergicos) ||
-      body.alergicos.some((x) => typeof x !== "string" || x.length > 80))
+    !Array.isArray(body.alergicos) ||
+    body.alergicos.length === 0 ||
+    body.alergicos.some((x) => typeof x !== "string" || !x.trim() || x.length > 80)
   )
-    return "Lista de alergênicos inválida.";
+    return "Selecione pelo menos um alergênico para a refeição.";
   return null;
 }
 

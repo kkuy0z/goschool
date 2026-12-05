@@ -22,6 +22,8 @@ const migrations = [
   "database/mysql/migration-cardapio-retry.sql",
   "database/mysql/migration-academico.sql",
   "database/mysql/migration-academico-v24.sql",
+  "database/mysql/migration-academico-v25.sql",
+  "database/mysql/migration-academico-v26.sql",
   "database/mysql/migration-academico-notificacoes-faltas.sql",
   "database/mysql/migration-ded-importacoes.sql",
   "database/mysql/migration-notificacoes.sql",

@@ -467,6 +467,27 @@ html[data-theme="escuro"] .academico-formularios.card {
     row-gap: 14px !important;
   }
 }
+
+/* Ajustes pontuais nas seções Campos adicionais e Registrar dado acadêmico */
+#cfg > details.optional:last-of-type {
+  margin-top: 6px !important;
+  padding-top: 6px !important;
+}
+#cfg > details.optional:last-of-type[open] > summary {
+  margin-bottom: 5px !important;
+}
+#cfg > details.optional:last-of-type > label {
+  margin: 0 !important;
+  gap: 6px !important;
+}
+#cfg > details.optional:last-of-type textarea {
+  min-height: 76px !important;
+}
+.academico-formularios .registrar-dado > summary {
+  min-height: 28px !important;
+  font-size: .9rem !important;
+  font-weight: 750 !important;
+}
 </style></head><body><main class="wrap"><a href="/adm.html">← Painel administrativo</a><h1>Configuração acadêmica</h1><p>Regras adaptáveis à escola. Apenas a administração pode alterar critérios e registrar informações.</p>
 <div class="academico-formularios card">
 <form id="cfg" class="academic-section-form">

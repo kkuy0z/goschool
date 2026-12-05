@@ -24,79 +24,39 @@
   
     <style id="goschool-splash-style">
       #goschool-splash {
-        position: fixed; inset: 0; z-index: 100000;
-        display: grid; place-items: center;
-        overflow: hidden;
-        background:
-          radial-gradient(ellipse at 50% 42%, rgba(25,119,169,.34), transparent 48%),
-          linear-gradient(145deg, #071a31 0%, #0b2341 52%, #061629 100%);
-        opacity: 1; visibility: visible;
-        transition: opacity .65s ease, visibility .65s ease;
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+        display: grid;
+        place-items: center;
+        background: #fff;
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 900ms ease, visibility 900ms ease;
       }
-      #goschool-splash::before {
-        content: ""; position: absolute; width: min(78vw, 560px); aspect-ratio: 1;
-        border: 1px solid rgba(56,182,255,.12); border-radius: 50%;
-        box-shadow: 0 0 0 42px rgba(56,182,255,.025), 0 0 0 84px rgba(56,182,255,.018);
-        animation: gs-splash-pulse 2.4s ease-in-out infinite;
-      }
-      #goschool-splash.gs-splash-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-      .gs-splash-content {
-        position: relative; z-index: 1; display: flex; flex-direction: column;
-        align-items: center; gap: 18px; padding: 24px; text-align: center;
-        animation: gs-splash-enter .8s cubic-bezier(.2,.8,.2,1) both;
+      #goschool-splash.gs-splash-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
       }
       .gs-splash-logo {
-        display: block; width: min(68vw, 330px); max-height: 210px;
-        object-fit: contain; filter: drop-shadow(0 12px 32px rgba(0,0,0,.24));
-      }
-      .gs-splash-name {
-        margin: 0; color: #f8fbff; font: 800 27px/1 "League Spartan", system-ui, sans-serif;
-        letter-spacing: .045em;
-      }
-      .gs-splash-caption {
-        margin: 0; color: #a9c8df; font: 500 12px/1.4 "Open Sans", system-ui, sans-serif;
-        letter-spacing: .16em; text-transform: uppercase;
-      }
-      .gs-splash-progress {
-        width: 116px; height: 3px; margin-top: 5px; overflow: hidden;
-        border-radius: 99px; background: rgba(255,255,255,.16);
-      }
-      .gs-splash-progress::after {
-        content: ""; display: block; width: 42%; height: 100%;
-        border-radius: inherit; background: linear-gradient(90deg,#0e8fc7,#65ceff);
-        animation: gs-splash-progress 1.25s ease-in-out infinite;
-      }
-      @keyframes gs-splash-enter {
-        from { opacity: 0; transform: translateY(14px) scale(.97); }
-        to { opacity: 1; transform: translateY(0) scale(1); }
-      }
-      @keyframes gs-splash-pulse {
-        0%,100% { transform: scale(.96); opacity: .55; }
-        50% { transform: scale(1.04); opacity: 1; }
-      }
-      @keyframes gs-splash-progress {
-        from { transform: translateX(-110%); }
-        to { transform: translateX(260%); }
+        display: block;
+        width: min(72vw, 380px);
+        max-height: 260px;
+        object-fit: contain;
       }
       @media (prefers-reduced-motion: reduce) {
-        #goschool-splash, #goschool-splash *, #goschool-splash::before {
-          animation: none !important; transition: none !important;
-        }
+        #goschool-splash { transition-duration: 1ms; }
       }
     </style>
   </head>
 
   <body>
 
-    <div id="goschool-splash" role="status" aria-live="polite" aria-label="Carregando GoSchool">
-      <div class="gs-splash-content">
-        <video class="gs-splash-logo" autoplay muted playsinline preload="auto" aria-hidden="true">
-          <source src="/logo-animated.mp4" type="video/mp4">
-        </video>
-        <p class="gs-splash-name">GoSchool</p>
-        <p class="gs-splash-caption">Conectando sua escola</p>
-        <span class="gs-splash-progress" aria-hidden="true"></span>
-      </div>
+    <div id="goschool-splash" aria-label="GoSchool" role="img">
+      <video class="gs-splash-logo" autoplay muted playsinline preload="auto" aria-label="Logo animada do GoSchool">
+        <source src="/logo-animated.mp4" type="video/mp4">
+      </video>
     </div>
 
     <header class="site-header">
@@ -348,24 +308,31 @@
     <script>
       (() => {
         const splash = document.getElementById("goschool-splash");
-        if (!splash) return;
-        const video = splash.querySelector("video");
+        const video = splash?.querySelector("video");
+        if (!splash || !video) return;
+
+        let finished = false;
         const finish = () => {
-          if (splash.classList.contains("gs-splash-hidden")) return;
+          if (finished) return;
+          finished = true;
           splash.classList.add("gs-splash-hidden");
-          window.setTimeout(() => splash.remove(), 700);
+          window.setTimeout(() => splash.remove(), 950);
         };
-        if (video) {
-          video.addEventListener("error", () => {
-            video.replaceWith(Object.assign(document.createElement("img"), {
-              src: "/logo-simplificada.png",
-              alt: "GoSchool",
-              className: "gs-splash-logo"
-            }));
-          }, { once: true });
-          video.play().catch(() => {});
+
+        // A abertura só termina quando o vídeo reproduzido por inteiro chega ao fim.
+        video.addEventListener("ended", finish, { once: true });
+        video.addEventListener("error", finish, { once: true });
+
+        const playback = video.play();
+        if (playback && typeof playback.catch === "function") {
+          playback.catch(() => {
+            // Se o navegador bloquear a reprodução automática, não deixa a tela presa.
+            finish();
+          });
         }
-        window.setTimeout(finish, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 900 : 2600);
+
+        // Proteção contra arquivo de vídeo que não carregue ou fique travado.
+        window.setTimeout(finish, 30000);
       })();
     </script>
   </body>

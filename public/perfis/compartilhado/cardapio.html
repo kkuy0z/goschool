@@ -142,6 +142,7 @@
             <section id="tab-settings" class="modal-overlay admin-manage-modal" aria-labelledby="settings-title" hidden data-auth-role="adm"><div class="modal-box admin-manage-box" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div class="modal-header"><div><h2 class="modal-title" id="settings-title">Editar cardápio</h2><p class="modal-text">Cadastrar, editar e organizar refeições.</p></div><button type="button" class="modal-close" onclick="fecharGerenciarCardapio()" aria-label="Fechar gerenciamento">×</button></div>
                 <div id="adminCardapioContent" class="admin-content">
                     <!-- Formulário de criação/edição -->
+                    <div id="mealFormHome"></div>
                     <details class="card admin-collapsible" id="mealFormContainer">
                         <summary class="admin-collapsible-summary">Cadastro da refeição</summary>
                         <div class="admin-collapsible-content">
@@ -306,6 +307,20 @@
 
         </div>
     </main>
+
+    <!-- Modal exclusivo para edição de refeição -->
+    <div id="mealEditModal" class="modal-overlay meal-edit-modal" hidden>
+        <div class="modal-box meal-edit-box" role="dialog" aria-modal="true" aria-labelledby="mealEditModalTitle">
+            <div class="modal-header">
+                <div>
+                    <h2 id="mealEditModalTitle">Editar refeição</h2>
+                    <p class="modal-text">Altere os dados da refeição selecionada.</p>
+                </div>
+                <button type="button" class="modal-close" onclick="fecharModalEdicaoRefeicao()" aria-label="Fechar edição">×</button>
+            </div>
+            <div id="mealEditModalContent" class="meal-edit-content"></div>
+        </div>
+    </div>
 
     <!-- Meal Detail Modal -->
     <div id="mealModal" class="modal-overlay" hidden>

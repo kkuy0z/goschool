@@ -537,7 +537,7 @@ function bloquearNumerosEmNomes() {
         input.dataset.noNumbersConfigured = 'true';
 
         input.addEventListener('beforeinput', event => {
-            if (event.data && /\\p{N}/u.test(event.data)) {
+            if (event.data && /\p{N}/u.test(event.data)) {
                 event.preventDefault();
             }
         });
@@ -546,8 +546,8 @@ function bloquearNumerosEmNomes() {
         input.addEventListener('input', () => {
             const cursor = input.selectionStart;
             const beforeCursor = input.value.slice(0, cursor ?? input.value.length);
-            const cleanBeforeCursor = beforeCursor.replace(/\\p{N}/gu, '');
-            const cleanValue = input.value.replace(/\\p{N}/gu, '');
+            const cleanBeforeCursor = beforeCursor.replace(/\p{N}/gu, '');
+            const cleanValue = input.value.replace(/\p{N}/gu, '');
             if (cleanValue !== input.value) {
                 input.value = cleanValue;
                 if (cursor !== null) {

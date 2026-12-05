@@ -821,6 +821,35 @@ async function carregarListaRefeicoesAdmin() {
                 </div>
             </div>
         `).join('');
+
+        // Vincula os eventos diretamente aos botões recém-renderizados.
+        // A lista é recriada a cada atualização; por isso os listeners são
+        // registrados depois de substituir o conteúdo do container.
+        container.querySelectorAll('button[data-meal-action]').forEach(button => {
+            button.addEventListener('click', async event => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (button.disabled) return;
+
+                const mealId = Number(button.dataset.mealId);
+                if (!Number.isSafeInteger(mealId) || mealId <= 0) {
+                    console.error('[Cardápio] ID inválido no botão de ação:', button.dataset.mealId);
+                    alert('Não foi possível identificar esta refeição. Atualize a página.');
+                    return;
+                }
+
+                button.disabled = true;
+                try {
+                    if (button.dataset.mealAction === 'edit') {
+                        await editarRefeicao(mealId);
+                    } else if (button.dataset.mealAction === 'delete') {
+                        await excluirRefeicao(mealId);
+                    }
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        });
     } catch (err) {
         console.error('[Cardápio] Erro ao carregar lista admin:', err);
         container.innerHTML = '<p class="empty-state-text">Erro ao carregar refeições</p>';

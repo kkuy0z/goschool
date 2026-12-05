@@ -211,6 +211,13 @@
                             </div>
 
                             <div class="form-group form-full">
+                                <label class="form-label" for="mealIngredients">Ingredientes da refeição</label>
+                                <select id="mealIngredients" class="form-select" multiple size="5" aria-describedby="mealAllergenPreviewHint"></select>
+                                <p class="form-hint" id="mealAllergenPreviewHint">Selecione os ingredientes cadastrados. Os alergênicos vinculados serão identificados automaticamente.</p>
+                                <div id="mealAllergenPreview" class="allergen-checkboxes" aria-live="polite">Selecione os ingredientes para visualizar os alergênicos detectados.</div>
+                            </div>
+
+                            <div class="form-group form-full">
                                 <label class="form-label">Alergênicos</label>
                                 <div class="allergen-checkboxes" id="allergenCheckboxes" role="group" aria-label="Alergênicos">
                                     <!-- Preenchido via JS -->

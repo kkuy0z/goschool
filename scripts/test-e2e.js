@@ -474,6 +474,14 @@ async function testCardapioWorker() {
 }
 
 async function testAcademic() {
+  const teacherDashboard = await api("GET", "/api/professor/dashboard", teacher);
+  expectStatus(teacherDashboard, 200, "Acadêmico: dashboard do professor");
+  assert.ok(teacherDashboard.data.indicadores, "Dashboard do professor deve retornar indicadores");
+
+  const adminDashboard = await api("GET", "/api/professor/dashboard", admin);
+  expectStatus(adminDashboard, 200, "Acadêmico: dashboard do administrador");
+  assert.ok(adminDashboard.data.indicadores, "Dashboard do administrador deve retornar indicadores");
+
   const notice = await api("POST", "/api/academico/avisos", teacher, {
     turmaId,
     disciplina: "Desenvolvimento de Sistemas",

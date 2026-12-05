@@ -28,6 +28,30 @@ function configurarAcoesRefeicao() {
     document.documentElement.dataset.mealActionsConfigured = 'true';
 }
 
+let mealEditOriginalParent = null;
+
+function abrirModalEdicaoRefeicao() {
+    const modal = document.getElementById('mealEditModal');
+    const formCard = document.getElementById('mealFormContainer');
+    const target = document.getElementById('mealEditModalContent');
+    if (!modal || !formCard || !target) throw new Error('Modal de edição indisponível.');
+
+    if (!mealEditOriginalParent) mealEditOriginalParent = document.getElementById('mealFormHome');
+    target.appendChild(formCard);
+    formCard.open = true;
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    document.getElementById('mealNome')?.focus();
+}
+
+function fecharModalEdicaoRefeicao() {
+    const modal = document.getElementById('mealEditModal');
+    const formCard = document.getElementById('mealFormContainer');
+    if (mealEditOriginalParent && formCard) mealEditOriginalParent.appendChild(formCard);
+    if (modal) modal.hidden = true;
+    document.body.classList.remove('modal-open');
+}
+
 function abrirGerenciarCardapio() {
     const modal = document.getElementById('tab-settings');
     if (!modal || currentUserRole !== 'ADM') return;
@@ -518,7 +542,10 @@ function configurarFormularioAdmin() {
     // Event listener para cancelar
     const cancelBtn = document.getElementById('mealCancelBtn');
     if (cancelBtn) {
-        cancelBtn.addEventListener('click', resetarFormulario);
+        cancelBtn.addEventListener('click', () => {
+            resetarFormulario();
+            fecharModalEdicaoRefeicao();
+        });
     }
 }
 
@@ -672,6 +699,7 @@ async function salvarRefeicao() {
 
         // Sucesso
         resetarFormulario();
+        if (isEdit) fecharModalEdicaoRefeicao();
         await carregarCardapioDia(); // Atualizar view do dia
         await carregarListaRefeicoesAdmin(); // Atualizar lista admin
 
@@ -692,10 +720,6 @@ async function editarRefeicao(id) {
         if (!data.sucesso || !data.cardapio) throw new Error('Refeição não encontrada');
 
         const meal = data.cardapio;
-
-        // O formulário fica dentro do modal administrativo; abra-o antes de
-        // preencher os campos para que a edição fique imediatamente visível.
-        abrirGerenciarCardapio();
 
         // Preencher formulário
         document.getElementById('mealId').value = meal.id;
@@ -723,9 +747,7 @@ async function editarRefeicao(id) {
         document.getElementById('mealCancelBtn').classList.remove('hidden');
 
         // Abrir a seção do formulário antes de posicionar a tela.
-        const formContainer = document.getElementById('mealFormContainer');
-        if (formContainer) formContainer.open = true;
-        formContainer?.scrollIntoView({ behavior: 'smooth' });
+        abrirModalEdicaoRefeicao();
     } catch (err) {
         console.error('[Cardápio] Erro ao editar refeição:', err);
         alert('Erro ao carregar refeição: ' + err.message);

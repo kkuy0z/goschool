@@ -44,6 +44,12 @@ async function inicializarCardapio() {
 function configurarAbas() {
     const role = String(currentUserRole || 'ALUNO').toLowerCase();
     document.querySelectorAll('[data-auth-role]').forEach(item => {
+        // O modal de edição pode ser autorizado para ADM, mas nunca deve abrir
+        // automaticamente durante a aplicação das permissões.
+        if (item.id === 'tab-settings') {
+            item.hidden = true;
+            return;
+        }
         const permitted = item.dataset.authRole.split(',').map(value => value.trim().toLowerCase());
         item.hidden = !permitted.includes(role);
     });

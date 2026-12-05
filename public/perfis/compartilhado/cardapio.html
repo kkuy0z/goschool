@@ -212,7 +212,15 @@
 
                             <div class="form-group form-full">
                                 <label class="form-label" for="mealIngredients">Ingredientes da refeição</label>
-                                <select id="mealIngredients" class="form-select" multiple size="5" aria-describedby="mealAllergenPreviewHint"></select>
+                                <div class="allergen-add-row ingredient-picker-row">
+                                    <select id="mealIngredients" class="form-select" multiple size="5" aria-describedby="mealAllergenPreviewHint"></select>
+                                    <div class="ingredient-quick-add">
+                                        <label class="form-label" for="quickIngredientName">Cadastrar ingrediente</label>
+                                        <input type="text" id="quickIngredientName" class="form-input" maxlength="120" placeholder="Ex.: leite, farinha, ovo">
+                                        <button type="button" id="quickAddIngredientBtn" class="btn-secondary">Adicionar ingrediente</button>
+                                        <p class="form-hint" id="quickIngredientStatus" role="status" aria-live="polite">Cadastre aqui e ele ficará disponível para selecionar.</p>
+                                    </div>
+                                </div>
                                 <p class="form-hint" id="mealAllergenPreviewHint">Selecione os ingredientes cadastrados. Os alergênicos vinculados serão identificados automaticamente.</p>
                                 <div id="mealAllergenPreview" class="allergen-checkboxes" aria-live="polite">Selecione os ingredientes para visualizar os alergênicos detectados.</div>
                             </div>
@@ -345,7 +353,7 @@
 
 <script src="/api.js"></script>
 <script src="/auth.js"></script>
-<script src="/cardapio.js?v=4"></script>
+<script src="/cardapio.js?v=5"></script>
     <script>
         // Inicialização da autenticação para Cardápio
         // Aluno, Professor e Admin podem acessar (leitura)

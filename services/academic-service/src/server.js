@@ -606,9 +606,37 @@ app.put(
     }
   },
 );
+app.get("/api/academico/opcoes-registro", requireAcademicAdmin, async (_req, res) => {
+  try {
+    const results = await Promise.all([
+      pool.execute("SELECT u.id,u.nome,t.nome AS turma,t.ano_letivo FROM usuarios u LEFT JOIN turmas t ON t.id=u.turma_id WHERE u.tipo='aluno' AND u.ativo=1 ORDER BY t.nome,u.nome"),
+      pool.execute("SELECT disciplina FROM academico_avaliacoes WHERE disciplina IS NOT NULL AND TRIM(disciplina)<>'' UNION SELECT disciplina FROM academico_registros WHERE disciplina IS NOT NULL AND TRIM(disciplina)<>'' ORDER BY disciplina"),
+      pool.execute("SELECT DISTINCT categoria FROM academico_registros WHERE categoria IS NOT NULL AND TRIM(categoria)<>'' ORDER BY categoria"),
+      pool.execute("SELECT configuracao FROM academico_config WHERE id=1"),
+    ]);
+    const students = results[0][0], disciplines = results[1][0], categories = results[2][0], configRows = results[3][0];
+    const raw = configRows[0] && configRows[0].configuracao;
+    const config = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : {};
+    const count = config.periodicidade === "trimestre" ? 3 : 4;
+    const unit = count === 3 ? "trimestre" : "bimestre";
+    const periods = Array.from({length:count}, (_, i) => (i + 1) + "º " + unit);
+    return res.json({
+      sucesso:true,
+      alunos:students.map(x => ({id:Number(x.id),nome:x.nome,turma:x.turma || "Sem turma",ano_letivo:x.ano_letivo || null})),
+      disciplinas:disciplines.map(x => x.disciplina),
+      categorias:categories.map(x => x.categoria),
+      periodos:periods,
+      escalaNotas:10,
+    });
+  } catch (e) {
+    console.error("[academico] opções de registro:",e.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível carregar as opções do banco de dados."});
+  }
+});
 app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
   const b = req.body || {},
-    nome = String(b.nome_aluno || "").trim(),
+    alunoId = Number(b.aluno_id),
+    nomeInformado = String(b.nome_aluno || "").trim(),
     disciplina = String(b.disciplina || "").trim(),
     categoria = String(b.categoria || "").trim(),
     descricao = String(b.descricao || "").trim(),
@@ -618,25 +646,20 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
         ? null
         : Number(b.valor_maximo);
   if (
-    nome.length < 3 ||
-    nome.length > 200 ||
-    !disciplina ||
-    disciplina.length > 160 ||
-    !categoria ||
-    categoria.length > 80 ||
-    !descricao ||
-    descricao.length > 240
+    !Number.isSafeInteger(alunoId) || alunoId <= 0 || nomeInformado.length > 200 ||
+    !disciplina || disciplina.length > 160 || !categoria || categoria.length > 80 ||
+    !descricao || descricao.length > 240
   )
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Preencha nome completo, disciplina, tipo e descrição.",
-    });
+    return res.status(400).json({sucesso:false,erro:"Selecione um aluno e preencha disciplina, tipo e descrição."});
   if (
     (valor !== null && !Number.isFinite(valor)) ||
     (max !== null && (!Number.isFinite(max) || max <= 0))
   )
     return res.status(400).json({ sucesso: false, erro: "Valor inválido." });
   try {
+    const [studentRows] = await pool.execute("SELECT nome FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",[alunoId]);
+    if (!studentRows.length) return res.status(400).json({sucesso:false,erro:"O aluno selecionado não existe ou está inativo."});
+    const nome = studentRows[0].nome;
     const [r] = await pool.execute(
       "INSERT INTO academico_registros(nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?)",
       [

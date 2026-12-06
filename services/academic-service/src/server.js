@@ -370,7 +370,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     await conn.beginTransaction();
 
     const [turmas] = await conn.execute(
-      "SELECT id FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      "SELECT id,ano_letivo FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
       [turma, ano, ano],
     );
     if (!turmas.length) {
@@ -380,7 +380,13 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
         erro: "A turma informada não foi encontrada. Use o nome cadastrado no GoSchool.",
       });
     }
-    const turmaId = turmas[0].id;
+    const turmaId = Number(turmas[0].id);
+    const anoLetivo = Number(ano || turmas[0].ano_letivo);
+    if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
+      await conn.rollback();
+      return res.status(400).json({ sucesso: false, erro: "A turma não possui ano letivo válido." });
+    }
+    const config = await loadAcademicConfig(conn, turmaId, anoLetivo);
 
     const [alunos] = await conn.execute(
       "SELECT id,nome,email,turma_id FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
@@ -439,32 +445,46 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
         const chave = normalizar(header);
         if (
           !chave ||
-          /total de notas|total de faltas|total notas|total faltas/.test(chave)
-        )
-          continue;
-        const nota = numero(item.row[header]);
-        if (nota === null) continue;
-        const notaMaxima = numero(maximaRow?.[header]);
-        if (
-          notaMaxima === null ||
-          notaMaxima <= 0 ||
-          nota < 0 ||
-          nota > notaMaxima
-        )
-          continue;
+          /total de notas|total de faltas|total notas|total faltas|media final|resultado final/.test(chave)
+        ) continue;
 
-        await conn.execute(
-          "INSERT INTO academico_avaliacoes (aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao) VALUES (?,?,?,?,?,?,?,NULL)",
-          [
-            aluno.id,
-            req.dedUser.id,
-            disciplina,
-            header.slice(0, 160),
-            nota,
-            notaMaxima,
-            (bimestre || (ano ? String(ano) : "DED")).slice(0, 20),
-          ],
+        // O DED pode exportar a nota diretamente em colunas como "1º BIMESTRE".
+        // Nesse formato, cada valor já está na escala escolar de 0 a 10.
+        const periodMatch = chave.match(/^([1-4])\\s*(?:º|°|o)?\\s*(bimestre|trimestre)$/i);
+        const periodoDaColuna = periodMatch
+          ? normalizeAcademicPeriod(periodMatch[1] + "º " + periodMatch[2].toLowerCase(), config)
+          : null;
+        if (periodMatch && !periodoDaColuna) continue;
+
+        const nota = numero(item.row[header]);
+        if (nota === null || nota < 0) continue;
+        const notaMaxima = periodMatch ? 10 : numero(maximaRow?.[header]);
+        if (notaMaxima === null || notaMaxima <= 0 || nota > notaMaxima) continue;
+
+        const periodoInformado = periodoDaColuna ||
+          normalizeAcademicPeriod(bimestre, config);
+        if (!periodoInformado) continue;
+
+        const descricao = periodMatch
+          ? ("Importação DED • " + periodoInformado).slice(0, 160)
+          : header.slice(0, 160);
+
+        // Reimportar a mesma planilha atualiza a nota DED existente em vez de duplicá-la.
+        const [existing] = await conn.execute(
+          "SELECT id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND descricao=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
+          [aluno.id, disciplina, descricao, periodoInformado, anoLetivo],
         );
+        if (existing.length) {
+          await conn.execute(
+            "UPDATE academico_avaliacoes SET professor_id=?,nota=?,nota_maxima=?,peso=1,data_avaliacao=NULL WHERE id=?",
+            [req.dedUser.id, nota, notaMaxima, existing[0].id],
+          );
+        } else {
+          await conn.execute(
+            "INSERT INTO academico_avaliacoes (aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?, ?,1,?,?,NULL)",
+            [aluno.id, req.dedUser.id, disciplina, descricao, nota, notaMaxima, periodoInformado, anoLetivo],
+          );
+        }
         notasImportadas++;
       }
 

@@ -1,6 +1,6 @@
 # Arquitetura GoSchool — microsserviços
 
-O backend é composto por dez serviços HTTP e quatro workers independentes. O Gateway é a única entrada HTTP pública e encaminha as rotas para o serviço responsável. A interface PWA permanece em `public/`.
+O backend é composto por dez domínios HTTP e quatro workers. O Gateway é a única entrada HTTP pública pretendida pela arquitetura. Na configuração atual do Render, os cinco processos ainda são Web Services com endpoints públicos; portanto, os serviços internos continuam alcançáveis diretamente pela internet até que a rede seja restringida. A interface PWA permanece em `public/`.
 
 ## Serviços HTTP
 
@@ -21,7 +21,7 @@ O backend é composto por dez serviços HTTP e quatro workers independentes. O G
 
 | Worker | Entrada | Responsabilidade |
 |---|---|---|
-| Outbox Publisher | `services/events-service/src/worker.js` | Publicar eventos confirmados no RabbitMQ |
+| Outbox Publisher | `services/events-service/src/worker.js` | Publicar eventos confirmados no RabbitMQ (iniciado pelo processo Core) |
 | Cardápio Import Worker | `services/meals-service/src/workers/cardapio-worker.js` | Consumir importações de planilhas do cardápio |
 | Chamada Consumer | `services/academic-service/src/workers/chamada-worker.js` | Consumir eventos acadêmicos e registrar notificações de falta |
 | Operações Import Worker | `services/operations-service/src/worker.js` | Consumir importações de estoque e desperdício |
@@ -32,7 +32,7 @@ O backend é composto por dez serviços HTTP e quatro workers independentes. O G
 - Cada serviço valida o JWT, consulta o usuário no MySQL e aplica as permissões do próprio domínio. Rotas de escrita também validam CSRF.
 - O MySQL permanece como fonte de verdade para usuários, reservas, notas, frequência, estoque e demais registros.
 - A tabela `outbox_eventos` registra eventos na mesma transação dos dados de origem.
-- O Outbox Publisher publica eventos confirmados no RabbitMQ. Consumidores processam as mensagens com confirmação e reentrega em falhas.
+- O processo Core inicia `services/events-service/src/worker.js`, que publica eventos confirmados no RabbitMQ. O Auth Service não inicia esse worker na implantação agrupada. Consumidores processam as mensagens com confirmação e reentrega em falhas.
 - O Gateway preserva os caminhos HTTP usados pela PWA e encaminha cada domínio ao serviço correspondente.
 
 ## Rotas do Gateway
@@ -62,7 +62,7 @@ A suíte E2E cobre os principais fluxos de Auth/sessão, usuários e consentimen
 
 ## Implantação agrupada
 
-Embora existam dez domínios HTTP no código, a implantação atual no Render agrupa esses domínios em cinco Web Services:
+Embora existam dez domínios HTTP no código, a implantação atual no Render agrupa esses domínios em cinco Web Services públicos:
 
 - Gateway e Auth permanecem independentes.
 - Core reúne Notifications, Users, Reservations, Settings e Privacy, além do Outbox Publisher.
@@ -71,7 +71,7 @@ Embora existam dez domínios HTTP no código, a implantação atual no Render ag
 
 Os scripts `start:production` iniciam o servidor agrupado e os workers correspondentes. O workflow `quality.yml` executa `npm run test:groups` para validar os cinco processos agrupados.
 
-A configuração atual do Render mantém os cinco serviços como Web Services com domínios públicos e allowlists abertas. Portanto, o Gateway é o ponto de entrada pretendido pela aplicação, mas ainda não é o único serviço alcançável pela internet. Restringir os quatro serviços internos à rede privada ou a uma allowlist apropriada é uma pendência de hardening.
+A configuração atual mantém os cinco serviços como Web Services públicos. O Gateway é o ponto de entrada pretendido, mas Auth, Core, Academic e Operations também podem ser acessados diretamente por seus domínios públicos. Os planos gratuitos do Render não permitem usar `ipAllowList` em Web Services e serviços privados (`pserv`) exigem plano compatível. Não afirmar que a rede está isolada até migrar os quatro serviços para `pserv` em uma região compartilhada e configurar o Gateway com seus endereços internos. O Auth também pode ser privado porque o frontend acessa suas rotas por meio do Gateway; confirmar e atualizar qualquer URI de origem OAuth externa antes da migração.
 
 ## Limites e próximas etapas
 

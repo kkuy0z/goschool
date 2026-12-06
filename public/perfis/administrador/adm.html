@@ -925,8 +925,8 @@
       function formatDate(value) {
         if (!value) return "Nunca";
 
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return "—";
+        const date = parseDataAcesso(value);
+        if (!date) return "—";
 
         return date.toLocaleString("pt-BR", {
           day: "2-digit",

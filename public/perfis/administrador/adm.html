@@ -282,7 +282,7 @@
                 >
                   —
                 </p>
-                <p class="kpi-label">Usuários ativos (30 dias)</p>
+                <p class="kpi-label">Contas ativas com acesso nos últimos 30 dias</p>
               </div>
             </article>
 
@@ -626,9 +626,15 @@
 
         if (usuariosResult.status === "fulfilled") {
           const usuarios = usuariosResult.value;
-          const ativos = usuarios.filter((usuario) => Boolean(usuario.ativo)).length;
+          const limiteAcesso = Date.now() - 30 * 24 * 60 * 60 * 1000;
+          const ativosComAcessoRecente = usuarios.filter((usuario) => {
+            if (!usuario.ativo || !usuario.ultimo_acesso) return false;
+
+            const ultimoAcesso = parseDataAcesso(usuario.ultimo_acesso);
+            return ultimoAcesso !== null && ultimoAcesso.getTime() >= limiteAcesso;
+          }).length;
           setText("kpi-total-usuarios", formatNumber(usuarios.length));
-          setText("kpi-usuarios-ativos", formatNumber(ativos));
+          setText("kpi-usuarios-ativos", formatNumber(ativosComAcessoRecente));
         } else {
           console.error("[Admin] Erro ao carregar usuários para os indicadores:", usuariosResult.reason);
           setText("kpi-total-usuarios", "—");
@@ -898,6 +904,22 @@
       function formatNumber(value) {
         const number = Number(value);
         return Number.isFinite(number) ? number.toLocaleString("pt-BR") : "—";
+      }
+
+      function parseDataAcesso(value) {
+        if (!value) return null;
+        if (value instanceof Date) {
+          return Number.isNaN(value.getTime()) ? null : value;
+        }
+
+        const raw = String(value).trim();
+        // MySQL DATETIME costuma chegar como "YYYY-MM-DD HH:mm:ss".
+        // Interpretamos esse formato como horário local para evitar NaN em browsers.
+        const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(raw)
+          ? raw.replace(" ", "T")
+          : raw;
+        const date = new Date(normalized);
+        return Number.isNaN(date.getTime()) ? null : date;
       }
 
       function formatDate(value) {

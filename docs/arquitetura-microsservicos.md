@@ -78,4 +78,4 @@ A configuração atual mantém os cinco serviços como Web Services públicos. O
 - Os dez serviços HTTP ainda compartilham o mesmo banco MySQL. A separação física de bancos por domínio não foi realizada; a integridade transacional atual continua centralizada.
 - Os testes E2E são testes de API pelo Gateway, não automação visual de navegador. O login Google real depende de credenciais externas e não é executado no CI.
 - A instalação offline e atualização da PWA em navegadores/dispositivos reais ainda exigem validação manual.
-- A implantação atual usa cinco Web Services agrupados. Os quatro serviços internos ainda possuem domínios públicos e allowlists abertas; restringir o acesso externo é uma pendência de hardening.
+- A implantação atual usa cinco Web Services públicos agrupados. O hardening de rede permanece pendente até a migração dos quatro serviços de backend para Private Services em plano compatível e a validação do tráfego interno pelo Gateway.

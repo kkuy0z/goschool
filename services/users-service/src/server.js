@@ -545,7 +545,14 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
     : null;
 
   try {
-    if (tipo === "aluno") {
+    if (tipo === "aluno" || tipo === "professor") {
+      if (turmaId === null)
+        return res.status(400).json({
+          sucesso: false,
+          erro: tipo === "professor"
+            ? "Selecione uma turma para vincular ao professor."
+            : "Selecione uma turma para o aluno.",
+        });
       const [turmasAtivas] = await pool.execute(
         "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
         [turmaId],
@@ -567,34 +574,51 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
       });
     }
 
-    await pool.execute(
-      `INSERT INTO usuarios
-        (
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [created] = await conn.execute(
+        `INSERT INTO usuarios
+          (
+            nome,
+            email,
+            tipo,
+            ativo,
+            turma_id,
+            consentimento_responsavel,
+            consentimento_em,
+            responsavel_nome,
+            responsavel_vinculo,
+            consentimento_hash
+          )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
           nome,
           email,
           tipo,
-          ativo,
-          turma_id,
-          consentimento_responsavel,
-          consentimento_em,
-          responsavel_nome,
-          responsavel_vinculo,
-          consentimento_hash
-        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        nome,
-        email,
-        tipo,
-        true,
-        tipo === "aluno" ? turmaId : null,
-        tipo === "aluno" ? true : null,
-        tipo === "aluno" ? new Date() : null,
-        tipo === "aluno" ? guardianName : null,
-        tipo === "aluno" ? guardianRelation : null,
-        consentHash,
-      ],
-    );
+          true,
+          tipo === "aluno" ? turmaId : null,
+          tipo === "aluno" ? true : null,
+          tipo === "aluno" ? new Date() : null,
+          tipo === "aluno" ? guardianName : null,
+          tipo === "aluno" ? guardianRelation : null,
+          consentHash,
+        ],
+      );
+
+      if (tipo === "professor") {
+        await conn.execute(
+          "INSERT INTO academico_turma_professores (turma_id, professor_id) VALUES (?, ?)",
+          [turmaId, created.insertId],
+        );
+      }
+      await conn.commit();
+    } catch (transactionError) {
+      await conn.rollback();
+      throw transactionError;
+    } finally {
+      conn.release();
+    }
 
     return res.status(201).json({
       sucesso: true,

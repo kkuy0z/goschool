@@ -36,9 +36,10 @@
 
   function updateGuardianFields() {
     const isStudent = role.value === 'aluno';
+    const needsClass = isStudent || role.value === 'professor';
     guardianFields.hidden = !isStudent;
-    turmaField.hidden = !isStudent;
-    turmaSelect.required = isStudent;
+    turmaField.hidden = !needsClass;
+    turmaSelect.required = needsClass;
     guardianName.required = isStudent;
     guardianRelation.required = isStudent;
     consent.required = isStudent;
@@ -47,8 +48,8 @@
       guardianName.value = '';
       guardianRelation.value = '';
       consent.checked = false;
-      turmaSelect.value = '';
     }
+    if (!needsClass) turmaSelect.value = '';
   }
 
   async function checkCoordinator() {
@@ -110,7 +111,7 @@
       nome: fullName.value.trim(),
       email: emailInput.value.trim(),
       tipo: role.value,
-      turma_id: isStudent ? Number(turmaSelect.value) : null,
+      turma_id: (isStudent || role.value === 'professor') ? Number(turmaSelect.value) : null,
       responsavelNome: isStudent ? guardianName.value.trim() : '',
       responsavelVinculo: isStudent ? guardianRelation.value.trim() : '',
       consentimento: isStudent ? consent.checked : false

@@ -450,7 +450,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
 
         // O DED pode exportar a nota diretamente em colunas como "1º BIMESTRE".
         // Nesse formato, cada valor já está na escala escolar de 0 a 10.
-        const periodMatch = chave.match(/^([1-4])\\s*(?:º|°|o)?\\s*(bimestre|trimestre)$/i);
+        const periodMatch = chave.match(/^([1-4])\s*(?:º|°|o)?\s*(bimestre|trimestre)$/i);
         const periodoDaColuna = periodMatch
           ? normalizeAcademicPeriod(periodMatch[1] + "º " + periodMatch[2].toLowerCase(), config)
           : null;

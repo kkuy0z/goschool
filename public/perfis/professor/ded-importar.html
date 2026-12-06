@@ -79,9 +79,83 @@ tbody tr:last-child td{border-bottom:0!important}
 a{color:var(--rv-blue)}
 .status,[role=status],.hint,.muted{color:var(--rv-muted)!important}
 @media(max-width:760px){body.admin-sidebar-enabled>main.wrap{padding:0 12px 28px!important}.wrap>header,.wrap>.top{margin:8px 0 16px!important;padding:14px!important}.panel,.card{padding:16px!important}.wrap>header,.wrap>.top{display:block}.wrap>header a:last-child,.wrap>.top a:last-child{display:inline-block;margin-top:8px}form,.grid{grid-template-columns:1fr!important}form{display:grid}table{min-width:560px}}
-</style></head>
+</style>
+<style id="ded-import-polish">
+/* Painel DED — hierarquia visual e fluxo de importação */
+:root{--ded-accent:#078ac4;--ded-accent-strong:#066f9e;--ded-soft:#eaf6fc;--ded-good:#16845b}
+html[data-theme="escuro"]{--ded-accent:#38b6ff;--ded-accent-strong:#1597d6;--ded-soft:#172f43;--ded-good:#42c995}
+body{background:var(--rv-bg,#edf6fc)!important}
+.wrap>header{position:relative;overflow:hidden;align-items:flex-start!important;padding:22px 24px!important}
+.wrap>header:after{content:"";position:absolute;width:220px;height:220px;border:34px solid #ffffff12;border-radius:50%;right:-72px;top:-118px;pointer-events:none}
+.wrap>header>a{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-size:.86rem;font-weight:700}
+.wrap>header h1{flex-basis:100%;font-size:clamp(1.45rem,2.5vw,1.9rem)!important;letter-spacing:-.025em}
+.wrap>header p{max-width:720px;font-size:.94rem!important}
+.ded-flow{display:flex;align-items:center;gap:14px;padding:17px 20px;margin:0 0 20px;background:var(--rv-card);border:1px solid var(--rv-border);border-radius:15px;box-shadow:0 5px 20px #174b7008}
+.ded-flow-step{display:flex;align-items:center;gap:10px;min-width:0;opacity:.62}
+.ded-flow-step>span{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:11px;background:var(--rv-soft);color:var(--rv-muted);font-size:.78rem;font-weight:800}
+.ded-flow-step strong,.ded-flow-step small{display:block;white-space:nowrap}
+.ded-flow-step strong{font-size:.82rem;color:var(--rv-text)}
+.ded-flow-step small{margin-top:2px;font-size:.72rem;color:var(--rv-muted)}
+.ded-flow-step.is-current{opacity:1}
+.ded-flow-step.is-current>span{background:var(--ded-accent);color:white}
+.ded-flow-line{height:1px;flex:1;min-width:12px;background:var(--rv-border)}
+.panel{position:relative}
+.panel h2{display:flex;align-items:center;gap:10px}
+.panel h2:before{content:"";width:4px;height:20px;border-radius:8px;background:var(--ded-accent)}
+.panel:first-of-type .grid{gap:16px}
+.panel:first-of-type label{gap:8px;font-size:.86rem;font-weight:700}
+.panel:first-of-type input,.panel:first-of-type select{min-height:46px}
+#disciplinaOutra{margin-top:8px}
+#arquivo{padding:10px;background:var(--rv-soft)!important;border:1px dashed var(--rv-border)!important;cursor:pointer}
+#arquivo::file-selector-button{margin-right:12px;padding:9px 13px;border:0;border-radius:7px;background:var(--ded-accent);color:#fff;font-weight:700;cursor:pointer}
+#status{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:9px;background:var(--rv-soft);font-size:.86rem}
+#status:empty{display:none}
+#resumo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;background:var(--rv-soft);font-size:.86rem}
+.table-wrap{border:1px solid var(--rv-border);border-radius:11px;background:var(--rv-card)}
+table{min-width:680px!important}
+thead th{position:sticky;top:0;z-index:1}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--rv-soft) 48%,transparent)}
+tbody tr:hover{background:var(--rv-soft)}
+#previewBody td{font-size:.86rem}
+#previewBody tr:last-child td{font-weight:650;color:var(--rv-muted)}
+#importar{min-height:48px;padding:12px 20px!important;box-shadow:0 5px 14px color-mix(in srgb,var(--ded-accent) 22%,transparent)}
+#resultado{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0;font-size:.88rem}
+#resultado:not(:empty){margin-top:14px;padding:13px 15px;border:1px solid var(--rv-border);border-radius:10px;background:var(--rv-soft)}
+#resultado a{display:inline-flex;align-items:center;padding:8px 12px;border-radius:8px;background:var(--ded-good);color:white!important;text-decoration:none}
+.panel:last-of-type>p:last-child{margin-bottom:0}
+@media(max-width:700px){
+ .wrap>header{display:flex!important;padding:18px!important}
+ .ded-flow{gap:8px;padding:13px 10px;overflow-x:auto}
+ .ded-flow-step{gap:7px}
+ .ded-flow-step>span{flex-basis:30px;height:30px}
+ .ded-flow-step strong{font-size:.72rem}
+ .ded-flow-step small{font-size:.64rem}
+ .ded-flow-line{min-width:8px}
+ .panel:first-of-type .grid{grid-template-columns:1fr!important}
+ #importar{width:100%}
+}
+@media(max-width:420px){
+ .ded-flow-step small{display:none}
+ .ded-flow{justify-content:space-between}
+ .ded-flow-line{flex:0 0 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .panel,.ded-flow{animation:ded-enter .35s ease both}
+ .panel:nth-of-type(2){animation-delay:.05s}
+ @keyframes ded-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+}
+</style>
+
+</head>
 <body class="admin-sidebar-enabled"><main class="wrap">
 <header><a href="/professor.html">← Painel do professor</a><h1>Adicionar notas do DED</h1><p class="muted">Escolha o arquivo salvo no DED, confira as informações e confirme para adicionar as notas.</p></header>
+<section class="ded-flow" aria-label="Etapas da importação">
+  <div class="ded-flow-step is-current"><span>01</span><div><strong>Configurar</strong><small>Turma e período</small></div></div>
+  <div class="ded-flow-line"></div>
+  <div class="ded-flow-step"><span>02</span><div><strong>Selecionar arquivo</strong><small>JSON exportado do DED</small></div></div>
+  <div class="ded-flow-line"></div>
+  <div class="ded-flow-step"><span>03</span><div><strong>Revisar e importar</strong><small>Conferir antes de confirmar</small></div></div>
+</section>
 <section class="panel"><h2>Informações da turma</h2>
 <div class="grid">
 <label>Turma <select id="turma" required><option value="">Buscando turmas…</option></select></label>

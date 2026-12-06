@@ -1,6 +1,6 @@
 # Arquitetura de microsserviços — GoSchool
 
-O backend está dividido por domínios executáveis. O Gateway é a única entrada HTTP pública; os serviços internos compartilham o banco MySQL institucional e validam o cookie de sessão assinado pelo Auth Service. Eventos assíncronos usam RabbitMQ e a tabela Outbox no MySQL.
+O backend está dividido por domínios executáveis. O Gateway é a única entrada HTTP pública pretendida; na configuração atual do Render, porém, os cinco processos são Web Services públicos e os quatro serviços de backend também podem ser acessados diretamente. A rede privada ainda não foi ativada. Os serviços compartilham o banco MySQL institucional e validam o cookie de sessão assinado pelo Auth Service. Eventos assíncronos usam RabbitMQ e a tabela Outbox no MySQL.
 
 ## Serviços HTTP
 

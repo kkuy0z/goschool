@@ -31,24 +31,20 @@
         place-items: center;
         background: #fff;
         opacity: 1;
-        visibility: visible;
       }
       #goschool-splash.gs-splash-hidden {
         pointer-events: none;
+        animation: gsSplashFadeOut 3000ms ease-in-out forwards;
       }
       .gs-splash-logo {
         display: block;
         width: min(88vw, 560px);
         max-height: 420px;
         object-fit: contain;
-        opacity: 1;
-        transition: opacity 2500ms ease-in-out;
       }
-      #goschool-splash.gs-splash-hidden .gs-splash-logo {
-        opacity: 0;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .gs-splash-logo { transition-duration: 1ms; }
+      @keyframes gsSplashFadeOut {
+        from { opacity: 1; }
+        to { opacity: 0; }
       }
     </style>
   </head>
@@ -317,8 +313,15 @@
         const finish = () => {
           if (finished) return;
           finished = true;
+
+          // O fade é aplicado à camada inteira: fundo branco e vídeo juntos.
+          splash.addEventListener("animationend", (event) => {
+            if (event.animationName === "gsSplashFadeOut") splash.remove();
+          }, { once: true });
+
           splash.classList.add("gs-splash-hidden");
-          window.setTimeout(() => splash.remove(), 2600);
+          // Fallback caso o navegador não dispare animationend.
+          window.setTimeout(() => splash.remove(), 3200);
         };
 
         // A abertura só termina quando o vídeo reproduzido por inteiro chega ao fim.

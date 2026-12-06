@@ -757,3 +757,61 @@ html[data-theme="escuro"] .breadcrumb,
 html[data-theme="escuro"] .shortcut-arrow {
   color: var(--aluno-dark-muted) !important;
 }
+
+
+/* Refinamento visual do painel acadêmico */
+#academicSubjects { margin-top: 18px; }
+.academic-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.academic-charts .summary-card {
+  display: flex !important; flex-direction: column; align-items: stretch; gap: 14px;
+  min-height: 300px; padding: 22px; border-radius: 18px;
+}
+.academic-charts .summary-card h3,
+#academicTitle + .academic-message + #academicSubjects + .academic-charts h3 {
+  margin: 0; color: var(--gs-text-primary); font-size: 15px; font-weight: 750;
+}
+.academic-charts canvas { width: 100% !important; max-height: 240px; }
+#academicRecords, #academicRecoveries, #academicNotices {
+  display: grid; gap: 10px; min-width: 0; color: var(--gs-text-secondary);
+}
+#academicRecords article, #academicRecoveries article, #academicNotices article {
+  margin: 0 !important; padding: 16px 18px !important; border: 1px solid var(--gs-border);
+  border-radius: 13px; background: var(--gs-surface);
+}
+#academicRecords article strong, #academicRecoveries article strong,
+#academicNotices article strong { display: block; color: var(--gs-text-primary); font-size: 14px; line-height: 1.45; }
+#academicRecords article p, #academicRecoveries article p,
+#academicNotices article p { margin: 7px 0 0; color: var(--gs-text-secondary); font-size: 12px; line-height: 1.65; }
+#academicNotices article { border-left-width: 3px !important; }
+#academicNotices article button {
+  margin-top: 12px; padding: 8px 12px; border: 1px solid var(--gs-border);
+  border-radius: 9px; background: transparent; color: var(--gs-primary);
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+#academicNotices article button:hover { background: var(--gs-primary-subtle); }
+.academic-subject-card { padding: 20px; border-radius: 18px; }
+.academic-subject-heading { align-items: center; }
+.academic-subject-meta { line-height: 1.55; }
+.academic-period-results { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--gs-border); }
+.academic-period-results p { margin: 7px 0; line-height: 1.55; }
+#academicMessage {
+  padding: 13px 16px; border: 1px solid var(--gs-border); border-radius: 12px;
+  background: var(--gs-surface); font-size: 13px;
+}
+html[data-theme="escuro"] .academic-charts .summary-card,
+html[data-theme="escuro"] #academicRecords article,
+html[data-theme="escuro"] #academicRecoveries article,
+html[data-theme="escuro"] #academicNotices article {
+  background: #1e293b !important; border-color: #334155 !important; color: #f8fafc !important;
+}
+html[data-theme="escuro"] #academicRecords article p,
+html[data-theme="escuro"] #academicRecoveries article p,
+html[data-theme="escuro"] #academicNotices article p { color: #cbd5e1 !important; }
+@media (max-width: 900px) {
+  .academic-charts { grid-template-columns: 1fr; }
+  .academic-charts .summary-card { min-height: 270px; }
+}
+@media (max-width: 600px) {
+  .academic-charts .summary-card { min-height: 250px; padding: 16px; }
+  #academicRecords article, #academicRecoveries article, #academicNotices article { padding: 14px !important; }
+}

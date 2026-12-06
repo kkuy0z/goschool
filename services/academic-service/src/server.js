@@ -115,6 +115,34 @@ async function requireDedAccess(req, res, next) {
   }
 }
 
+app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
+  try {
+    const turma = String(req.query.turma || "").trim();
+    const ano = req.query.ano_letivo == null || req.query.ano_letivo === "" ? null : Number(req.query.ano_letivo);
+    if (!turma || turma.length > 160 || (ano !== null && (!Number.isInteger(ano) || ano < 2000 || ano > 2100))) {
+      return res.status(400).json({ sucesso: false, erro: "Informe uma turma e um ano letivo válidos." });
+    }
+    const [turmas] = await pool.execute(
+      "SELECT id,nome,ano_letivo FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      [turma, ano, ano],
+    );
+    if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada." });
+    const [alunos] = await pool.execute(
+      "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",
+      [turmas[0].id],
+    );
+    const estudantes = alunos.map((aluno) => {
+      const local = String(aluno.email || "").toLowerCase().split("@")[0];
+      const matricula = local.split(".").pop();
+      return { id: aluno.id, nome: aluno.nome, matricula: /^\\d{6,}$/.test(matricula) ? matricula : null };
+    });
+    return res.json({ sucesso: true, turma: turmas[0].nome, ano_letivo: turmas[0].ano_letivo, total: estudantes.length, alunos: estudantes });
+  } catch (error) {
+    console.error("[ded] erro ao listar alunos da turma:", error);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível carregar os alunos da turma." });
+  }
+});
+
 app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
   const body = req.body || {};
   const turma = String(body.turma || "").trim();

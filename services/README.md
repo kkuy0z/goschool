@@ -84,7 +84,7 @@ Todos usam a raiz do repositório, `npm ci` como build command e os scripts acim
 
 Configure no Gateway as variáveis `AUTH_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL`, `USERS_SERVICE_URL`, `RESERVATIONS_SERVICE_URL`, `SETTINGS_SERVICE_URL`, `MEALS_SERVICE_URL`, `ACADEMIC_SERVICE_URL`, `OPERATIONS_SERVICE_URL` e `PRIVACY_SERVICE_URL` com os endereços de rede apropriados. Os serviços devem compartilhar as credenciais MySQL e o `JWT_SECRET`; os workers também precisam de `RABBITMQ_URL`. Auth requer `GOOGLE_CLIENT_ID`; Notifications requer as variáveis VAPID.
 
-**Atenção à exposição de rede:** a configuração verificada no Render mantém os cinco serviços como Web Services com domínios públicos e allowlist `0.0.0.0/0`. A arquitetura desejada é ter apenas o Gateway exposto publicamente. Até restringir os quatro serviços internos à rede privada ou a uma allowlist apropriada, não considere essa parte do hardening concluída. As rotas protegidas exigem autenticação, mas isso não substitui a restrição de rede.
+**Atenção à exposição de rede:** a configuração atual mantém os cinco serviços como Web Services públicos. A arquitetura desejada é ter apenas o Gateway exposto publicamente. No plano gratuito do Render, Web Services não oferecem `ipAllowList`; para isolamento de rede real, migrar Auth, Core, Academic e Operations para Private Services (`pserv`) em plano compatível e na mesma região, e configurar o Gateway com os endereços internos. Até concluir e testar essa migração, não considere a rede isolada. As rotas protegidas exigem autenticação, mas isso não substitui a restrição de rede.
 
 ## Limites atuais
 

@@ -47,7 +47,7 @@ tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f7fbfe}
     <p class="lead">Exemplo de relatório estruturado para exportação manual pela extensão GoSchool.</p>
     <div class="meta">
       <div><small>Escola</small><strong>Escola Estadual Modelo (simulada)</strong></div>
-      <div><small>Turma</small><strong>3º Ano — Desenvolvimento de Sistemas</strong></div>
+      <div><small>Turma</small><strong>3º Ano 3 — Desenvolvimento de Sistemas</strong></div>
       <div><small>Ano letivo</small><strong>2026</strong></div>
       <div><small>Componente curricular</small><strong>Desenvolvimento de Sistemas</strong></div>
     </div>
@@ -56,25 +56,99 @@ tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f7fbfe}
     <h2>Resultado dos estudantes</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Matrícula</th><th>Estudante</th><th>1º bimestre</th><th>2º bimestre</th><th>3º bimestre</th><th>4º bimestre</th><th>Média final</th></tr></thead>
-      <tbody>
-        <tr><td>SIM-2026-001</td><td>Aluno Demonstração 01</td><td>8,0</td><td>7,5</td><td>9,0</td><td>8,5</td><td>8,3</td></tr>
-        <tr><td>SIM-2026-002</td><td>Aluno Demonstração 02</td><td>6,5</td><td>7,0</td><td>7,5</td><td>8,0</td><td>7,3</td></tr>
-        <tr><td>SIM-2026-003</td><td>Aluno Demonstração 03</td><td>9,0</td><td>8,5</td><td>9,5</td><td>9,0</td><td>9,0</td></tr>
-        <tr><td>SIM-2026-004</td><td>Aluno Demonstração 04</td><td>5,0</td><td>6,0</td><td>6,5</td><td>7,0</td><td>6,1</td></tr>
-        <tr><td>SIM-2026-005</td><td>Aluno Demonstração 05</td><td>7,0</td><td>7,0</td><td>6,5</td><td>8,0</td><td>7,1</td></tr>
+      <tbody id="dedStudentsBody">
+        <tr><td colspan="7">Carregue os alunos cadastrados para iniciar o teste.</td></tr>
       </tbody>
     </table></div>
-    <p class="footer">Os códigos SIM são identificadores fictícios e não correspondem a matrículas institucionais.</p>
+    <div class="actions"><button class="button" id="loadRealStudents" type="button">Carregar alunos cadastrados da turma</button><span class="hint" id="rosterStatus" role="status">Requer sessão ativa de professor no GoSchool.</span></div>
+    <p class="footer">Os dados reais só são consultados após autenticação. As células dos bimestres ficam editáveis para você inserir as notas do arquivo de teste antes de exportar.</p>
   </section>
   <section class="panel">
-    <h2>Testar correspondência com alunos cadastrados</h2>
-    <p class="hint">Para validar matrículas reais e conferir as notas antes de gravá-las, entre no painel autenticado do professor e envie um arquivo DED de teste. Os dados dos estudantes não devem ser publicados nesta página aberta.</p>
+    <h2>Exportar para testar a importação</h2>
+    <p class="hint">Depois de carregar os três cadastros e preencher as notas de teste, use o botão da extensão <strong>Exportar tabela para GoSchool</strong>. Em seguida, envie o JSON no importador autenticado para conferir a correspondência.</p>
     <div class="actions">
       <a class="button" href="/perfis/professor/ded-importar.html">Abrir importador DED</a>
-      <span class="hint">A gravação deve ocorrer somente após revisar a correspondência e os valores.</span>
+      <span class="hint">Não use notas inventadas em uma importação confirmada. Preencha valores de teste e revise a prévia antes de gravar.</span>
     </div>
   </section>
   <p class="footer">Relatório gerado exclusivamente para testes de captura. Nenhuma informação é enviada automaticamente ao GoSchool.</p>
 </main>
+
+<script>
+(() => {
+  const button = document.getElementById("loadRealStudents");
+  const body = document.getElementById("dedStudentsBody");
+  const status = document.getElementById("rosterStatus");
+  if (!button || !body || !status) return;
+
+  const turma = "3º ANO 3 DESENVOLVIMENTO DE SISTEMAS";
+  const ano = "2026";
+  const makeCell = (value, editable, label) => {
+    const cell = document.createElement("td");
+    cell.textContent = value || "";
+    if (editable) {
+      cell.contentEditable = "true";
+      cell.setAttribute("role", "textbox");
+      cell.setAttribute("aria-label", label);
+      cell.setAttribute("spellcheck", "false");
+      cell.style.minWidth = "92px";
+      cell.style.background = "#eff8ff";
+      cell.style.color = "#163c5b";
+      cell.style.outlineOffset = "-2px";
+    }
+    return cell;
+  };
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    status.textContent = "Consultando os alunos da turma…";
+    try {
+      const params = new URLSearchParams({ turma, ano_letivo: ano });
+      const response = await fetch("/api/ded/alunos?" + params.toString(), {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.sucesso) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Entre no GoSchool com uma conta de professor e recarregue esta página.");
+        }
+        throw new Error(data.erro || "Não foi possível consultar os alunos.");
+      }
+
+      const rows = Array.isArray(data.alunos) ? data.alunos : [];
+      body.replaceChildren();
+      rows.forEach((aluno) => {
+        const tr = document.createElement("tr");
+        tr.append(
+          makeCell(aluno.matricula || "", false),
+          makeCell(aluno.nome || "", false),
+          makeCell("", true, "Nota do 1º bimestre de " + (aluno.nome || "aluno")),
+          makeCell("", true, "Nota do 2º bimestre de " + (aluno.nome || "aluno")),
+          makeCell("", true, "Nota do 3º bimestre de " + (aluno.nome || "aluno")),
+          makeCell("", true, "Nota do 4º bimestre de " + (aluno.nome || "aluno")),
+          makeCell("", true, "Média final de " + (aluno.nome || "aluno"))
+        );
+        body.append(tr);
+      });
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.textContent = "Nenhum aluno ativo encontrado nesta turma.";
+        tr.append(td);
+        body.append(tr);
+      }
+      status.textContent = rows.length + " aluno(s) carregado(s) da turma " + data.turma + ". Preencha as notas do arquivo antes de exportar.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
+</script>
+
 </body>
 </html>

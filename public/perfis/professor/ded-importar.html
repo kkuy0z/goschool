@@ -240,6 +240,7 @@ tbody tr:hover{background:var(--rv-soft)}
    const turmas=Array.isArray(data.turmas)?data.turmas:[];
    select.replaceChildren(new Option("Selecione a turma",""));
    turmas.forEach(t=>select.add(new Option(t.nome+" — "+t.ano_letivo,t.nome)));
+   if(turmas.length===1)select.value=turmas[0].nome;
    if(!turmas.length){select.add(new Option("Nenhuma turma vinculada",""));say("Nenhuma turma disponível para sua conta.",true);}
    select.disabled=false;
   }catch(e){select.replaceChildren(new Option("Não foi possível buscar as turmas",""));say(e.message,true);}

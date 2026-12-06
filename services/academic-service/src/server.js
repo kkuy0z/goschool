@@ -300,7 +300,19 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     const n = Number(text);
     return Number.isFinite(n) ? n : null;
   };
-  const studentColumn = headers[1] || "";
+  const colunaNormalizada = (termos) =>
+    headers.find((header) => termos.includes(normalizar(header)));
+  const studentColumn =
+    colunaNormalizada(["estudante", "aluno", "nome", "nome do aluno"]) ||
+    headers[1] ||
+    "";
+  const matriculaColumn = colunaNormalizada([
+    "matricula",
+    "n matricula",
+    "numero matricula",
+    "registro academico",
+    "ra",
+  ]);
   const studentRows = [];
   const maximaRow =
     records.find((row) => {
@@ -317,18 +329,24 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
 
   for (const row of records) {
     const rawStudent = String(row[studentColumn] || "").trim();
+    const rawMatricula = matriculaColumn
+      ? String(row[matriculaColumn] ?? "").trim()
+      : "";
     const match = rawStudent.match(/^(.+?)\s+(\d{6,})$/);
-    if (!match) continue; // Ignora cabeçalhos auxiliares e a linha de pontuação máxima.
-    const matricula = match[2];
+    const nome = (match ? match[1] : rawStudent).trim();
+    const matricula = (/^\d{6,}$/.test(rawMatricula)
+      ? rawMatricula
+      : match?.[2]) || "";
+    if (!nome || !matricula) continue; // Aceita matrícula em coluna própria ou ao final do nome.
     const email = String(row.email || row.Email || "")
       .trim()
       .toLowerCase();
-    studentRows.push({ row, nome: match[1].trim(), matricula, email });
+    studentRows.push({ row, nome, matricula, email });
   }
   if (!studentRows.length)
     return res.status(400).json({
       sucesso: false,
-      erro: "Não encontrei linhas de alunos com matrícula no fim da segunda coluna.",
+      erro: "Não encontrei registros com nome e matrícula. Verifique se o arquivo contém as colunas de estudante e matrícula.",
     });
 
   const dados = {

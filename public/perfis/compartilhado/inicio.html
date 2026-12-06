@@ -32,11 +32,10 @@
         background: #fff;
         opacity: 1;
         visibility: visible;
-        transition: opacity 2200ms ease-in-out, visibility 0s linear 2200ms;
+        transition: opacity 2500ms ease-in-out;
       }
       #goschool-splash.gs-splash-hidden {
         opacity: 0;
-        visibility: hidden;
         pointer-events: none;
       }
       .gs-splash-logo {
@@ -319,7 +318,7 @@
           if (finished) return;
           finished = true;
           splash.classList.add("gs-splash-hidden");
-          window.setTimeout(() => splash.remove(), 2300);
+          window.setTimeout(() => splash.remove(), 2600);
         };
 
         // A abertura só termina quando o vídeo reproduzido por inteiro chega ao fim.

@@ -32,7 +32,7 @@
         background: #fff;
         opacity: 1;
         visibility: visible;
-        transition: opacity 1500ms cubic-bezier(0.4, 0, 0.2, 1), visibility 1500ms linear;
+        transition: opacity 2200ms ease-in-out, visibility 0s linear 2200ms;
       }
       #goschool-splash.gs-splash-hidden {
         opacity: 0;
@@ -46,7 +46,10 @@
         object-fit: contain;
       }
       @media (prefers-reduced-motion: reduce) {
-        #goschool-splash { transition-duration: 1ms; }
+        #goschool-splash {
+          transition-duration: 1ms;
+          transition-delay: 0ms;
+        }
       }
     </style>
   </head>
@@ -316,7 +319,7 @@
           if (finished) return;
           finished = true;
           splash.classList.add("gs-splash-hidden");
-          window.setTimeout(() => splash.remove(), 950);
+          window.setTimeout(() => splash.remove(), 2300);
         };
 
         // A abertura só termina quando o vídeo reproduzido por inteiro chega ao fim.

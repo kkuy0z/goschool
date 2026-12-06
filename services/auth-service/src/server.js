@@ -93,7 +93,6 @@ app.use("/api/", generalLimiter);
 app.use("/auth/google/callback", authLimiter);
 
 const allowedDomains = new Set(["aluno.mg.gov.br", "educacao.mg.gov.br"]);
-const allowedEmails = new Set(["yukskwtf@gmail.com"]);
 
 function secureCookie() {
   return {
@@ -199,7 +198,7 @@ app.post("/auth/google/callback", async (req, res) => {
     const email = claims.email.toLowerCase();
     const domain = email.split("@").pop();
 
-    if (!allowedDomains.has(domain) && !allowedEmails.has(email)) {
+    if (!allowedDomains.has(domain)) {
       return res.status(403).json({
         erro: "Use sua conta Google institucional.",
       });

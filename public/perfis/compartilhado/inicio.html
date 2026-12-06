@@ -32,10 +32,8 @@
         background: #fff;
         opacity: 1;
         visibility: visible;
-        transition: opacity 2500ms ease-in-out;
       }
       #goschool-splash.gs-splash-hidden {
-        opacity: 0;
         pointer-events: none;
       }
       .gs-splash-logo {
@@ -43,12 +41,14 @@
         width: min(88vw, 560px);
         max-height: 420px;
         object-fit: contain;
+        opacity: 1;
+        transition: opacity 2500ms ease-in-out;
+      }
+      #goschool-splash.gs-splash-hidden .gs-splash-logo {
+        opacity: 0;
       }
       @media (prefers-reduced-motion: reduce) {
-        #goschool-splash {
-          transition-duration: 1ms;
-          transition-delay: 0ms;
-        }
+        .gs-splash-logo { transition-duration: 1ms; }
       }
     </style>
   </head>

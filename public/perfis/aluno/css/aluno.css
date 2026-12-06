@@ -815,3 +815,117 @@ html[data-theme="escuro"] #academicNotices article p { color: #cbd5e1 !important
   .academic-charts .summary-card { min-height: 250px; padding: 16px; }
   #academicRecords article, #academicRecoveries article, #academicNotices article { padding: 14px !important; }
 }
+
+
+/* Ajuste de layout baseado na estrutura real do painel do aluno */
+.content-wrapper {
+  width: min(100%, 1540px);
+  margin-inline: auto;
+  padding: clamp(22px, 3vw, 44px);
+}
+.summary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.summary-card {
+  min-height: 142px;
+  padding: 24px;
+  border-radius: 18px;
+}
+.shortcut-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.shortcut-card {
+  min-height: 116px;
+  padding: 22px;
+  border-radius: 18px;
+}
+.shortcut-card:last-child,
+.summary-card:last-child { grid-column: auto; }
+
+/* Três gráficos em uma grade equilibrada; sem cartões esticados indevidamente */
+.academic-charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+}
+.academic-charts .summary-card {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 310px;
+  padding: 22px;
+  border-radius: 18px;
+}
+.academic-charts .summary-card h3 {
+  min-height: 42px;
+  margin: 0;
+  color: var(--gs-text-primary);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.45;
+}
+.academic-charts canvas {
+  display: block;
+  width: 100% !important;
+  max-width: 100%;
+  max-height: 245px;
+}
+#academicRecords, #academicRecoveries, #academicNotices {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 14px;
+}
+#academicRecords article, #academicRecoveries article, #academicNotices article {
+  padding: 17px 19px !important;
+  border: 1px solid var(--gs-border);
+  border-radius: 14px;
+  background: var(--gs-surface);
+}
+#academicRecords article p, #academicRecoveries article p, #academicNotices article p {
+  margin: 7px 0 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.academic-period-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.academic-period-results p {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gs-border);
+  border-radius: 10px;
+  background: var(--gs-surface);
+}
+.notice-card {
+  margin-top: 34px;
+  padding: 20px 24px;
+  border-radius: 16px;
+}
+@media (max-width: 1200px) {
+  .academic-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .academic-charts .summary-card:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .academic-charts { grid-template-columns: 1fr; }
+  .academic-charts .summary-card:last-child { grid-column: auto; }
+  .academic-charts .summary-card { min-height: 280px; }
+}
+@media (max-width: 760px) {
+  .content-wrapper { padding: 20px 16px 30px; }
+  .summary-grid, .shortcut-grid { grid-template-columns: 1fr; gap: 12px; }
+  .summary-card, .shortcut-card { min-height: 0; grid-column: auto; }
+  .academic-period-results { grid-template-columns: 1fr; }
+  .notice-card { gap: 12px; }
+}
+@media (max-width: 420px) {
+  .summary-card, .shortcut-card { padding: 17px; }
+  .academic-charts .summary-card { padding: 16px; }
+}

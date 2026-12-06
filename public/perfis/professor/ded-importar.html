@@ -177,6 +177,12 @@ tbody tr:hover{background:var(--rv-soft)}
 <p><label>Arquivo salvo no DED <input id="arquivo" type="file" accept=".json,application/json" required></label></p>
 <p id="status" class="status" role="status"></p>
 </section>
+<section class="panel" id="dedRosterPanel" hidden>
+<h2>Alunos cadastrados para o teste</h2>
+<p class="muted" id="dedRosterSummary">Selecione uma turma para carregar os alunos ativos.</p>
+<div class="table-wrap"><table><thead><tr><th>Matrícula</th><th>Estudante</th><th>Situação</th></tr></thead><tbody id="dedRosterBody"></tbody></table></div>
+<p class="muted" style="margin-bottom:0">Lista consultada no banco após autenticação. As notas serão exibidas a partir do arquivo DED selecionado.</p>
+</section>
 <section class="panel"><h2>Confira as informações</h2><p id="resumo" class="muted">Nenhum arquivo selecionado.</p><section id="dedMatchPanel" hidden aria-live="polite" style="margin:14px 0;padding:14px;border:1px solid var(--rv-border);border-radius:12px;background:var(--rv-soft)"><h3 style="margin:0 0 8px">Correspondência automática de alunos</h3><p id="dedMatchSummary" class="muted">Selecione um arquivo e uma turma para verificar.</p><div class="table-wrap"><table><thead><tr><th>Nome no DED</th><th>Matrícula</th><th>Aluno no GoSchool</th><th>Identificação</th></tr></thead><tbody id="dedMatchBody"></tbody></table></div></section><div class="table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
 <p><button id="importar" disabled>Confirmar e adicionar notas</button></p><p id="resultado" role="status"></p>
 </section></main>
@@ -200,7 +206,31 @@ tbody tr:hover{background:var(--rv-soft)}
 
  const auth=await Auth.init({requireAuth:true,allowedRoles:["professor"]});if(!auth)return;
  await carregarTurmas();
- $("turma").addEventListener("change",verificarCorrespondencias);
+ await carregarAlunosDaTurma();
+ $("turma").addEventListener("change",()=>{carregarAlunosDaTurma();verificarCorrespondencias();});
+ $("ano").addEventListener("change",carregarAlunosDaTurma);
+ async function carregarAlunosDaTurma(){
+  const turma=$("turma").value;
+  $("dedRosterPanel").hidden=!turma;
+  $("dedRosterBody").replaceChildren();
+  if(!turma)return;
+  $("dedRosterSummary").textContent="Carregando alunos cadastrados…";
+  try{
+   const query=new URLSearchParams({turma,ano_letivo:$("ano").value});
+   const response=await Auth.apiCall("/api/ded/alunos?"+query.toString());
+   const data=await response.json();
+   if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível carregar os alunos.");
+   $("dedRosterSummary").textContent=data.total+" aluno(s) ativo(s) encontrado(s) na turma "+data.turma+".";
+   data.alunos.forEach(aluno=>{
+    const tr=document.createElement("tr");
+    textCell(tr,aluno.matricula||"Matrícula não identificada");
+    textCell(tr,aluno.nome);
+    textCell(tr,"Aguardando arquivo DED");
+    $("dedRosterBody").append(tr);
+   });
+   if(!data.alunos.length){const tr=document.createElement("tr");textCell(tr,"Nenhum aluno ativo cadastrado nesta turma.");tr.firstChild.colSpan=3;$("dedRosterBody").append(tr);}
+  }catch(error){$("dedRosterSummary").textContent=error.message;say(error.message,true);}
+ }
  async function carregarTurmas(){
   const select=$("turma");select.replaceChildren(new Option("Carregando turmas…",""));select.disabled=true;
   try{

@@ -165,8 +165,10 @@ const Auth = (function () {
         </section>
       </main>
       <style>
-        .gs-denied-page{min-height:100vh;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:radial-gradient(ellipse at top,#dff2ff 0%,#edf6fc 48%,#f7fbff 100%);color:#183653;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-        .gs-denied-card{width:min(100%,480px);box-sizing:border-box;padding:clamp(26px,5vw,44px);border:1px solid #dbeaf5;border-radius:24px;background:#fff;box-shadow:0 24px 70px #16456a16;text-align:center}
+        html,body{width:100%;min-width:0;min-height:100%;margin:0!important;padding:0!important}
+        body{overflow-x:hidden}
+        .gs-denied-page{width:100%;min-height:100vh;min-height:100svh;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:radial-gradient(ellipse at top,#dff2ff 0%,#edf6fc 48%,#f7fbff 100%);color:#183653;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+        .gs-denied-card{width:min(100%,480px);margin:auto;box-sizing:border-box;padding:clamp(26px,5vw,44px);border:1px solid #dbeaf5;border-radius:24px;background:#fff;box-shadow:0 24px 70px #16456a16;text-align:center}
         .gs-denied-icon{display:grid;place-items:center;width:88px;height:88px;margin:0 auto 22px;border-radius:26px;background:linear-gradient(145deg,#e2f5ff,#f0f9ff);color:#078ac4}
         .gs-denied-icon svg{width:48px;height:48px}
         .gs-denied-eyebrow{color:#078ac4;font-size:.72rem;font-weight:800;letter-spacing:.16em}

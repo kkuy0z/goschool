@@ -9,7 +9,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.diarioescolardigital.educacao.mg.gov.br/*"
+        "https://www.diarioescolardigital.educacao.mg.gov.br/*",
+        "https://goschool-7jgf.onrender.com/ded-simulador.html*"
       ],
       "js": [
         "content.js"

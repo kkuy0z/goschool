@@ -126,7 +126,7 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
     return res.status(400).json({ sucesso: false, erro: "Informe turma, ano e arquivo DED válidos." });
   }
   const normalizar = (value) => String(value || "").normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim().replace(/\\s+/g, " ");
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
   const acharColuna = (termos) => headers.find((h) => termos.includes(normalizar(h)));
   const colunaMatricula = acharColuna(["matricula", "nº matricula", "numero matricula", "registro academico"]);
   const colunaNome = acharColuna(["estudante", "aluno", "nome", "nome do aluno"]) || headers[1];
@@ -147,7 +147,7 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
   for (const aluno of alunos) {
     const local = String(aluno.email || "").toLowerCase().split("@")[0];
     const matriculaEmail = local.split(".").pop();
-    if (/^\\d{6,}$/.test(matriculaEmail)) {
+    if (/^\d{6,}$/.test(matriculaEmail)) {
       if (porMatricula.has(matriculaEmail)) matriculasDuplicadas.add(matriculaEmail);
       else porMatricula.set(matriculaEmail, aluno);
     }
@@ -162,13 +162,13 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
     let nome = String(row[colunaNome] || "").trim();
     let matricula = colunaMatricula ? String(row[colunaMatricula] || "").trim() : "";
     if (!matricula) {
-      const parsed = nome.match(/^(.+?)\\s+(\\d{6,})$/);
+      const parsed = nome.match(/^(.+?)\s+(\d{6,})$/);
       if (parsed) { nome = parsed[1].trim(); matricula = parsed[2]; }
     }
     if (!nome && !matricula) continue;
     let aluno = null;
     let metodo = null;
-    if (matricula && /^\\d{6,}$/.test(matricula) && !matriculasDuplicadas.has(matricula)) {
+    if (matricula && /^\d{6,}$/.test(matricula) && !matriculasDuplicadas.has(matricula)) {
       aluno = porMatricula.get(matricula) || null;
       if (aluno) metodo = "matricula";
     }

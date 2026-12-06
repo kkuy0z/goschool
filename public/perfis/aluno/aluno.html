@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#102d4f">
   <title>GoSchool | Painel do aluno</title>
   <link rel="stylesheet" href="/assets/css/design-system.css?v=2">
-  <link rel="stylesheet" href="/perfis/aluno/css/aluno.css?v=5">
+  <link rel="stylesheet" href="/perfis/aluno/css/aluno.css?v=6">
   <script src="theme.js"></script>
   <script src="auth.js"></script>
     <link rel="stylesheet" href="/assets/css/sidebar-theme.css?v=2">
@@ -67,6 +67,17 @@
             <div><p class="summary-label">Restrições alimentares</p><p class="summary-value" id="allergyStatus">—</p><p class="summary-note" id="allergySummary">Verificando seu perfil</p></div>
             <a class="card-link" href="/config.html" aria-label="Editar perfil e restrições">→</a>
           </article>
+        </div>
+      </section>
+
+      <section class="menu-allergy-alert" id="menuAllergyAlert" aria-live="polite" aria-label="Alertas de alergênicos" hidden>
+        <div class="menu-allergy-alert__icon" aria-hidden="true">!</div>
+        <div class="menu-allergy-alert__body">
+          <span class="eyebrow">ATENÇÃO AO CARDÁPIO</span>
+          <h2>Alerta de alergênicos</h2>
+          <p class="menu-allergy-alert__intro">O cardápio de hoje contém itens incompatíveis com restrições alimentares registradas.</p>
+          <div class="menu-allergy-alert__items" id="menuAllergyAlertItems"></div>
+          <a href="/cardapio.html" class="menu-allergy-alert__link">Conferir cardápio completo <span aria-hidden="true">→</span></a>
         </div>
       </section>
 
@@ -135,11 +146,36 @@
         count.textContent = String(meals.length);
         summary.textContent = meals.length === 1 ? 'refeição cadastrada para hoje' :
           meals.length ? 'refeições cadastradas para hoje' : 'Nenhuma refeição cadastrada hoje';
+        renderizarAlertaAlergenicos(meals);
       } catch (error) {
         count.textContent = '—';
         summary.textContent = 'Não foi possível consultar agora';
         console.warn('[Aluno] Falha ao carregar resumo do cardápio:', error);
       }
+    }
+
+    function renderizarAlertaAlergenicos(refeicoes) {
+      const section = document.getElementById('menuAllergyAlert');
+      const items = document.getElementById('menuAllergyAlertItems');
+      if (!section || !items) return;
+      const incompatíveis = (Array.isArray(refeicoes) ? refeicoes : []).filter(item => item?.alertaAlergia === true);
+      items.replaceChildren();
+      if (!incompatíveis.length) {
+        section.hidden = true;
+        return;
+      }
+      incompatíveis.forEach(refeicao => {
+        const card = document.createElement('article');
+        card.className = 'menu-allergy-alert__item';
+        const name = document.createElement('strong');
+        name.textContent = refeicao.nome || 'Refeição';
+        const allergens = document.createElement('p');
+        const nomes = Array.isArray(refeicao.alergicos) ? refeicao.alergicos.filter(Boolean) : [];
+        allergens.textContent = nomes.length ? 'Alergênicos: ' + nomes.join(', ') : 'Possui ingrediente associado a uma restrição alimentar cadastrada.';
+        card.append(name, allergens);
+        items.append(card);
+      });
+      section.hidden = false;
     }
 
     async function carregarResumoAlergias() {

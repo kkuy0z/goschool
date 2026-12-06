@@ -115,6 +115,89 @@ async function requireDedAccess(req, res, next) {
   }
 }
 
+app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
+  const body = req.body || {};
+  const turma = String(body.turma || "").trim();
+  const ano = body.ano_letivo == null || body.ano_letivo === "" ? null : Number(body.ano_letivo);
+  const headers = Array.isArray(body.cabecalhos) ? body.cabecalhos.map((x) => String(x || "").trim()) : [];
+  const records = Array.isArray(body.registros) ? body.registros : [];
+  if (!turma || !headers.length || !records.length || records.length > 3000 ||
+      (ano !== null && (!Number.isInteger(ano) || ano < 2000 || ano > 2100))) {
+    return res.status(400).json({ sucesso: false, erro: "Informe turma, ano e arquivo DED válidos." });
+  }
+  const normalizar = (value) => String(value || "").normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim().replace(/\\s+/g, " ");
+  const acharColuna = (termos) => headers.find((h) => termos.includes(normalizar(h)));
+  const colunaMatricula = acharColuna(["matricula", "nº matricula", "numero matricula", "registro academico"]);
+  const colunaNome = acharColuna(["estudante", "aluno", "nome", "nome do aluno"]) || headers[1];
+  if (!colunaNome) return res.status(400).json({ sucesso: false, erro: "Não encontrei a coluna de nome do estudante." });
+  const [turmas] = await pool.execute(
+    "SELECT id FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+    [turma, ano, ano],
+  );
+  if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada para o ano informado." });
+  const [alunos] = await pool.execute(
+    "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
+    [turmas[0].id],
+  );
+  const porMatricula = new Map();
+  const matriculasDuplicadas = new Set();
+  const porNome = new Map();
+  const nomesDuplicados = new Set();
+  for (const aluno of alunos) {
+    const local = String(aluno.email || "").toLowerCase().split("@")[0];
+    const matriculaEmail = local.split(".").pop();
+    if (/^\\d{6,}$/.test(matriculaEmail)) {
+      if (porMatricula.has(matriculaEmail)) matriculasDuplicadas.add(matriculaEmail);
+      else porMatricula.set(matriculaEmail, aluno);
+    }
+    const nome = normalizar(aluno.nome);
+    if (nome) {
+      if (porNome.has(nome)) nomesDuplicados.add(nome);
+      else porNome.set(nome, aluno);
+    }
+  }
+  const correspondencias = [];
+  for (const row of records) {
+    let nome = String(row[colunaNome] || "").trim();
+    let matricula = colunaMatricula ? String(row[colunaMatricula] || "").trim() : "";
+    if (!matricula) {
+      const parsed = nome.match(/^(.+?)\\s+(\\d{6,})$/);
+      if (parsed) { nome = parsed[1].trim(); matricula = parsed[2]; }
+    }
+    if (!nome && !matricula) continue;
+    let aluno = null;
+    let metodo = null;
+    if (matricula && /^\\d{6,}$/.test(matricula) && !matriculasDuplicadas.has(matricula)) {
+      aluno = porMatricula.get(matricula) || null;
+      if (aluno) metodo = "matricula";
+    }
+    if (!aluno) {
+      const chaveNome = normalizar(nome);
+      if (chaveNome && !nomesDuplicados.has(chaveNome)) {
+        aluno = porNome.get(chaveNome) || null;
+        if (aluno) metodo = "nome";
+      }
+    }
+    correspondencias.push({
+      nome_ded: nome || "(sem nome)",
+      matricula: matricula || null,
+      encontrado: Boolean(aluno),
+      aluno_id: aluno?.id ?? null,
+      aluno_nome: aluno?.nome ?? null,
+      metodo,
+      motivo: aluno ? null : (matricula && matriculasDuplicadas.has(matricula) ? "Matrícula duplicada no cadastro" : "Aluno não encontrado na turma"),
+    });
+  }
+  return res.json({
+    sucesso: true,
+    total_registros: correspondencias.length,
+    encontrados: correspondencias.filter((x) => x.encontrado).length,
+    nao_encontrados: correspondencias.filter((x) => !x.encontrado).length,
+    correspondencias,
+  });
+});
+
 app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   const body = req.body || {};
   const turma = String(body.turma || "").trim();

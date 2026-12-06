@@ -126,6 +126,14 @@
       atualizarSaudacao(usuario?.nome);
       await Promise.allSettled([carregarResumoCardapio(), carregarResumoAlergias(), carregarDadosAcademicos()]);
       inicializarSidebar();
+
+      // Sincroniza notas e frequência sem exigir que o aluno recarregue a página.
+      window.setInterval(() => {
+        if (!document.hidden) carregarDadosAcademicos({ silencioso: true });
+      }, 5000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) carregarDadosAcademicos({ silencioso: true });
+      });
     });
 
     function atualizarSaudacao(nome) {
@@ -202,6 +210,8 @@
 
 
     let academicCharts = [];
+    let ultimoSnapshotAcademico = null;
+    let academicRefreshInFlight = false;
 
     function renderizarCardsDisciplinas(disciplinas) {
       const container = document.getElementById('academicSubjects');
@@ -294,7 +304,9 @@
       });
     }
 
-    async function carregarDadosAcademicos() {
+    async function carregarDadosAcademicos({ silencioso = false } = {}) {
+      if (academicRefreshInFlight) return;
+      academicRefreshInFlight = true;
       const message = document.getElementById('academicMessage');
       const recordsTarget = document.getElementById('academicRecords');
       const noticesTarget = document.getElementById('academicNotices');
@@ -307,7 +319,19 @@
         const frequencias = Array.isArray(data.frequencias) ? data.frequencias : [];
         const notificacoes = Array.isArray(data.notificacoes) ? data.notificacoes : [];
         const recuperacoes = Array.isArray(data.recuperacoes) ? data.recuperacoes : [];
+        const snapshot = JSON.stringify({
+          desempenho, avaliacoes, frequencias, notificacoes, recuperacoes,
+          configuracao: data.configuracao, anoLetivo: data.anoLetivo
+        });
+        if (silencioso && snapshot === ultimoSnapshotAcademico) {
+          const horario = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          message.textContent = 'Sincronização automática ativa · última verificação às ' + horario + '.';
+          return;
+        }
+        ultimoSnapshotAcademico = snapshot;
+        const horarioAtualizacao = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         renderizarCardsDisciplinas(desempenho);
+        message.textContent = 'Notas sincronizadas automaticamente · atualizado às ' + horarioAtualizacao + '.';
         message.textContent = desempenho.length ? 'Dados acadêmicos atualizados.' : 'Ainda não há notas ou frequência lançadas para sua conta.';
         recordsTarget.replaceChildren();
         if (!avaliacoes.length) recordsTarget.textContent = 'Nenhuma avaliação lançada.';
@@ -376,7 +400,7 @@
           noticesTarget.append(row);
         });
         if (typeof Chart === 'undefined') {
-          message.textContent += ' Os gráficos não carregaram; atualize a página ou verifique a conexão.';
+          message.textContent += ' Os gráficos não carregaram; verifique a conexão.';
           return;
         }
         academicCharts.forEach(chart => chart.destroy());
@@ -394,9 +418,15 @@
         createChart('academicAttendanceChart', { type:'bar', data:{ labels, datasets:[{ label:'Frequência (%)', data:attendance }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true, max:100 } } } });
         createChart('academicOverallChart', { type:'doughnut', data:{ labels:['Desempenho médio (% da média mínima)','Referência'], datasets:[{ data:[Number(averageThresholdPercent.toFixed(2)),100] }] }, options:{ responsive:true } });
       } catch (error) {
-        message.textContent = 'Não foi possível carregar os dados acadêmicos agora.';
-        recordsTarget.textContent = error.message;
+        if (!silencioso || !ultimoSnapshotAcademico) {
+          message.textContent = 'Não foi possível carregar os dados acadêmicos agora.';
+          recordsTarget.textContent = error.message;
+        } else {
+          message.textContent = 'Sem conexão para sincronizar agora. Tentando novamente automaticamente…';
+        }
         console.warn('[Aluno] Falha ao carregar dados acadêmicos:', error);
+      } finally {
+        academicRefreshInFlight = false;
       }
     }
 

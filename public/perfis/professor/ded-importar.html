@@ -177,7 +177,7 @@ tbody tr:hover{background:var(--rv-soft)}
 <p><label>Arquivo salvo no DED <input id="arquivo" type="file" accept=".json,application/json" required></label></p>
 <p id="status" class="status" role="status"></p>
 </section>
-<section class="panel"><h2>Confira as informações</h2><p id="resumo" class="muted">Nenhum arquivo selecionado.</p><div class="table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
+<section class="panel"><h2>Confira as informações</h2><p id="resumo" class="muted">Nenhum arquivo selecionado.</p><section id="dedMatchPanel" hidden aria-live="polite" style="margin:14px 0;padding:14px;border:1px solid var(--rv-border);border-radius:12px;background:var(--rv-soft)"><h3 style="margin:0 0 8px">Correspondência automática de alunos</h3><p id="dedMatchSummary" class="muted">Selecione um arquivo e uma turma para verificar.</p><div class="table-wrap"><table><thead><tr><th>Nome no DED</th><th>Matrícula</th><th>Aluno no GoSchool</th><th>Identificação</th></tr></thead><tbody id="dedMatchBody"></tbody></table></div></section><div class="table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
 <p><button id="importar" disabled>Confirmar e adicionar notas</button></p><p id="resultado" role="status"></p>
 </section></main>
 <script src="/api.js"></script>
@@ -200,6 +200,7 @@ tbody tr:hover{background:var(--rv-soft)}
 
  const auth=await Auth.init({requireAuth:true,allowedRoles:["professor"]});if(!auth)return;
  await carregarTurmas();
+ $("turma").addEventListener("change",verificarCorrespondencias);
  async function carregarTurmas(){
   const select=$("turma");select.replaceChildren(new Option("Carregando turmas…",""));select.disabled=true;
   try{
@@ -214,6 +215,23 @@ tbody tr:hover{background:var(--rv-soft)}
   }catch(e){select.replaceChildren(new Option("Não foi possível buscar as turmas",""));say(e.message,true);}
  }
  function say(msg,error=false){$("status").textContent=msg;$("status").style.color=error?"#fca5a5":""}
+ async function verificarCorrespondencias(){
+  if(!payload||!$("turma").value)return;
+  $("dedMatchPanel").hidden=false;
+  $("dedMatchSummary").textContent="Verificando matrículas e nomes na turma selecionada…";
+  $("dedMatchBody").replaceChildren();
+  try{
+   const response=await Auth.apiCall("/api/ded/importacoes/preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma:$("turma").value,ano_letivo:$("ano").value?Number($("ano").value):null,cabecalhos:payload.cabecalhos,registros:payload.registros})});
+   const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível verificar os alunos.");
+   $("dedMatchSummary").textContent=data.encontrados+" de "+data.total_registros+" alunos identificados · "+data.nao_encontrados+" sem correspondência. Nenhuma nota foi gravada.";
+   data.correspondencias.forEach(item=>{
+    const tr=document.createElement("tr");
+    textCell(tr,item.nome_ded);textCell(tr,item.matricula||"—");textCell(tr,item.aluno_nome||"Não encontrado");
+    textCell(tr,item.encontrado?(item.metodo==="matricula"?"Matrícula institucional":"Nome completo"):(item.motivo||"Não identificado"));
+    $("dedMatchBody").append(tr);
+   });
+  }catch(e){$("dedMatchSummary").textContent=e.message;say(e.message,true)}
+ }
  function textCell(row,value,tag="td"){const cell=document.createElement(tag);cell.textContent=value==null?"":String(value);row.append(cell)}
  $("arquivo").addEventListener("change",async()=>{
   payload=null;$("importar").disabled=true;$("resultado").textContent="";$("previewHead").replaceChildren();$("previewBody").replaceChildren();
@@ -226,7 +244,7 @@ tbody tr:hover{background:var(--rv-soft)}
    const head=document.createElement("tr");data.cabecalhos.forEach(h=>textCell(head,h,"th"));$("previewHead").append(head);
    data.registros.slice(0,25).forEach(record=>{const tr=document.createElement("tr");data.cabecalhos.forEach(h=>textCell(tr,record[h]));$("previewBody").append(tr)});
    if(data.registros.length>25){const tr=document.createElement("tr");textCell(tr,"Prévia das primeiras 25 linhas; o Excel incluirá todas as "+data.registros.length+" linhas.");tr.firstChild.colSpan=Math.max(1,data.cabecalhos.length);$("previewBody").append(tr)}
-   $("importar").disabled=false;say("Arquivo carregado. Confira a turma, a matéria, o período e as notas antes de confirmar.");
+   $("importar").disabled=false;say("Arquivo carregado. Confira a turma, a matéria, o período e as notas antes de confirmar.");await verificarCorrespondencias();
   }catch(e){say(e.message,true);$("resumo").textContent="Não foi possível carregar o arquivo."}
  });
  $("importar").addEventListener("click",async()=>{

@@ -1,12 +1,12 @@
 # Integração RabbitMQ com Outbox
 
-O serviço de autenticação publica eventos acadêmicos usando a tabela `outbox_eventos`. O evento é inserido na mesma transação MySQL da alteração acadêmica; assim, uma falha antes do commit não deixa uma mensagem órfã no RabbitMQ.
+Os serviços que registram eventos acadêmicos gravam na tabela `outbox_eventos` dentro da mesma transação MySQL da alteração de origem; assim, uma falha antes do commit não deixa uma mensagem órfã no RabbitMQ. Na implantação agrupada do Render, o publisher é iniciado pelo processo Core (`services/users-service/src/start-production.js`), executando `services/events-service/src/worker.js`.
 
 ## Configuração
 
 Configure `RABBITMQ_URL` no ambiente do serviço. Opcionalmente, defina `RABBITMQ_OUTBOX_QUEUE`; o padrão é `goschool.academico.events`.
 
-O worker é iniciado junto com `services/auth-service/src/server.js`. A fila é durável e as mensagens são persistentes.
+O worker é iniciado pelo script `services/users-service/src/start-production.js` na implantação agrupada. O Auth Service não inicia o publisher. A fila é durável e as mensagens são persistentes.
 
 ## Eventos publicados
 

@@ -32,19 +32,14 @@
         background: #fff;
         opacity: 1;
       }
-      #goschool-splash.gs-splash-hidden {
-        pointer-events: none;
-        animation: gsSplashFadeOut 3000ms ease-in-out forwards;
+      #goschool-splash {
+        will-change: opacity;
       }
       .gs-splash-logo {
         display: block;
         width: min(88vw, 560px);
         max-height: 420px;
         object-fit: contain;
-      }
-      @keyframes gsSplashFadeOut {
-        from { opacity: 1; }
-        to { opacity: 0; }
       }
     </style>
   </head>
@@ -310,33 +305,37 @@
         if (!splash || !video) return;
 
         let finished = false;
+
         const finish = () => {
           if (finished) return;
           finished = true;
 
-          // O fade é aplicado à camada inteira: fundo branco e vídeo juntos.
-          splash.addEventListener("animationend", (event) => {
-            if (event.animationName === "gsSplashFadeOut") splash.remove();
-          }, { once: true });
+          // Anima a opacidade do overlay inteiro, sem separar fundo e logotipo.
+          // Linear evita que o efeito pareça acontecer apenas no último instante.
+          splash.style.pointerEvents = "none";
+          const fade = splash.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            {
+              duration: 3500,
+              easing: "linear",
+              fill: "forwards"
+            }
+          );
 
-          splash.classList.add("gs-splash-hidden");
-          // Fallback caso o navegador não dispare animationend.
-          window.setTimeout(() => splash.remove(), 3200);
+          fade.onfinish = () => splash.remove();
+          // Fallback para navegadores que não concluam a animação corretamente.
+          window.setTimeout(() => splash.remove(), 3700);
         };
 
-        // A abertura só termina quando o vídeo reproduzido por inteiro chega ao fim.
         video.addEventListener("ended", finish, { once: true });
         video.addEventListener("error", finish, { once: true });
 
         const playback = video.play();
         if (playback && typeof playback.catch === "function") {
-          playback.catch(() => {
-            // Se o navegador bloquear a reprodução automática, não deixa a tela presa.
-            finish();
-          });
+          playback.catch(finish);
         }
 
-        // Proteção contra arquivo de vídeo que não carregue ou fique travado.
+        // Evita manter a tela de abertura presa se o vídeo não carregar.
         window.setTimeout(finish, 30000);
       })();
     </script>

@@ -134,7 +134,7 @@ app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
     const estudantes = alunos.map((aluno) => {
       const local = String(aluno.email || "").toLowerCase().split("@")[0];
       const matricula = local.split(".").pop();
-      return { id: aluno.id, nome: aluno.nome, matricula: /^\\d{6,}$/.test(matricula) ? matricula : null };
+      return { id: aluno.id, nome: aluno.nome, matricula: /^\d{6,}$/.test(matricula) ? matricula : null };
     });
     return res.json({ sucesso: true, turma: turmas[0].nome, ano_letivo: turmas[0].ano_letivo, total: estudantes.length, alunos: estudantes });
   } catch (error) {

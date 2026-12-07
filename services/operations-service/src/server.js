@@ -260,6 +260,12 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
         inicioPeriodoDesperdicio(periodo) +
         " ORDER BY data_ref ASC",
     );
+    const [ingredientRows] = await pool.execute(
+      "SELECT ingrediente AS nome, refeicao, SUM(alimentos_descartados_kg) AS kg " +
+        "FROM desperdicio_registros WHERE data_ref >= " + inicioPeriodoDesperdicio(periodo) +
+        " AND ingrediente IS NOT NULL AND TRIM(ingrediente) <> '' " +
+        "GROUP BY ingrediente, refeicao ORDER BY kg DESC LIMIT 100",
+    );
     const prepared = rows.reduce(
         (s, r) => s + Number(r.alimentos_preparados_kg),
         0,
@@ -325,12 +331,10 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
             ]
           : [],
       tabelas: {
-        ingredientes: meals.map((x) => ({
-          nome: x[0],
-          kg: Number(x[1].toFixed(3)),
-          percentual: discarded
-            ? Number(((x[1] / discarded) * 100).toFixed(1))
-            : 0,
+        ingredientes: ingredientRows.map((item) => ({
+          nome: String(item.nome),
+          refeicao: String(item.refeicao),
+          kg: Number(Number(item.kg).toFixed(3)),
         })),
       },
       resumo: {
@@ -461,13 +465,14 @@ async function handleWasteSpreadsheet(req, res) {
     const errors = [];
     records.forEach((row, index) => {
       const date = normalizeDate(valueFrom(row, ["data", "dataref", "dataregistro", "dia"]));
-      const meal = String(valueFrom(row, ["refeicao", "prato", "alimento", "nome"]) || "").trim();
+      const meal = String(valueFrom(row, ["refeicao", "prato"]) || "").trim();
+      const ingredient = String(valueFrom(row, ["ingrediente", "insumo", "item"]) || "").trim();
       const prepared = parseNumber(valueFrom(row, ["alimentospreparadoskg", "preparadokg", "quantidadepreparadakg", "preparado", "produzido"]));
       const discarded = parseNumber(valueFrom(row, ["alimentosdescartadoskg", "descartadokg", "quantidadedescartadakg", "descartado", "desperdicio"]));
-      if (!date || !meal || meal.length > 120 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
+      if (!date || !meal || meal.length > 120 || ingredient.length > 160 || !Number.isFinite(prepared) || prepared <= 0 || !Number.isFinite(discarded) || discarded < 0 || discarded > prepared) {
         errors.push({ linha: index + 2, erro: "Data, refeição, preparado ou descartado inválido." });
       } else {
-        valid.push({ data: date, refeicao: meal, preparado: prepared, descartado: discarded });
+        valid.push({ data: date, refeicao: meal, ingrediente: ingredient || null, preparado: prepared, descartado: discarded });
       }
     });
     if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });

@@ -244,6 +244,22 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
   }
 });
 
+function normalizarRefeicaoGrafico(value) {
+  const original = String(value || "").trim();
+  const normalized = original
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\\s+/g, " ");
+
+  // Unifica "Manhã" e "Café da manhã" em uma única categoria no gráfico.
+  if (normalized === "manha" || normalized === "cafe da manha") {
+    return "Manhã";
+  }
+
+  return original;
+}
+
 function inicioPeriodoDesperdicio(periodo) {
   if (periodo === "hoje") return "CURDATE()";
   if (periodo === "mes") return "DATE_SUB(CURDATE(),INTERVAL 1 MONTH)";
@@ -284,7 +300,7 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
           r.data_ref instanceof Date
             ? r.data_ref.toISOString().slice(0, 10)
             : String(r.data_ref).slice(0, 10),
-        meal = String(r.refeicao);
+        meal = normalizarRefeicaoGrafico(r.refeicao);
       byDay.set(
         day,
         (byDay.get(day) || 0) + Number(r.alimentos_descartados_kg),

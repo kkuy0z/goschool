@@ -55,8 +55,8 @@ async function processImport(message) {
     if (task.tipo === "desperdicio") {
       for (const row of payload) {
         await conn.execute(
-          "INSERT INTO desperdicio_registros(data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?)",
-          [row.data, row.refeicao, row.preparado, row.descartado, message.usuarioId],
+          "INSERT INTO desperdicio_registros(data_ref,refeicao,ingrediente,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?,?)",
+          [row.data, row.refeicao, row.ingrediente || null, row.preparado, row.descartado, message.usuarioId],
         );
       }
     } else if (task.tipo === "estoque") {

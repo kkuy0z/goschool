@@ -161,6 +161,18 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
       erro: "Informe nome, unidade e estoque mínimo válidos.",
     });
   try {
+    const [existing] = await pool.execute(
+      "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo FROM estoque_itens WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) LIMIT 1",
+      [nome],
+    );
+    if (existing.length) {
+      return res.status(200).json({
+        sucesso: true,
+        ja_cadastrado: true,
+        id: Number(existing[0].id),
+        mensagem: "Este item já está cadastrado. Selecione-o em Registrar movimentação.",
+      });
+    }
     const [r] = await pool.execute(
       "INSERT INTO estoque_itens(nome,categoria,unidade,estoque_minimo) VALUES(?,?,?,?)",
       [nome, categoria, unidade, min],
@@ -171,12 +183,24 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
       mensagem: "Item cadastrado.",
     });
   } catch (e) {
-    return res.status(e.code === "ER_DUP_ENTRY" ? 409 : 500).json({
+    if (e.code === "ER_DUP_ENTRY") {
+      const [existing] = await pool.execute(
+        "SELECT id FROM estoque_itens WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) LIMIT 1",
+        [nome],
+      );
+      if (existing.length) {
+        return res.status(200).json({
+          sucesso: true,
+          ja_cadastrado: true,
+          id: Number(existing[0].id),
+          mensagem: "Este item já está cadastrado. Selecione-o em Registrar movimentação.",
+        });
+      }
+    }
+    console.error("[estoque] cadastro de item:", e.message);
+    return res.status(500).json({
       sucesso: false,
-      erro:
-        e.code === "ER_DUP_ENTRY"
-          ? "Já existe um item com esse nome."
-          : "Não foi possível cadastrar o item.",
+      erro: "Não foi possível cadastrar o item.",
     });
   }
 });
@@ -224,7 +248,7 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
       itemId,
     ]);
     await conn.execute(
-      "INSERT INTO estoque_movimentos(item_id,tipo,quantidade,motivo,criado_por) VALUES(?,?,?,?,?)",
+      "INSERT INTO estoque_movimentos(item_id,tipo,quantidade,motivo,criado_por,data_movimento,data_movimentacao) VALUES(?,?,?,?,?,NOW(),NOW())",
       [itemId, type, qty, reason || null, req.auth.sub],
     );
     await conn.commit();

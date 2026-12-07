@@ -207,7 +207,8 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
 app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
   const itemId = Number(req.body?.item_id),
     qty = Number(req.body?.quantidade),
-    type = String(req.body?.tipo || ""),
+    typeInformado = String(req.body?.tipo || ""),
+    type = typeInformado === "desperdicio" ? "perda" : typeInformado,
     reason = String(req.body?.motivo || "")
       .trim()
       .slice(0, 240);

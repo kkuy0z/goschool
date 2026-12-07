@@ -107,13 +107,10 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
         entradas: chartRows.map((x) => Number(x.entradas)),
         saidas: chartRows.map((x) => Number(x.saidas)),
         perdas: chartRows.map((x) => Number(x.perdas)),
-        taxaSaida: chartRows.map((x) => {
+        taxaSaidaDesperdicio: chartRows.map((x) => {
           const disponivel = Number(x.estoque_atual) + Number(x.saidas) + Number(x.perdas);
-          return disponivel > 0 ? Number(((Number(x.saidas) / disponivel) * 100).toFixed(1)) : 0;
-        }),
-        taxaDesperdicio: chartRows.map((x) => {
-          const disponivel = Number(x.estoque_atual) + Number(x.saidas) + Number(x.perdas);
-          return disponivel > 0 ? Number(((Number(x.perdas) / disponivel) * 100).toFixed(1)) : 0;
+          const totalSaida = Number(x.saidas) + Number(x.perdas);
+          return disponivel > 0 ? Number(((totalSaida / disponivel) * 100).toFixed(1)) : 0;
         }),
       },
       resumo: {

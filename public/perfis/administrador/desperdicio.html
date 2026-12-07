@@ -291,7 +291,7 @@
                                         <th scope="col">Ingrediente</th>
                                         <th scope="col">Refeição</th>
                                         <th scope="col">Kg descartados</th>
-                                        <th scope="col">%</th>
+                                        <th scope="col">Taxa de desperdício</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbody-ingredientes">
@@ -427,8 +427,7 @@
                             const link = document.createElement('a');
                             link.href = url;
                             link.download = `desperdicio-${periodoAtual}.csv`;
-                            link.click();
-                            URL.revokeObjectURL(url);
+                            link.click();                            URL.revokeObjectURL(url);
                         }
                     } catch (e) {
                         alert('Erro ao exportar dados.');
@@ -809,7 +808,7 @@
 
             const total = itens.reduce((soma, item) => soma + Number(item.kg || 0), 0);
             tbody.innerHTML = itens.map(item => {
-                const percentual = total ? (Number(item.kg || 0) / total * 100) : 0;
+                const percentual = Number(item.percentual ?? 0);
                 return `
                     <tr>
                         <td>${escapeHtml(item.nome)}</td>

@@ -261,7 +261,10 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
         " ORDER BY data_ref ASC",
     );
     const [ingredientRows] = await pool.execute(
-      "SELECT ingrediente AS nome, refeicao, SUM(alimentos_descartados_kg) AS kg " +
+      "SELECT ingrediente AS nome, refeicao, " +
+        "SUM(alimentos_preparados_kg) AS preparado, " +
+        "SUM(alimentos_descartados_kg) AS kg, " +
+        "ROUND(SUM(alimentos_descartados_kg) / NULLIF(SUM(alimentos_preparados_kg), 0) * 100, 1) AS percentual " +
         "FROM desperdicio_registros WHERE data_ref >= " + inicioPeriodoDesperdicio(periodo) +
         " AND ingrediente IS NOT NULL AND TRIM(ingrediente) <> '' " +
         "GROUP BY ingrediente, refeicao ORDER BY kg DESC LIMIT 100",
@@ -334,7 +337,9 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
         ingredientes: ingredientRows.map((item) => ({
           nome: String(item.nome),
           refeicao: String(item.refeicao),
+          preparado: Number(Number(item.preparado).toFixed(3)),
           kg: Number(Number(item.kg).toFixed(3)),
+          percentual: Number(Number(item.percentual).toFixed(1)),
         })),
       },
       resumo: {

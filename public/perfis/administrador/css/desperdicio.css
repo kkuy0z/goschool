@@ -1548,3 +1548,23 @@ html[data-theme="escuro"] .data-table th {
     transition: none !important;
   }
 }
+
+
+/* Filtro de refeição do ranking de ingredientes */
+.table-header--filter { align-items: center; flex-wrap: wrap; }
+.meal-filter {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--gs-text-secondary); font-size: 12px; font-weight: 700;
+}
+.meal-filter select {
+  min-width: 145px; min-height: 36px; padding: 7px 30px 7px 10px;
+  border: 1px solid var(--gs-border); border-radius: 9px;
+  background: var(--gs-surface); color: var(--gs-text-primary);
+  font: inherit; cursor: pointer;
+}
+.meal-filter select:focus-visible { outline: 3px solid rgb(14 143 199 / 30%); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .table-header--filter { align-items: flex-start; }
+  .meal-filter { width: 100%; justify-content: space-between; }
+  .meal-filter select { flex: 1; max-width: 65%; }
+}

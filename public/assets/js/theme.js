@@ -11,6 +11,7 @@
   var DEFAULT_THEME = 'claro';
 
   var html = document.documentElement;
+  var forceLight = html.hasAttribute('data-theme-lock');
   var storedTheme = null;
 
   try {
@@ -30,6 +31,15 @@
   }
 
   function applyTheme(theme) {
+    // Algumas páginas, como o login, devem permanecer claras independentemente
+    // da preferência salva. A preferência do usuário não é alterada.
+    if (forceLight) {
+      html.setAttribute('data-theme', 'claro');
+      html.classList.remove('dark-theme');
+      html.classList.add('light-theme');
+      return;
+    }
+
     if (theme === 'escuro') {
       html.setAttribute('data-theme', 'escuro');
       html.classList.remove('light-theme');

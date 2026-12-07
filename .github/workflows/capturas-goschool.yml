@@ -1,0 +1,91 @@
+name: Capturas reais do GoSchool
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: URL pública do GoSchool
+        required: true
+        default: https://goschool-7jgf.onrender.com
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Capturar telas públicas
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          mkdir -p artifacts/goschool
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
+
+          const target = process.env.TARGET_URL;
+          if (!target || !/^https:\/\//i.test(target)) {
+            throw new Error('Informe uma URL HTTPS pública válida.');
+          }
+
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const desktop = await browser.newPage({
+              viewport: { width: 1440, height: 1000 },
+              deviceScaleFactor: 1
+            });
+            const response = await desktop.goto(target, {
+              waitUntil: 'domcontentloaded',
+              timeout: 90000
+            });
+            await desktop.waitForTimeout(7000);
+            await desktop.screenshot({
+              path: 'artifacts/goschool/goschool-desktop.png',
+              fullPage: true,
+              animations: 'disabled'
+            });
+            console.log(`Desktop: HTTP ${response?.status() ?? 'sem resposta'} — ${desktop.url()}`);
+
+            const mobile = await browser.newPage({
+              viewport: { width: 390, height: 844 },
+              deviceScaleFactor: 1,
+              isMobile: true,
+              hasTouch: true
+            });
+            const mobileResponse = await mobile.goto(target, {
+              waitUntil: 'domcontentloaded',
+              timeout: 90000
+            });
+            await mobile.waitForTimeout(5000);
+            await mobile.screenshot({
+              path: 'artifacts/goschool/goschool-mobile.png',
+              fullPage: true,
+              animations: 'disabled'
+            });
+            console.log(`Mobile: HTTP ${mobileResponse?.status() ?? 'sem resposta'} — ${mobile.url()}`);
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Disponibilizar capturas
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-reais-goschool
+          path: artifacts/goschool/*.png
+          if-no-files-found: error
+          retention-days: 14

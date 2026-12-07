@@ -275,20 +275,27 @@
                 <div class="tables-grid">
                     <!-- Ingredientes mais desperdiçados -->
                     <article class="table-card">
-                        <header class="table-header">
+                        <header class="table-header table-header--filter">
                             <h3 class="table-title">Ingredientes mais desperdiçados</h3>
-                            </header>
+                            <label class="meal-filter">
+                                <span>Refeição</span>
+                                <select id="filtro-refeicao-ingredientes" aria-label="Filtrar ingredientes por refeição">
+                                    <option value="">Todas</option>
+                                </select>
+                            </label>
+                        </header>
                         <div class="table-responsive">
                             <table class="data-table" id="table-ingredientes">
                                 <thead>
                                     <tr>
                                         <th scope="col">Ingrediente</th>
-                                        <th scope="col">Kg</th>
+                                        <th scope="col">Refeição</th>
+                                        <th scope="col">Kg descartados</th>
                                         <th scope="col">%</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbody-ingredientes">
-                                    <tr><td colspan="3" class="table-loading">Carregando...</td></tr>
+                                    <tr><td colspan="4" class="table-loading">Carregando...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -769,21 +776,52 @@
             `).join('');
         }
 
+        let ingredientesDashboard = [];
+
         function atualizarTabelas(tabelas) {
+            ingredientesDashboard = Array.isArray(tabelas?.ingredientes) ? tabelas.ingredientes : [];
+            const filtro = document.getElementById('filtro-refeicao-ingredientes');
+            const selecaoAtual = filtro?.value || '';
+            if (filtro) {
+                const refeicoes = [...new Set(ingredientesDashboard.map(item => item.refeicao).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+                filtro.innerHTML = '<option value="">Todas</option>' + refeicoes
+                    .map(refeicao => `<option value="${escapeHtml(refeicao)}">${escapeHtml(refeicao)}</option>`).join('');
+                filtro.value = refeicoes.includes(selecaoAtual) ? selecaoAtual : '';
+            }
+            renderizarTabelaIngredientes();
+        }
+
+        function renderizarTabelaIngredientes() {
             const tbody = document.getElementById('tbody-ingredientes');
-            if (!tabelas?.ingredientes || tabelas.ingredientes.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" class="table-empty">Nenhum dado disponível</td></tr>';
+            const refeicaoSelecionada = document.getElementById('filtro-refeicao-ingredientes')?.value || '';
+            const itens = ingredientesDashboard
+                .filter(item => !refeicaoSelecionada || item.refeicao === refeicaoSelecionada)
+                .sort((a, b) => Number(b.kg) - Number(a.kg));
+
+            if (!itens.length) {
+                const mensagem = ingredientesDashboard.length
+                    ? 'Nenhum ingrediente registrado para esta refeição.'
+                    : 'Importe uma planilha com a coluna ingrediente para gerar o ranking.';
+                tbody.innerHTML = `<tr><td colspan="4" class="table-empty">${mensagem}</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = tabelas.ingredientes.map(item => `
-                <tr>
-                    <td>${escapeHtml(item.nome)}</td>
-                    <td>${item.kg} kg</td>
-                    <td>${item.percentual}%</td>
-                </tr>
-            `).join('');
+            const total = itens.reduce((soma, item) => soma + Number(item.kg || 0), 0);
+            tbody.innerHTML = itens.map(item => {
+                const percentual = total ? (Number(item.kg || 0) / total * 100) : 0;
+                return `
+                    <tr>
+                        <td>${escapeHtml(item.nome)}</td>
+                        <td>${escapeHtml(item.refeicao)}</td>
+                        <td>${Number(item.kg).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} kg</td>
+                        <td>${percentual.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</td>
+                    </tr>
+                `;
+            }).join('');
         }
+
+        document.getElementById('filtro-refeicao-ingredientes')?.addEventListener('change', renderizarTabelaIngredientes);
 
         function atualizarResumo(resumo) {
             document.getElementById('resumo-maior').textContent = resumo?.maiorDesperdicio || '--';

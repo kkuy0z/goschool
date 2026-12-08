@@ -295,12 +295,19 @@ function renderDailyMenu(cardapio) {
             `;
         }
 
-        const imageUrl = meal.imagem || '/inicio.jpeg';
+        const imageHtml = meal.imagem
+            ? `<img src="${escapeHtml(meal.imagem)}" alt="${escapeHtml(meal.nome || 'Refeição')}" loading="lazy">`
+            : `<div class="meal-image-placeholder" role="img" aria-label="Imagem não informada para esta refeição">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 3v7a4 4 0 0 0 8 0V3M7 3v18M17 3v18M17 3c2 2 4 4 4 7v2h-4"></path>
+                </svg>
+                <span>Imagem não disponível</span>
+            </div>`;
 
         return `
             <article class="meal-card ${hasAlertaAlergia && isAluno ? 'meal-card--alert' : ''}" role="listitem">
                 <div class="meal-card-image">
-                    <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(meal.nome || 'Refeição')}" loading="lazy">
+                    ${imageHtml}
                     ${hasAlertaAlergia && isAluno ? `
                         <span class="meal-card-badge alert-badge" aria-label="Alerta de alergia">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

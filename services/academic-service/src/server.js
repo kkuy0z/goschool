@@ -15,6 +15,33 @@ const PORT=Number(process.env.ACADEMIC_PORT || 4007);
 const JWT_SECRET=process.env.JWT_SECRET;
 const COOKIE_NAME="goschool_session";
 const pool=createMySqlPool({ connectionLimit: 10 })
+const noticeAttachmentTypes = {".pdf":["application/pdf"],".png":["image/png"],".jpg":["image/jpeg"],".jpeg":["image/jpeg"],".webp":["image/webp"],".txt":["text/plain"],".docx":["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],".xlsx":["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],".pptx":["application/vnd.openxmlformats-officedocument.presentationml.presentation"]};
+const uploadNoticeAttachments = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 5 },
+  fileFilter: (_req, file, callback) => {
+    const extension = path.extname(file.originalname || "").toLowerCase();
+    const mimeTypes = noticeAttachmentTypes[extension];
+    if (!mimeTypes || !mimeTypes.includes(file.mimetype)) {
+      return callback(new Error("Formato não permitido. Use PDF, imagens, TXT, DOCX, XLSX ou PPTX."));
+    }
+    return callback(null, true);
+  },
+}).array("anexos", 5);
+
+function handleNoticeAttachments(req, res, next) {
+  uploadNoticeAttachments(req, res, (error) => {
+    if (!error) return next();
+    const message = error.code === "LIMIT_FILE_SIZE"
+      ? "Cada anexo pode ter no máximo 10 MB."
+      : error.code === "LIMIT_FILE_COUNT"
+        ? "Envie no máximo 5 anexos por aviso."
+        : error.message || "Não foi possível receber os anexos.";
+    return res.status(400).json({ sucesso: false, erro: message });
+  });
+}
+
+
 const generalLimiter=rateLimit({windowMs:60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Muitas requisições. Aguarde um instante."}});
 const heavyWriteLimiter=rateLimit({windowMs:60*1000,max:15,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Limite atingido. Aguarde 1 minuto."}});
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
@@ -1729,7 +1756,15 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
       [aluno.id,anoLetivo],
     );
     const [avisos]=await conn.execute(
-      "SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,u.nome AS professor FROM academico_notificacoes n LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100",
+      `SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,
+        u.nome AS professor,
+        (SELECT a.id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) AS aviso_id,
+        (SELECT JSON_ARRAYAGG(JSON_OBJECT('id',an.id,'nome',an.nome_arquivo,'mimeType',an.mime_type,'tamanho',an.tamanho_bytes))
+         FROM academico_aviso_anexos an
+         WHERE an.aviso_id=(SELECT a2.id FROM academico_avisos a2 WHERE CONCAT('aviso:',a2.id)=n.chave_evento LIMIT 1)) AS anexos
+       FROM academico_notificacoes n
+       LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1)
+       WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100`,
       [aluno.id],
     );
     return res.json({
@@ -1742,7 +1777,7 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
   } finally { conn.release(); }
 });
 
-app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
+app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachments, async (req, res) => {
   const b = req.body || {};
   const turmaId =
     b.turmaId == null || b.turmaId === "" ? null : Number(b.turmaId);
@@ -1835,6 +1870,13 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
       "INSERT INTO academico_avisos(professor_id,turma_id,aluno_id,disciplina,titulo,mensagem,importante) VALUES(?,?,?,?,?,?,1)",
       [req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
     );
+    for (const file of req.files || []) {
+      const safeName = path.basename(file.originalname || "anexo").replace(/[\r\n"]/g, "_").slice(0, 240) || "anexo";
+      await conn.execute(
+        "INSERT INTO academico_aviso_anexos(aviso_id,nome_arquivo,mime_type,tamanho_bytes,conteudo) VALUES(?,?,?,?,?)",
+        [created.insertId, safeName, file.mimetype, file.size, file.buffer],
+      );
+    }
     for (const student of students) {
       const avisoChave = "aviso:" + created.insertId;
       const [createdNotification] = await conn.execute(
@@ -1881,6 +1923,47 @@ app.post("/api/academico/avisos", requireAcademicTeacher, async (req, res) => {
       .json({ sucesso: false, erro: "Não foi possível publicar o aviso." });
   } finally {
     conn.release();
+  }
+});
+
+
+app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", async (req, res) => {
+  const avisoId = Number(req.params.avisoId);
+  const anexoId = Number(req.params.anexoId);
+  if (!Number.isSafeInteger(avisoId) || avisoId <= 0 || !Number.isSafeInteger(anexoId) || anexoId <= 0)
+    return res.status(400).json({ sucesso: false, erro: "Anexo inválido." });
+  try {
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET || "", { issuer: "goschool-auth" });
+    const [users] = await pool.execute("SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
+    const user = users[0];
+    if (!user || !user.ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
+    const [rows] = await pool.execute(
+      `SELECT an.nome_arquivo,an.mime_type,an.conteudo,a.professor_id
+       FROM academico_aviso_anexos an
+       INNER JOIN academico_avisos a ON a.id=an.aviso_id
+       WHERE an.id=? AND a.id=? LIMIT 1`,
+      [anexoId, avisoId],
+    );
+    const attachment = rows[0];
+    if (!attachment) return res.status(404).json({ sucesso: false, erro: "Anexo não encontrado." });
+    let allowed = user.tipo === "professor" && Number(attachment.professor_id) === Number(user.id);
+    if (user.tipo === "aluno") {
+      const [access] = await pool.execute(
+        "SELECT 1 FROM academico_notificacoes WHERE aluno_id=? AND chave_evento=? LIMIT 1",
+        [user.id, "aviso:" + avisoId],
+      );
+      allowed = access.length > 0;
+    }
+    if (!allowed) return res.status(403).json({ sucesso: false, erro: "Você não tem acesso a este anexo." });
+    const filename = String(attachment.nome_arquivo || "anexo").replace(/[\r\n"]/g, "_");
+    res.setHeader("Content-Type", attachment.mime_type || "application/octet-stream");
+    res.setHeader("Content-Length", attachment.conteudo.length);
+    res.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(filename));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.send(attachment.conteudo);
+  } catch {
+    return res.status(401).json({ sucesso: false, erro: "Faça login para acessar o anexo." });
   }
 });
 

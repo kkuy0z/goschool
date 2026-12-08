@@ -356,7 +356,15 @@ html[data-theme="escuro"] button[type="submit"] {
             maxlength="4000"
             required
           ></textarea></label
-        ><button type="submit">Publicar aviso</button>
+        >
+        <label style="margin-top:12px">
+          Anexos
+          <input id="noticeAttachments" type="file" multiple
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx,.pptx" />
+          <span class="muted">Até 5 arquivos, máximo de 10 MB cada. Formatos: PDF, PNG, JPG, WEBP, TXT, DOCX, XLSX e PPTX.</span>
+        </label>
+        <p id="noticeAttachmentList" class="muted" aria-live="polite">Nenhum arquivo selecionado.</p>
+        <button type="submit">Publicar aviso</button>
         <p id="noticeMsg" role="status"></p>
       </form>
       </div>
@@ -588,33 +596,54 @@ html[data-theme="escuro"] button[type="submit"] {
           $("recoveryMsg").textContent = error.message;
         }
       });
+      $("noticeAttachments").addEventListener("change", () => {
+        const files = [...$("noticeAttachments").files];
+        if (!files.length) {
+          $("noticeAttachmentList").textContent = "Nenhum arquivo selecionado.";
+          return;
+        }
+        $("noticeAttachmentList").textContent = files.map(file =>
+          file.name + " (" + (file.size / 1024 / 1024).toFixed(2) + " MB)"
+        ).join(" • ");
+      });
       $("noticeForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        $("noticeMsg").textContent = "Publicando…";
         const target = $("noticeTarget").value;
-        const body = {
-          disciplina: $("noticeDisc").value,
-          titulo: $("noticeTitle").value,
-          mensagem: $("noticeMessage").value,
-        };
-        if (target === "turma") body.turmaId = $("turma").value;
-        else {
-          if (!$("noticeAluno").value) {
-            $("noticeMsg").textContent = "Selecione o aluno que receberá o aviso.";
-            return;
-          }
-          body.alunoId = $("noticeAluno").value;
+        const files = [...$("noticeAttachments").files];
+        if (files.length > 5) {
+          $("noticeMsg").textContent = "Envie no máximo 5 anexos por aviso.";
+          return;
         }
+        if (files.some(file => file.size > 10 * 1024 * 1024)) {
+          $("noticeMsg").textContent = "Cada anexo pode ter no máximo 10 MB.";
+          return;
+        }
+        if (target === "turma" && !$("turma").value) {
+          $("noticeMsg").textContent = "Selecione uma turma.";
+          return;
+        }
+        if (target === "aluno" && !$("noticeAluno").value) {
+          $("noticeMsg").textContent = "Selecione o aluno que receberá o aviso.";
+          return;
+        }
+        $("noticeMsg").textContent = "Publicando aviso" + (files.length ? " e enviando anexos…" : "…");
+        const body = new FormData();
+        body.append("disciplina", $("noticeDisc").value.trim());
+        body.append("titulo", $("noticeTitle").value.trim());
+        body.append("mensagem", $("noticeMessage").value.trim());
+        if (target === "turma") body.append("turmaId", $("turma").value);
+        else body.append("alunoId", $("noticeAluno").value);
+        files.forEach(file => body.append("anexos", file, file.name));
         try {
           const d = await jsonCall("/api/academico/avisos", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
+            body,
           });
           $("noticeMsg").textContent =
-            d.mensagem + " Destinatários: " + d.destinatarios + ".";
+            d.mensagem + " Destinatários: " + d.destinatarios + ". Anexos: " + files.length + ".";
           e.target.reset();
           syncNoticeStudentField();
+          $("noticeAttachmentList").textContent = "Nenhum arquivo selecionado.";
         } catch (x) {
           $("noticeMsg").textContent = x.message;
         }

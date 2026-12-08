@@ -25,6 +25,7 @@ const migrations = [
   "database/mysql/migration-academico-v25.sql",
   "database/mysql/migration-academico-v26.sql",
   "database/mysql/migration-academico-notificacoes-faltas.sql",
+  "database/mysql/migration-academico-aviso-anexos.sql",
   "database/mysql/migration-ded-importacoes.sql",
   "database/mysql/migration-notificacoes.sql",
   "database/mysql/migration-notificacoes-push.sql",

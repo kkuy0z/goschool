@@ -377,6 +377,18 @@
             dataPublicacao ? 'Publicado em ' + dataPublicacao : ''
           ].filter(Boolean).join(' • ');
           row.append(title, body, metadata);
+          let attachments = item.anexos || [];
+          if (typeof attachments === "string") {
+            try { attachments = JSON.parse(attachments); } catch { attachments = []; }
+          }
+          if (Array.isArray(attachments)) attachments.forEach(anexo => {
+            const link = document.createElement("a");
+            link.href = "/api/academico/avisos/" + encodeURIComponent(item.aviso_id) + "/anexos/" + encodeURIComponent(anexo.id);
+            link.textContent = "📎 " + anexo.nome + " (" + (Number(anexo.tamanho || 0) / 1024 / 1024).toFixed(2) + " MB)";
+            link.style.cssText = "display:block;margin:8px 0;color:var(--gs-primary,#087fae);font-weight:600;text-decoration:underline";
+            link.setAttribute("download", anexo.nome || "anexo");
+            row.append(link);
+          });
           if (!item.lida_em) {
             const button = document.createElement('button');
             button.type = 'button';

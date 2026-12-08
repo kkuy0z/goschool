@@ -483,9 +483,19 @@ function renderWeeklyMenu(cardapioSemanal) {
                 `;
             }
 
+            const weeklyImageHtml = meal.imagem
+                ? `<img class="weekly-meal-image" src="${escapeHtml(meal.imagem)}" alt="${escapeHtml(meal.nome || 'Refeição')}" loading="lazy">`
+                : `<div class="weekly-meal-image weekly-meal-image--placeholder" role="img" aria-label="Imagem não informada para esta refeição">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 3v7a4 4 0 0 0 8 0V3M7 3v18M17 3v18M17 3c2 2 4 4 4 7v2h-4"></path>
+                    </svg>
+                    <span>Imagem não disponível</span>
+                </div>`;
+
             html += `
                 <article class="weekly-meal-card ${hasAlertaAlergia && isAluno ? 'weekly-meal-card--alert' : ''}">
-                    <span class="weekly-meal-category ${meal.categoria}">${formatCategoria(meal.categoria)}</span>
+                    ${weeklyImageHtml}
+                    <span class="weekly-meal-category ${escapeHtml(meal.categoria || '')}">${formatCategoria(meal.categoria)}</span>
                     <h4 class="weekly-meal-name">${escapeHtml(meal.nome || 'Refeição')}</h4>
                     ${meal.descricao ? `<p class="weekly-meal-desc">${escapeHtml(meal.descricao)}</p>` : ''}
                     <div class="weekly-meal-meta">

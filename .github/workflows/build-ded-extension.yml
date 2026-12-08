@@ -1,0 +1,58 @@
+name: Build DED extension package
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "extension/ded-goschool/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Build clean extension folder and ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_DIR="GoSchool-Ded-Extension"
+          rm -rf "$PACKAGE_DIR"
+          mkdir -p "$PACKAGE_DIR"
+          cp extension/ded-goschool/manifest.json "$PACKAGE_DIR/manifest.json"
+          cp extension/ded-goschool/content.js "$PACKAGE_DIR/content.js"
+          cp extension/ded-goschool/README.md "$PACKAGE_DIR/README.md"
+
+          mkdir -p public/downloads/ded-goschool
+          cp "$PACKAGE_DIR/manifest.json" public/downloads/ded-goschool/manifest.json
+          cp "$PACKAGE_DIR/content.js" public/downloads/ded-goschool/content.js
+          cp "$PACKAGE_DIR/README.md" public/downloads/ded-goschool/README.md
+
+          rm -f public/downloads/goschool-extensao-ded.zip
+          zip -r -X public/downloads/goschool-extensao-ded.zip "$PACKAGE_DIR"
+          unzip -tq public/downloads/goschool-extensao-ded.zip
+          unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/manifest.json"
+          unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/content.js"
+          unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/README.md"
+
+      - name: Commit generated package
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/downloads/goschool-extensao-ded.zip public/downloads/ded-goschool
+          if git diff --cached --quiet; then
+            echo "Package is already up to date."
+            exit 0
+          fi
+          git commit -m "build(extension): regenerate installable DED ZIP"
+          git push origin HEAD:main

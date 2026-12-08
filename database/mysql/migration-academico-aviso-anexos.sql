@@ -1,3 +1,5 @@
+USE goschool;
+
 -- Anexos privados dos avisos acadêmicos.
 -- Os arquivos ficam no MySQL e só podem ser baixados por destinatários do aviso ou pelo professor autor.
 CREATE TABLE IF NOT EXISTS academico_aviso_anexos (

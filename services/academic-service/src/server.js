@@ -1439,7 +1439,7 @@ app.post(
       await enqueueOutboxEvent(conn, {
         chaveEvento: "academico.avaliacao:" + crypto.randomUUID(),
         tipoEvento: "academico.avaliacao.registrada",
-        payload: { alunoId, professorId: Number(req.sessionUser.id), disciplina, periodoLetivo: periodo, anoLetivo, mediaPeriodo: periodoAtual?.media ?? null },
+        payload: { escolaId:Number(req.school.id),alunoId, professorId: Number(req.sessionUser.id), disciplina, periodoLetivo: periodo, anoLetivo, mediaPeriodo: periodoAtual?.media ?? null },
       });
       await conn.commit();
       return res.status(201).json({
@@ -1622,7 +1622,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
     await enqueueOutboxEvent(conn,{
       chaveEvento:"academico.recuperacao:"+crypto.randomUUID(),
       tipoEvento:"academico.recuperacao.registrada",
-      payload:{alunoId,professorId:Number(req.sessionUser.id),disciplina,tipo,periodoLetivo:periodo,anoLetivo,nota},
+      payload:{escolaId:Number(req.school.id),alunoId,professorId:Number(req.sessionUser.id),disciplina,tipo,periodoLetivo:periodo,anoLetivo,nota},
     });
     await conn.commit();
     return res.status(201).json({sucesso:true,resultado:updated,mensagem:"Recuperação registrada e resultado recalculado."});

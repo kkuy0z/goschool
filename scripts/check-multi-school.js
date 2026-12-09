@@ -158,7 +158,7 @@ assert.match(users, /convite de aluno só pode ser aceito/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /IDENTIDADE_GLOBAL_PROTEGIDA/);
 assert.match(users, /SELECT eu\.usuario_id,eu\.papel,u\.nome,u\.email FROM escola_usuarios eu JOIN usuarios u/);
-assert.doesNotMatch(users, /UPDATE usuarios SET nome=\\?,email=\\? WHERE id=\\?/,
+assert.doesNotMatch(users, /UPDATE usuarios SET nome=\?,email=\? WHERE id=\?/,
   "A administração escolar não pode alterar a identidade global.");
 assert.match(e2e, /escola não pode alterar identidade global compartilhada/);
 assert.match(e2e, /teacherIdentityAfter\[0\]\.email/);

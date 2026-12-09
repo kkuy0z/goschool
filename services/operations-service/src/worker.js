@@ -32,7 +32,7 @@ async function processImport(message) {
   try {
     await conn.beginTransaction();
     const [imports] = await conn.execute(
-      "SELECT id,escola_id,tipo,status,payload_json FROM operacoes_importacoes WHERE id=? FOR UPDATE",
+      "SELECT id,escola_id,tipo,status,payload_json,criado_por FROM operacoes_importacoes WHERE id=? FOR UPDATE",
       [id],
     );
     const task = imports[0];
@@ -46,6 +46,16 @@ async function processImport(message) {
         (message.escolaId != null && Number(message.escolaId) !== escolaId)) {
       throw new Error("Contexto escolar da importação inválido.");
     }
+    const usuarioId=Number(message.usuarioId);
+    if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0 ||
+        Number(task.criado_por) !== usuarioId) {
+      throw new Error("O usuário do evento não corresponde ao criador da importação.");
+    }
+    const [memberships] = await conn.execute(
+      "SELECT 1 FROM escola_usuarios WHERE escola_id=? AND usuario_id=? AND papel='admin_escolar' AND status='ativo' LIMIT 1",
+      [escolaId,usuarioId],
+    );
+    if (!memberships.length) throw new Error("O criador não possui acesso administrativo ativo nesta escola.");
 
     const payload = typeof task.payload_json === "string"
       ? JSON.parse(task.payload_json)

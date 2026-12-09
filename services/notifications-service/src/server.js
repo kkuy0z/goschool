@@ -71,7 +71,7 @@ async function requireSessionUser(req, res, next) {
     }
 
     const [rows] = await pool.execute(
-      `SELECT u.id,u.nome,u.email,u.tipo,u.ativo,e.id AS escola_id,e.slug
+      `SELECT u.id,u.nome,u.email,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
        FROM usuarios u
        JOIN escola_usuarios eu ON eu.usuario_id=u.id
        JOIN escolas e ON e.id=eu.escola_id

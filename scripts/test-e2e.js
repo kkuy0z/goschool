@@ -988,6 +988,13 @@ async function cleanup() {
       await db.execute("DELETE FROM estoque_movimentos WHERE escola_id=1 AND item_id IN (SELECT id FROM estoque_itens WHERE escola_id=1 AND nome LIKE 'Item CI E2E %')");
       await db.execute("DELETE FROM estoque_itens WHERE escola_id=1 AND nome LIKE 'Item CI E2E %'");
       await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);
+      const auditedUserIds=[admin?.id||0,teacher?.id||0,student?.id||0,...temporaryUserIds];
+      if (auditedUserIds.some(id=>id>0)) {
+        await db.execute(
+          "DELETE FROM escola_auditoria WHERE escola_id=1 AND usuario_id IN ("+auditedUserIds.map(()=>"?").join(",")+")",
+          auditedUserIds,
+        );
+      }
       if (student?.id) {
         await db.execute("DELETE FROM privacidade_expurgos WHERE usuario_id=?", [student.id]);
         await db.execute("DELETE FROM privacidade_solicitacoes WHERE escola_id=1 AND usuario_id=?", [student.id]);

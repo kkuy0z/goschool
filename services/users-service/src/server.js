@@ -897,7 +897,14 @@ app.get("/api/escolas/minhas", requireSession, async (req, res) => {
     );
     return res.json({
       sucesso: true,
-      escolas: rows.map((row) => ({ ...row, id: Number(row.id), licenca_valida: Boolean(row.licenca_valida) })),
+      escolas: rows.map((row) => ({
+        ...row,
+        id: Number(row.id),
+        licenca_valida: Boolean(row.licenca_valida),
+        disponivel_operacional:
+          row.slug === "escola-estadual-newton-amaral" ||
+          process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY === "true",
+      })),
     });
   } catch (error) {
     console.error("[escolas] vínculos:", error.message);

@@ -211,6 +211,7 @@ app.get("/api/admin/usuarios", requireAdmin, async (req, res) => {
          nome,
          email,
          eu.papel AS role,
+         eu.status AS vinculo_status,
          u.ativo,
          (SELECT eut.turma_id FROM escola_usuario_turmas eut
           WHERE eut.escola_id=eu.escola_id AND eut.usuario_id=u.id
@@ -233,8 +234,8 @@ app.get("/api/admin/usuarios", requireAdmin, async (req, res) => {
         id: usuario.id,
         nome: usuario.nome,
         email: usuario.email,
-        role: usuario.role,
-        ativo: Boolean(usuario.ativo),
+        role: usuario.role === "admin_escolar" ? "adm" : usuario.role,
+        ativo: Boolean(usuario.ativo) && usuario.vinculo_status === "ativo",
         turma_id: usuario.turma_id,
         turma: usuario.turma,
         ultimo_acesso: usuario.ultimo_acesso,
@@ -262,7 +263,7 @@ app.get("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
 
   try {
     const [rows] = await pool.execute(
-      `SELECT u.id,u.nome,u.email,eu.papel AS tipo,u.ativo,
+      `SELECT u.id,u.nome,u.email,eu.papel AS tipo,eu.status AS vinculo_status,u.ativo,
          (SELECT eut.turma_id FROM escola_usuario_turmas eut
           WHERE eut.escola_id=eu.escola_id AND eut.usuario_id=u.id
           ORDER BY eut.turma_id LIMIT 1) AS turma_id
@@ -287,8 +288,8 @@ app.get("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
         id: usuario.id,
         nome: usuario.nome,
         email: usuario.email,
-        tipo: usuario.tipo,
-        ativo: Boolean(usuario.ativo),
+        tipo: usuario.tipo === "admin_escolar" ? "adm" : usuario.tipo,
+        ativo: Boolean(usuario.ativo) && usuario.vinculo_status === "ativo",
         turma_id: usuario.turma_id,
       },
     });

@@ -462,6 +462,14 @@ async function testAuthAndUsers() {
   const usersList = await api("GET", "/api/admin/usuarios", admin);
   expectStatus(usersList, 200, "Usuários: listar cadastros");
   assert.ok(usersList.data.usuarios.some((item) => item.email === testEmail));
+  const updateCreatedUser = await api("PATCH","/api/admin/usuarios/"+newUserRows[0].id,admin,{
+    nome:"Aluno temporário E2E",
+    email:testEmail,
+    tipo:"aluno",
+    turma_id:turmaId,
+    ativo:true,
+  });
+  expectStatus(updateCreatedUser,200,"Usuários: atualizar vínculo sem alterar identidade global");
   const deleteUser = await api("DELETE", "/api/admin/usuarios/" + newUserRows[0].id, admin, {});
   expectStatus(deleteUser, 200, "Usuários: excluir cadastro temporário");
 

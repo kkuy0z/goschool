@@ -9,6 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const migration = read("database/mysql/migration-multi-escolas-v1.sql");
 const bootstrap = read("scripts/test-db-bootstrap.js");
 const users = read("services/users-service/src/server.js");
+const auth = read("services/auth-service/src/server.js");
 const gateway = read("services/gateway/src/server.js");
 
 const requiredTables = [
@@ -57,6 +58,10 @@ for (const route of [
 assert.match(users, /goschool_active_school/);
 assert.match(users, /createHash\("sha256"\)/);
 assert.match(users, /administradores_plataforma/);
+assert.match(users, /GOSCHOOL_MULTI_TENANT_MODULES_READY/);
+assert.match(auth, /goschool-school-context/);
+assert.match(auth, /escola-estadual-newton-amaral/);
+assert.match(auth, /GOSCHOOL_MULTI_TENANT_MODULES_READY/);
 assert.match(gateway, /pathname\.startsWith\("\/api\/escolas\/"\)/);
 assert.match(gateway, /pathname\.startsWith\("\/api\/admin\/escolas\/"\)/);
 

@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const migration = read("database/mysql/migration-multi-escolas-v1.sql");
 const bootstrap = read("scripts/test-db-bootstrap.js");
+const preflight = read("scripts/check-multi-school-preflight.js");
+const packageJson = JSON.parse(read("package.json"));
 const e2e = read("scripts/test-e2e.js");
 const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
 const academic = read("services/academic-service/src/server.js");
@@ -91,6 +93,15 @@ assert.match(migrationV2, /information_schema\.columns[\s\S]+column_name = 'turm
 assert.match(migrationV2, /CREATE TABLE IF NOT EXISTS escola_usuario_turmas/);
 assert.match(bootstrap, /endsWith\("_test"\)/);
 assert.match(bootstrap, /127\.0\.0\.1.*localhost.*::1/);
+assert.match(preflight, /START TRANSACTION READ ONLY/);
+assert.match(preflight, /ROLLBACK/);
+assert.match(preflight, /connection\.commit\(\)/);
+assert.match(preflight, /information_schema\.KEY_COLUMN_USAGE/);
+assert.match(preflight, /LEFT JOIN escolas e ON e\.id=t\.escola_id/);
+assert.match(preflight, /escola_usuario_turmas eut LEFT JOIN escola_usuarios/);
+assert.match(preflight, /escola-estadual-newton-amaral/);
+assert.match(preflight, /Nenhum dado foi alterado/);
+assert.equal(packageJson.scripts["check:multi-school:preflight"], "node scripts/check-multi-school-preflight.js --read-only");
 
 for (const route of [
   "/api/escolas/minhas",

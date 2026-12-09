@@ -1197,7 +1197,7 @@ app.get("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async 
     return res.status(400).json({ sucesso: false, erro: "Aluno inválido." });
   try {
     const [alunos] = await pool.execute(
-      "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+      "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.id=? AND u.ativo=1 LIMIT 1",
       [req.school.id, alunoId],
     );
     if (!alunos.length) return res.status(404).json({ sucesso: false, erro: "Aluno não encontrado." });
@@ -1223,7 +1223,7 @@ app.put("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async 
   try {
     await conn.beginTransaction();
     const [alunos] = await conn.execute(
-      "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 FOR UPDATE",
+      "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.id=? AND u.ativo=1 FOR UPDATE",
       [req.school.id, alunoId],
     );
     if (!alunos.length) {

@@ -215,37 +215,64 @@ function normalizarRefeicao(row) {
 
 async function autenticarCardapio(req, res, next) {
   try {
-    if (!JWT_SECRET)
-      return res.status(503).json({ erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
+    if (!req.cookies[COOKIE_NAME]) {
+      return res.status(401).json({ sucesso: false, erro: "Faça login para acessar o cardápio." });
+    }
+    if (!JWT_SECRET) {
+      return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
+    }
+    const claims = jwt.verify(req.cookies[COOKIE_NAME], JWT_SECRET, {
       issuer: "goschool-auth",
     });
+    const schoolClaims = jwt.verify(
+      req.cookies.goschool_active_school || "",
+      JWT_SECRET,
+      { issuer: "goschool-school-context" },
+    );
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
+      return res.status(403).json({ sucesso: false, codigo: "CONTEXTO_ESCOLA_INVALIDO", erro: "Selecione novamente a escola." });
+    }
     const [rows] = await pool.execute(
-      "SELECT id, tipo, ativo FROM usuarios WHERE id = ? LIMIT 1",
-      [claims.sub],
+      \`SELECT u.id,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
+       FROM usuarios u
+       JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       JOIN escolas e ON e.id=eu.escola_id
+       JOIN licencas_escola l ON l.escola_id=e.id
+       WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo'
+         AND e.status='ativa' AND l.status IN ('avaliacao','ativa')
+         AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+       ORDER BY l.id DESC LIMIT 1\`,
+      [claims.sub, Number(schoolClaims.escolaId)],
     );
     const user = rows[0];
-    if (!user || !user.ativo)
-      return res
-        .status(401)
-        .json({ erro: "Sessão inválida ou conta inativa." });
-    req.cardapioUser = user;
+    if (!user || !user.ativo) {
+      return res.status(401).json({ sucesso: false, erro: "Sessão inválida ou vínculo escolar inativo." });
+    }
+    if (user.slug !== "escola-estadual-newton-amaral" &&
+        process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+      return res.status(503).json({ sucesso: false, codigo: "MODULOS_AINDA_NAO_MULTI_TENANT", erro: "O cardápio desta escola ainda não foi liberado." });
+    }
+    req.cardapioUser = { id: Number(user.id), tipo: user.tipo, papel: user.papel };
+    req.school = { id: Number(user.escola_id), slug: user.slug };
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ erro: "Faça login para acessar o cardápio." });
+  } catch (error) {
+    const invalidToken = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    return res.status(invalidToken ? 403 : 503).json({
+      sucesso: false,
+      erro: invalidToken ? "Faça login e selecione uma escola ativa." : "Não foi possível validar o vínculo escolar.",
+    });
   }
 }
 
 function exigirAdminCardapio(req, res, next) {
-  if (req.cardapioUser?.tipo !== "adm")
-    return res
-      .status(403)
-      .json({ erro: "Apenas administradores podem alterar o cardápio." });
+  if (req.cardapioUser?.papel !== "admin_escolar") {
+    return res.status(403).json({
+      sucesso: false,
+      erro: "Apenas a administração desta escola pode alterar o cardápio.",
+    });
+  }
   return next();
 }
-
 function validarDadosRefeicao(body) {
   const nome = String(body?.nome || "").trim();
   const categoria = String(body?.categoria || "").trim();

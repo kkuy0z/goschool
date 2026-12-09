@@ -33,7 +33,7 @@
     "test:e2e": "node scripts/test-e2e.js",
     "worker:operations": "npm run worker --workspace=operations-service",
     "test:groups": "node scripts/test-groups.js",
-    "check:multi-school": "node scripts/check-multi-school.js",
+    "check:multi-school": "node scripts/check-multi-school.js && node scripts/test-multi-school-v3.js",
     "check:multi-school:preflight": "node scripts/check-multi-school-preflight.js --read-only"
   },
   "devDependencies": {

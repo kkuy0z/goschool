@@ -152,7 +152,7 @@ tbody tr:hover{background:var(--rv-soft)}
 <section class="panel" id="dedExtensionPanel">
  <h2>Extensão GoSchool para DED</h2>
  <p class="muted">Conecte a extensão uma vez. As capturas recebidas ficam pendentes e só entram no histórico acadêmico depois da sua revisão e confirmação nesta página.</p>
- <p><button type="button" id="dedPairButton">Gerar código de conexão</button> <button type="button" id="dedRefreshCaptures" class="btn-secondary">Atualizar capturas</button></p>
+ <p><button type="button" id="dedPairButton">Gerar código de conexão</button> <button type="button" id="dedRefreshCaptures" class="btn-secondary">Atualizar capturas</button> <button type="button" id="dedRevokeButton" class="btn-secondary">Revogar conexão da extensão</button></p>
  <p id="dedPairStatus" class="status" role="status"></p>
  <div id="dedPairCodeWrap" hidden><strong>Código temporário (válido por 5 minutos e usado uma única vez):</strong><p><code id="dedPairCode" style="display:inline-block;overflow-wrap:anywhere"></code></p><button type="button" id="dedCopyPairCode" class="btn-secondary">Copiar código</button><p class="muted">Abra a extensão GoSchool no navegador, informe o endereço do GoSchool e cole este código. Não compartilhe o código.</p></div>
  <h3>Capturas aguardando revisão</h3><div id="dedCapturesList" class="muted" aria-live="polite">Carregando…</div>
@@ -210,7 +210,18 @@ tbody tr:hover{background:var(--rv-soft)}
  $("dedPairButton").addEventListener("click",gerarCodigoExtensao);
  $("dedCopyPairCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("dedPairCode").textContent);$("dedPairStatus").textContent="Código copiado.";}catch{$("dedPairStatus").textContent="Não foi possível copiar automaticamente. Selecione e copie o código.";}});
  $("dedRefreshCaptures").addEventListener("click",carregarCapturasExtensao);
+ $("dedRevokeButton").addEventListener("click",revogarExtensao);
  await Promise.all([carregarTurmas(),carregarCapturasExtensao()]);
+ async function revogarExtensao(){
+  if(!window.confirm("Revogar todos os tokens ativos da extensão nesta escola? A extensão precisará ser pareada novamente."))return;
+  $("dedRevokeButton").disabled=true;
+  try{
+   const response=await Auth.apiCall("/api/ded/extensao/revogar",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+   const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível revogar a conexão.");
+   $("dedPairStatus").textContent=data.revogados+" conexão(ões) revogada(s).";
+  }catch(error){$("dedPairStatus").textContent=error.message;}
+  finally{$("dedRevokeButton").disabled=false;}
+ }
  async function gerarCodigoExtensao(){
   $("dedPairButton").disabled=true;$("dedPairStatus").textContent="Gerando código temporário…";
   try{

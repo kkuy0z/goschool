@@ -27,17 +27,24 @@ async function processImport(message) {
   const id = Number(message.importacaoId);
   if (!Number.isSafeInteger(id) || id <= 0) return { terminal: true };
 
+  let escolaId = Number(message.escolaId) || null;
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
     const [imports] = await conn.execute(
-      "SELECT id,tipo,status,payload_json FROM operacoes_importacoes WHERE id=? FOR UPDATE",
+      "SELECT id,escola_id,tipo,status,payload_json FROM operacoes_importacoes WHERE id=? FOR UPDATE",
       [id],
     );
     const task = imports[0];
     if (!task || task.status === "concluida" || task.status === "falhou") {
       await conn.commit();
       return { terminal: true };
+    }
+
+    escolaId = Number(task.escola_id);
+    if (!Number.isSafeInteger(escolaId) || escolaId <= 0 ||
+        (message.escolaId != null && Number(message.escolaId) !== escolaId)) {
+      throw new Error("Contexto escolar da importação inválido.");
     }
 
     const payload = typeof task.payload_json === "string"
@@ -48,22 +55,22 @@ async function processImport(message) {
     }
 
     await conn.execute(
-      "UPDATE operacoes_importacoes SET status='processando',tentativas=tentativas+1,erros=NULL WHERE id=?",
-      [id],
+      "UPDATE operacoes_importacoes SET status='processando',tentativas=tentativas+1,erros=NULL WHERE id=? AND escola_id=?",
+      [id, escolaId],
     );
 
     if (task.tipo === "desperdicio") {
       for (const row of payload) {
         await conn.execute(
-          "INSERT INTO desperdicio_registros(data_ref,refeicao,ingrediente,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?,?)",
-          [row.data, row.refeicao, row.ingrediente || null, row.preparado, row.descartado, message.usuarioId],
+          "INSERT INTO desperdicio_registros(escola_id,data_ref,refeicao,ingrediente,alimentos_preparados_kg,alimentos_descartados_kg,criado_por) VALUES(?,?,?,?,?,?,?)",
+          [escolaId, row.data, row.refeicao, row.ingrediente || null, row.preparado, row.descartado, message.usuarioId],
         );
       }
     } else if (task.tipo === "estoque") {
       for (const row of payload) {
         const [items] = await conn.execute(
-          "SELECT id,unidade,estoque_atual FROM estoque_itens WHERE LOWER(nome)=LOWER(?) AND ativo=1 LIMIT 1 FOR UPDATE",
-          [row.item],
+          "SELECT id,unidade,estoque_atual FROM estoque_itens WHERE escola_id=? AND LOWER(nome)=LOWER(?) AND ativo=1 LIMIT 1 FOR UPDATE",
+          [escolaId, row.item],
         );
         const item = items[0];
         if (!item) throw new Error("Insumo não encontrado ou inativo: " + row.item);
@@ -73,10 +80,10 @@ async function processImport(message) {
         const delta = row.tipo === "entrada" ? row.quantidade : -row.quantidade;
         const saldo = Number(item.estoque_atual) + delta;
         if (saldo < 0) throw new Error("Saldo insuficiente para " + row.item + ". A importação inteira foi revertida.");
-        await conn.execute("UPDATE estoque_itens SET estoque_atual=? WHERE id=?", [saldo, item.id]);
+        await conn.execute("UPDATE estoque_itens SET estoque_atual=? WHERE id=? AND escola_id=?", [saldo, item.id, escolaId]);
         await conn.execute(
-          "INSERT INTO estoque_movimentos(item_id,tipo,quantidade,motivo,criado_por,data_movimentacao) VALUES(?,?,?,?,?,?)",
-          [item.id, row.tipo, row.quantidade, row.justificativa || null, message.usuarioId, row.data + " 12:00:00"],
+          "INSERT INTO estoque_movimentos(escola_id,item_id,tipo,quantidade,motivo,criado_por,data_movimentacao) VALUES(?,?,?,?,?,?,?)",
+          [escolaId, item.id, row.tipo, row.quantidade, row.justificativa || null, message.usuarioId, row.data + " 12:00:00"],
         );
       }
     } else {
@@ -84,8 +91,8 @@ async function processImport(message) {
     }
 
     await conn.execute(
-      "UPDATE operacoes_importacoes SET status='concluida',linhas_importadas=?,concluido_em=NOW(),erros=NULL WHERE id=?",
-      [payload.length, id],
+      "UPDATE operacoes_importacoes SET status='concluida',linhas_importadas=?,concluido_em=NOW(),erros=NULL WHERE id=? AND escola_id=?",
+      [payload.length, id, escolaId],
     );
     await conn.commit();
     console.log(JSON.stringify({ level: "info", service: "operations-worker", event: "import_completed", importacaoId: id, type: task.tipo, rows: payload.length }));
@@ -94,14 +101,14 @@ async function processImport(message) {
     await conn.rollback();
     const messageText = String(error.message || "Falha no processamento").slice(0, 1000);
     const [rows] = await pool.execute(
-      "SELECT tentativas FROM operacoes_importacoes WHERE id=? LIMIT 1",
-      [id],
+      "SELECT tentativas FROM operacoes_importacoes WHERE id=? AND escola_id=? LIMIT 1",
+      [id, escolaId],
     );
     const attempts = Number(rows[0]?.tentativas || 0) + 1;
     const terminal = attempts >= MAX_ATTEMPTS;
     await pool.execute(
-      "UPDATE operacoes_importacoes SET tentativas=?,status=?,erros=?,concluido_em=IF(?=1,NOW(),NULL) WHERE id=? AND status<>'concluida'",
-      [attempts, terminal ? "falhou" : "recebida", JSON.stringify([{ erro: messageText, tentativa: attempts }]), terminal ? 1 : 0, id],
+      "UPDATE operacoes_importacoes SET tentativas=?,status=?,erros=?,concluido_em=IF(?=1,NOW(),NULL) WHERE id=? AND escola_id=? AND status<>'concluida'",
+      [attempts, terminal ? "falhou" : "recebida", JSON.stringify([{ erro: messageText, tentativa: attempts }]), terminal ? 1 : 0, id, escolaId],
     );
     if (terminal) {
       console.error(JSON.stringify({ level: "error", service: "operations-worker", event: "import_failed", importacaoId: id, attempts, error: messageText }));

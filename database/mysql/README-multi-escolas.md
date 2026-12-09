@@ -8,8 +8,11 @@ Execute as migrações manualmente, nesta ordem, em um banco de testes isolado:
 2. `database/mysql/migration-multi-escolas-v2.sql`
 3. `database/mysql/migration-multi-escolas-v3.sql`
 4. `database/mysql/migration-multi-escolas-v4.sql`
+5. `database/mysql/migration-multi-escolas-v5.sql`
 
-A v1 cria o escopo institucional e as chaves compostas iniciais. A v2 garante a associação escola/usuário/turma em instalações nas quais a coluna legada `usuarios.turma_id` já foi removida. A v3 adiciona `academico_registros.aluno_id`, faz backfill somente quando o nome identifica um único aluno na escola e cria a FK composta para o vínculo escolar. A v4 substitui as FKs globais da grade horária por FKs compostas que impedem associar turma, professor, espaço ou criador de outra escola.
+A v1 cria o escopo institucional e as chaves compostas iniciais. A v2 garante a associação escola/usuário/turma em instalações nas quais a coluna legada `usuarios.turma_id` já foi removida. A v3 adiciona `academico_registros.aluno_id`, faz backfill somente quando o nome identifica um único aluno na escola e cria a FK composta para o vínculo escolar. A v4 substitui as FKs globais da grade horária por FKs compostas que impedem associar turma, professor, espaço ou criador de outra escola. A v5 fecha as relações entre escola, alunos/professores, turmas, reservas, recursos, refeições, ingredientes, restrições, estoque e notificações usando chaves estrangeiras compostas.
+
+A v5 mantém as regras de exclusão restritiva para referências compostas. Isso evita que uma exclusão defina `escola_id` como NULL e preserve registros órfãos. Constraints incompatíveis ou dados legados inconsistentes interrompem a migração; não remova linhas para forçar a aplicação.
 
 As migrações alteram estruturas e dados e não devem ser executadas diretamente em produção sem backup, validação do estado atual e janela de manutenção. Não presuma que a configuração local do aplicativo aponta para o banco de testes.
 
@@ -21,13 +24,13 @@ Na raiz do projeto, execute:
 npm run check:syntax
 npm run check:pwa
 npm run test:db:bootstrap
+npm run check:multi-school:preflight
 npm run test:authorization
 npm run test:e2e
 npm run check:multi-school
 ```
 
-O bootstrap de testes exige um banco de teste cujo nome termine em `_test`. Os testes E2E criam duas escolas e verificam o isolamento de turmas, cardápio, recursos de reserva e estoque.
-
+O bootstrap de testes exige um banco de teste cujo nome termine em `_test` e conexão local. Os testes E2E criam duas escolas e verificam o isolamento de turmas, cardápio, recursos de reserva e estoque, além de rejeitar referências entre escolas no banco.
 
 ## Auditoria somente leitura do banco
 
@@ -40,12 +43,12 @@ npm run check:multi-school:preflight
 O comando abre uma transação explicitamente somente leitura e identifica três situações:
 
 - **Esquema legado:** verifica a presença das tabelas e dos índices antigos que a v1 substitui.
-- **Migração completa:** verifica colunas `escola_id`, FKs para `escolas`, vínculos de usuário/turma, registros órfãos e ambiguidades no vínculo acadêmico por nome.
+- **Migração completa:** verifica colunas `escola_id`, FKs para `escolas`, vínculos de usuário/turma, constraints compostas da v4 e v5, registros órfãos e ambiguidades no vínculo acadêmico por nome.
 - **Migração parcial:** interrompe a validação e lista bloqueios; não tenta completar nem corrigir automaticamente o banco.
 
 O verificador não executa DDL, INSERT, UPDATE ou DELETE. Ele não substitui backup restaurável nem teste de migração em uma cópia do banco.
 
-**Atenção:** a v1 contém operações `ALTER TABLE` que não são idempotentes. Se uma execução anterior falhou depois de aplicar parte do DDL, não execute a v1 novamente às cegas. Faça primeiro a auditoria somente leitura e reconcilie o estado de cada coluna, índice e constraint com o arquivo de migração.
+**Atenção:** a v1 contém operações `ALTER TABLE` que não são idempotentes. Se uma execução anterior falhou depois de aplicar parte do DDL, não execute a v1 novamente às cegas. Faça primeiro a auditoria somente leitura e reconcilie o estado de cada coluna, índice e constraint com os arquivos de migração.
 
 ## Liberação operacional
 

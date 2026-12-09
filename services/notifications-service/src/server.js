@@ -99,11 +99,13 @@ async function requireSessionUser(req, res, next) {
         erro: "As notificações desta escola ainda não foram liberadas.",
       });
     }
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
     req.sessionUser = {
-      id: Number(user.id),
-      nome: user.nome,
-      email: user.email,
-      tipo: user.tipo,
+      id:Number(user.id),
+      nome:user.nome,
+      email:user.email,
+      tipo:roleMap[user.papel] || user.tipo,
+      papel:user.papel,
     };
     req.school = { id: Number(user.escola_id), slug: user.slug };
     return next();

@@ -7,8 +7,9 @@ Execute as migrações manualmente, nesta ordem, em um banco de testes isolado:
 1. `database/mysql/migration-multi-escolas-v1.sql`
 2. `database/mysql/migration-multi-escolas-v2.sql`
 3. `database/mysql/migration-multi-escolas-v3.sql`
+4. `database/mysql/migration-multi-escolas-v4.sql`
 
-A v1 cria o escopo institucional e as chaves compostas iniciais. A v2 garante a associação escola/usuário/turma em instalações nas quais a coluna legada `usuarios.turma_id` já foi removida. A v3 adiciona `academico_registros.aluno_id`, faz backfill somente quando o nome identifica um único aluno na escola e cria a FK composta para o vínculo escolar.
+A v1 cria o escopo institucional e as chaves compostas iniciais. A v2 garante a associação escola/usuário/turma em instalações nas quais a coluna legada `usuarios.turma_id` já foi removida. A v3 adiciona `academico_registros.aluno_id`, faz backfill somente quando o nome identifica um único aluno na escola e cria a FK composta para o vínculo escolar. A v4 substitui as FKs globais da grade horária por FKs compostas que impedem associar turma, professor, espaço ou criador de outra escola.
 
 As migrações alteram estruturas e dados e não devem ser executadas diretamente em produção sem backup, validação do estado atual e janela de manutenção. Não presuma que a configuração local do aplicativo aponta para o banco de testes.
 

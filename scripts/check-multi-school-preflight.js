@@ -43,6 +43,12 @@ const REQUIRED_BASE_TABLES = [
   "escola_usuario_turmas",
 ];
 
+const REQUIRED_LEGACY_TABLES = [
+  "usuarios",
+  "academico_config",
+  "desperdicio_configuracoes",
+];
+
 const LEGACY_UNIQUE_INDEXES = [
   ["turmas", "uq_turma_nome_ano_turno"],
   ["academico_frequencia", "uq_af_aluno_disciplina_data"],
@@ -86,6 +92,9 @@ async function main() {
     const tables = new Set(tableRows.map((row) => row.TABLE_NAME));
 
     for (const table of REQUIRED_SCHOOL_TABLES) {
+      if (!tables.has(table)) blockers.push("Tabela legada obrigatória ausente: " + table);
+    }
+    for (const table of REQUIRED_LEGACY_TABLES) {
       if (!tables.has(table)) blockers.push("Tabela legada obrigatória ausente: " + table);
     }
 

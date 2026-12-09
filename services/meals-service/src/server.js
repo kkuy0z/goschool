@@ -235,7 +235,7 @@ async function autenticarCardapio(req, res, next) {
       return res.status(403).json({ sucesso: false, codigo: "CONTEXTO_ESCOLA_INVALIDO", erro: "Selecione novamente a escola." });
     }
     const [rows] = await pool.execute(
-      \`SELECT u.id,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
+      `SELECT u.id,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
        FROM usuarios u
        JOIN escola_usuarios eu ON eu.usuario_id=u.id
        JOIN escolas e ON e.id=eu.escola_id
@@ -243,7 +243,7 @@ async function autenticarCardapio(req, res, next) {
        WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo'
          AND e.status='ativa' AND l.status IN ('avaliacao','ativa')
          AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
-       ORDER BY l.id DESC LIMIT 1\`,
+       ORDER BY l.id DESC LIMIT 1`,
       [claims.sub, Number(schoolClaims.escolaId)],
     );
     const user = rows[0];

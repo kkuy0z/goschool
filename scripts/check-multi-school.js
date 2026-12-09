@@ -214,6 +214,10 @@ assert.match(academic, /academico_avisos\(escola_id,professor_id/);
 assert.match(academic, /academico_notificacoes\(escola_id,aluno_id/);
 assert.match(academic, /academico_registros\(escola_id,aluno_id/);
 assert.match(academic, /WHERE escola_id=\? AND aluno_id=\?/);
+assert.doesNotMatch(academic, /u\.tipo='aluno'|u\.tipo='professor'/,
+  "O papel acadêmico deve vir do vínculo escolar, não do perfil global.");
+assert.doesNotMatch(meals, /u\.tipo='aluno'/,
+  "O papel de aluno no cardápio deve vir do vínculo escolar.");
 assert.doesNotMatch(academic, /u\.turma_id|usuarios\.turma_id/,
   "O serviço acadêmico não pode depender da turma global do usuário.");
 assert.match(academicWorker, /const escolaId = Number\(dados\.escolaId\)/);

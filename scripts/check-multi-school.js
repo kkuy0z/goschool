@@ -11,6 +11,9 @@ const bootstrap = read("scripts/test-db-bootstrap.js");
 const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
 const academic = read("services/academic-service/src/server.js");
 const academicWorker = read("services/academic-service/src/workers/chamada-consumer.js");
+const academicOutbox = read("services/academic-service/src/infrastructure/messaging/outbox.js");
+const mealsOutbox = read("services/meals-service/src/infrastructure/messaging/outbox.js");
+
 const migrationV3 = read("database/mysql/migration-multi-escolas-v3.sql");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
@@ -85,6 +88,13 @@ for (const route of [
 }
 
 assert.match(users, /goschool_active_school/);
+assert.match(users, /INSERT INTO turmas \(escola_id,/);
+assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,turma_id\)/);
+assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
+assert.match(users, /UPDATE escola_usuarios SET status='encerrado'/);
+assert.doesNotMatch(users, /usuarios\.turma_id|UPDATE usuarios SET turma_id/,
+  "O serviço de usuários não pode depender de usuarios.turma_id.");
+
 assert.match(users, /createHash\("sha256"\)/);
 assert.match(users, /administradores_plataforma/);
 assert.match(users, /GOSCHOOL_MULTI_TENANT_MODULES_READY/);
@@ -188,6 +198,9 @@ assert.doesNotMatch(academic, /u\.turma_id|usuarios\.turma_id/,
 assert.match(academicWorker, /const escolaId = Number\(dados\.escolaId\)/);
 assert.match(academicWorker, /eu\.escola_id=\?/);
 assert.match(academicWorker, /academico_notificacoes[\s\S]+escola_id,aluno_id/);
+assert.match(academicOutbox, /INSERT INTO outbox_eventos \(escola_id,chave_evento,tipo_evento,payload\)/);
+assert.match(mealsOutbox, /INSERT INTO outbox_eventos \(escola_id,chave_evento,tipo_evento,payload\)/);
+
 
 
 

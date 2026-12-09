@@ -20,15 +20,15 @@ DEALLOCATE PREPARE goschool_stmt;
 -- Backfill apenas quando o nome identifica exatamente um aluno dentro da escola.
 UPDATE academico_registros ar
 JOIN (
-  SELECT eu.escola_id, MIN(u.id) AS aluno_id, LOWER(TRIM(u.nome)) AS nome_normalizado
+  SELECT eu.escola_id, MIN(u.id) AS aluno_id, LOWER(TRIM(u.nome)) COLLATE utf8mb4_unicode_ci AS nome_normalizado
   FROM escola_usuarios eu
   JOIN usuarios u ON u.id=eu.usuario_id
   WHERE eu.papel='aluno'
-  GROUP BY eu.escola_id, LOWER(TRIM(u.nome))
+  GROUP BY eu.escola_id, LOWER(TRIM(u.nome)) COLLATE utf8mb4_unicode_ci
   HAVING COUNT(*)=1
 ) alunos_unicos
   ON alunos_unicos.escola_id=ar.escola_id
- AND alunos_unicos.nome_normalizado=LOWER(TRIM(ar.nome_aluno))
+ AND alunos_unicos.nome_normalizado=LOWER(TRIM(ar.nome_aluno)) COLLATE utf8mb4_unicode_ci
 SET ar.aluno_id=alunos_unicos.aluno_id
 WHERE ar.aluno_id IS NULL;
 

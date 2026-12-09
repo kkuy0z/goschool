@@ -319,9 +319,16 @@ async function testAuthAndUsers() {
   const reactivate = await api("PATCH", "/api/admin/turmas/" + turmaId, admin, { ativa: true });
   expectStatus(reactivate, 200, "Usuários: reativar turma");
 
-  await db.execute("UPDATE usuarios SET turma_id=? WHERE id=?", [turmaId, student.id]);
   await db.execute(
-    "INSERT INTO academico_turma_professores (turma_id,professor_id,vinculado_por) VALUES (?,?,?)",
+    "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(1,?,?) ON DUPLICATE KEY UPDATE turma_id=VALUES(turma_id)",
+    [student.id,turmaId],
+  );
+  await db.execute(
+    "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(1,?,?) ON DUPLICATE KEY UPDATE turma_id=VALUES(turma_id)",
+    [teacher.id,turmaId],
+  );
+  await db.execute(
+    "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id,vinculado_por) VALUES(1,?,?,?) ON DUPLICATE KEY UPDATE vinculado_por=VALUES(vinculado_por)",
     [turmaId, teacher.id, admin.id],
   );
   process.stdout.write("[PASS] Auth e Usuários: sessão, criação/listagem/atualização de turma e vínculos\n");

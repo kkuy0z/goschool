@@ -331,7 +331,7 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   try {
     await conn.beginTransaction();
     const [members] = await conn.execute(
-      "SELECT eu.usuario_id FROM escola_usuarios eu WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE",
+      "SELECT eu.usuario_id,eu.papel FROM escola_usuarios eu WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE",
       [req.school.id,id],
     );
     if (!members.length) {
@@ -366,25 +366,37 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
       "UPDATE escola_usuarios SET papel=?,status=?,atualizado_em=CURRENT_TIMESTAMP WHERE escola_id=? AND usuario_id=?",
       [papel,ativo ? "ativo" : "suspenso",req.school.id,id],
     );
-    await conn.execute(
-      "DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?",
-      [req.school.id,id],
-    );
-    await conn.execute(
-      "DELETE FROM academico_turma_professores WHERE escola_id=? AND professor_id=?",
-      [req.school.id,id],
-    );
-    if (turmaId !== null) {
+    const papelAnterior=members[0].papel;
+    if (papelAnterior !== papel) {
       await conn.execute(
-        "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
-        [req.school.id,id,turmaId],
+        "DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?",
+        [req.school.id,id],
       );
-      if (tipo === "professor") {
+      await conn.execute(
+        "DELETE FROM academico_turma_professores WHERE escola_id=? AND professor_id=?",
+        [req.school.id,id],
+      );
+    }
+    if (papel === "aluno") {
+      await conn.execute(
+        "DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?",
+        [req.school.id,id],
+      );
+      if (turmaId !== null) {
         await conn.execute(
-          "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
-          [req.school.id,turmaId,id],
+          "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
+          [req.school.id,id,turmaId],
         );
       }
+    } else if (papel === "professor" && turmaId !== null) {
+      await conn.execute(
+        "INSERT IGNORE INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
+        [req.school.id,id,turmaId],
+      );
+      await conn.execute(
+        "INSERT IGNORE INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
+        [req.school.id,turmaId,id],
+      );
     }
     await conn.commit();
     return res.json({ sucesso:true, mensagem:"Vínculo do usuário atualizado nesta escola." });

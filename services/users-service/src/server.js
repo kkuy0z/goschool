@@ -177,6 +177,9 @@ app.delete("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
 
     await conn.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
     await conn.execute("DELETE FROM academico_turma_professores WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
+    await conn.execute("DELETE FROM academico_config_turmas WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
+    await conn.execute("DELETE FROM grade_horarios WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
+    await conn.execute("DELETE FROM academico_avisos WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
     const [deleted] = await conn.execute("DELETE FROM turmas WHERE id=? AND escola_id=?", [id,req.school.id]);
     if (!deleted.affectedRows) {
       await conn.rollback();

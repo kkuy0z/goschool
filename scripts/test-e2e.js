@@ -465,7 +465,7 @@ async function testReservations() {
   };
   const created = await timedApi("POST", "/api/reservas", teacher, payload, 3000, "RNF07 criação de reserva");
   expectStatus(created, 201, "Reservas: criar");
-  const [confirmed] = await db.execute("SELECT status FROM reservas WHERE id=? LIMIT 1", [created.data.id]);
+  const [confirmed] = await db.execute("SELECT status FROM reservas WHERE escola_id=1 AND id=? LIMIT 1", [created.data.id]);
   assert.equal(confirmed[0]?.status, "CONFIRMADA", "A reserva deve ser confirmada imediatamente no MySQL");
   const conflict = await api("POST", "/api/reservas", teacher, payload);
   expectStatus(conflict, 409, "Reservas: impedir conflito");
@@ -511,7 +511,7 @@ async function testDed() {
 async function testCardapioWorker() {
   const importName = "ci-e2e-cardapio-" + Date.now();
   const [created] = await db.execute(
-    "INSERT INTO cardapio_importacoes (arquivo_nome,status,total_linhas,criado_por) VALUES (?,'recebida',1,?)",
+    "INSERT INTO cardapio_importacoes (escola_id,arquivo_nome,status,total_linhas,criado_por) VALUES (1,?,'recebida',1,?)",
     [importName + ".xlsx", admin.id],
   );
   const importId = Number(created.insertId);
@@ -552,7 +552,7 @@ async function testCardapioWorker() {
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     const [rows] = await db.execute(
-      "SELECT status,linhas_importadas FROM cardapio_importacoes WHERE id=?",
+      "SELECT status,linhas_importadas FROM cardapio_importacoes WHERE escola_id=1 AND id=?",
       [importId],
     );
     if (rows[0]?.status === "concluida") {
@@ -567,10 +567,10 @@ async function testCardapioWorker() {
   assert.ok(imported, "Worker de cardápio deve concluir a importação");
   assert.equal(Number(imported.linhas_importadas), 1);
 
-  const [meals] = await db.execute("SELECT id FROM refeicoes WHERE nome=?", [importName]);
+  const [meals] = await db.execute("SELECT id FROM refeicoes WHERE escola_id=1 AND nome=?", [importName]);
   assert.equal(meals.length, 1);
-  await db.execute("DELETE FROM refeicoes WHERE id=?", [meals[0].id]);
-  await db.execute("DELETE FROM cardapio_importacoes WHERE id=?", [importId]);
+  await db.execute("DELETE FROM refeicoes WHERE escola_id=1 AND id=?", [meals[0].id]);
+  await db.execute("DELETE FROM cardapio_importacoes WHERE escola_id=1 AND id=?", [importId]);
   process.stdout.write("[PASS] Worker de cardápio: RabbitMQ, importação e persistência MySQL\n");
 }
 
@@ -788,7 +788,7 @@ async function testOperations() {
   const wasteDeadline = Date.now() + 20000;
   while (Date.now() < wasteDeadline) {
     const [rows] = await db.execute(
-      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE escola_id=1 AND id=? LIMIT 1",
       [uploadData.importacao_id],
     );
     if (rows[0]?.status === "concluida") { wasteImport = rows[0]; break; }
@@ -801,7 +801,7 @@ async function testOperations() {
   expectStatus(wasteStatus, 200, "Desperdício: consultar status da importação");
   assert.equal(wasteStatus.data.importacao.status, "concluida");
   const [importedWaste] = await db.execute(
-    "SELECT id FROM desperdicio_registros WHERE refeicao='Teste Import E2E'",
+    "SELECT id FROM desperdicio_registros WHERE escola_id=1 AND refeicao='Teste Import E2E'",
   );
   assert.equal(importedWaste.length, 1);
 
@@ -839,7 +839,7 @@ async function testOperations() {
   const stockDeadline = Date.now() + 20000;
   while (Date.now() < stockDeadline) {
     const [rows] = await db.execute(
-      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE escola_id=1 AND id=? LIMIT 1",
       [stockUploadData.importacao_id],
     );
     if (rows[0]?.status === "concluida") { stockImport = rows[0]; break; }
@@ -851,7 +851,7 @@ async function testOperations() {
   const stockStatus = await api("GET", "/api/admin/estoque/importacoes/" + stockUploadData.importacao_id, admin);
   expectStatus(stockStatus, 200, "Estoque: consultar status da importação");
   assert.equal(stockStatus.data.importacao.status, "concluida");
-  const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE escola_id=1 AND id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(stockBalance[0].estoque_atual), 3);
 
   const rejectedWorkbook = XLSX.utils.book_new();
@@ -886,12 +886,12 @@ async function testOperations() {
   let rejectedImport;
   const rejectedDeadline = Date.now() + 20000;
   while (Date.now() < rejectedDeadline) {
-    const [rows] = await db.execute("SELECT status FROM operacoes_importacoes WHERE id=? LIMIT 1", [rejectedData.importacao_id]);
+    const [rows] = await db.execute("SELECT status FROM operacoes_importacoes WHERE escola_id=1 AND id=? LIMIT 1", [rejectedData.importacao_id]);
     if (rows[0]?.status === "falhou") { rejectedImport = rows[0]; break; }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   assert.ok(rejectedImport, "Lote inválido deve ser marcado como falha após as tentativas");
-  const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE escola_id=1 AND id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(unchangedBalance[0].estoque_atual), 3, "Falha do lote não pode gerar baixa parcial");
 
   const waste = await timedApi("GET", "/api/desperdicio/dashboard?periodo=mes", admin, undefined, 1500, "RNF09 dashboard de desperdício");
@@ -902,7 +902,7 @@ async function testOperations() {
 
 async function testNotificationsAndPrivacy() {
   const [inserted] = await db.execute(
-    "INSERT INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
+    "INSERT INTO notificacoes (escola_id,usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (1,?,?,?,?,?)",
     [student.id, "sistema", "Notificação CI E2E", "Mensagem de teste.", "ci-e2e-" + Date.now()],
   );
   const notifications = await api("GET", "/api/notificacoes", student);

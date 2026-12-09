@@ -962,7 +962,7 @@ app.post("/api/admin/escolas/espacos", requireSchoolAdmin, async (req, res) => {
 
 app.get("/api/escolas/grade", requireActiveSchool, async (req, res) => {
   try {
-    let sql = "SELECT g.id,g.turma_id,t.nome AS turma,g.professor_id,u.nome AS professor,g.espaco_id,e.nome AS espaco,g.disciplina,g.dia_semana,g.horario_inicio,g.horario_fim,g.vigencia_inicio,g.vigencia_fim FROM grade_horarios g JOIN turmas t ON t.id=g.turma_id JOIN usuarios u ON u.id=g.professor_id LEFT JOIN escola_espacos e ON e.id=g.espaco_id AND e.escola_id=g.escola_id WHERE g.escola_id=? AND g.ativo=1";
+    let sql = "SELECT g.id,g.turma_id,t.nome AS turma,g.professor_id,u.nome AS professor,g.espaco_id,e.nome AS espaco,g.disciplina,g.dia_semana,g.horario_inicio,g.horario_fim,g.vigencia_inicio,g.vigencia_fim FROM grade_horarios g JOIN turmas t ON t.id=g.turma_id AND t.escola_id=g.escola_id JOIN escola_usuarios eu ON eu.escola_id=g.escola_id AND eu.usuario_id=g.professor_id AND eu.papel='professor' AND eu.status='ativo' JOIN usuarios u ON u.id=g.professor_id LEFT JOIN escola_espacos e ON e.id=g.espaco_id AND e.escola_id=g.escola_id WHERE g.escola_id=? AND g.ativo=1";
     const params = [req.school.id];
     if (req.school.papel === "professor") {
       sql += " AND g.professor_id=?";

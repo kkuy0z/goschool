@@ -85,6 +85,8 @@ assert.match(e2e, /mesma identidade global é professora na escola 1 e administr
 assert.match(e2e, /teacherSchool2Profile\.data\.usuario\.papel_escolar/);
 assert.match(e2e, /escolaId:1,[\s\S]+importacaoId: importId/);
 assert.match(e2e, /bloquear acesso à turma de outra escola/);
+assert.match(e2e, /A grade deve rejeitar turma vinculada a outra escola/);
+assert.match(e2e, /A grade deve rejeitar professor sem vínculo na escola ativa/);
 assert.match(e2e, /bloquear refeição de outra escola/);
 assert.match(e2e, /listar recursos da segunda escola/);
 assert.match(e2e, /consultar estoque da segunda escola/);

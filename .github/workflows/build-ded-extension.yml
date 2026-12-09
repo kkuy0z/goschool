@@ -29,11 +29,17 @@ jobs:
           mkdir -p "$PACKAGE_DIR"
           cp extension/ded-goschool/manifest.json "$PACKAGE_DIR/manifest.json"
           cp extension/ded-goschool/content.js "$PACKAGE_DIR/content.js"
+          cp extension/ded-goschool/service-worker.js "$PACKAGE_DIR/service-worker.js"
+          cp extension/ded-goschool/popup.html "$PACKAGE_DIR/popup.html"
+          cp extension/ded-goschool/popup.js "$PACKAGE_DIR/popup.js"
           cp extension/ded-goschool/README.md "$PACKAGE_DIR/README.md"
 
           mkdir -p public/downloads/ded-goschool
           cp "$PACKAGE_DIR/manifest.json" public/downloads/ded-goschool/manifest.json
           cp "$PACKAGE_DIR/content.js" public/downloads/ded-goschool/content.js
+          cp "$PACKAGE_DIR/service-worker.js" public/downloads/ded-goschool/service-worker.js
+          cp "$PACKAGE_DIR/popup.html" public/downloads/ded-goschool/popup.html
+          cp "$PACKAGE_DIR/popup.js" public/downloads/ded-goschool/popup.js
           cp "$PACKAGE_DIR/README.md" public/downloads/ded-goschool/README.md
 
           rm -f public/downloads/goschool-extensao-ded.zip
@@ -41,6 +47,9 @@ jobs:
           unzip -tq public/downloads/goschool-extensao-ded.zip
           unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/manifest.json"
           unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/content.js"
+          unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/service-worker.js"
+          unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/popup.html"
+          unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/popup.js"
           unzip -Z1 public/downloads/goschool-extensao-ded.zip | grep -Fx "$PACKAGE_DIR/README.md"
 
       - name: Commit generated package

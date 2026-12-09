@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Selecionar escola | GoSchool</title>
+  <link rel="icon" type="image/png" href="/logo-simplificada.png?v=2">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#f4f8fc;color:#183653;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{min-height:100vh;display:grid;place-items:center;padding:24px}
+    .school-card{width:min(100%,580px);padding:clamp(24px,5vw,40px);border:1px solid #dce7f0;border-radius:22px;background:#fff;box-shadow:0 18px 55px #18365312}
+    .eyebrow{color:#078ac4;font-size:.72rem;font-weight:800;letter-spacing:.16em}
+    h1{margin:12px 0 8px;font-size:clamp(1.6rem,5vw,2rem);letter-spacing:-.035em}
+    .description{margin:0;color:#64788c;line-height:1.65}
+    #school-list{display:grid;gap:12px;margin-top:26px}
+    .school-option{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:17px;border:1px solid #dce7f0;border-radius:13px;background:#fff;color:#183653;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+    .school-option:hover{border-color:#078ac4;background:#f5fbff}
+    .school-option:disabled{opacity:.6;cursor:wait}
+    .school-name{display:block;font-weight:750}
+    .school-role{display:block;margin-top:4px;color:#71869a;font-size:.86rem}
+    .school-action{font-size:.9rem;font-weight:700;color:#078ac4;white-space:nowrap}
+    #status{min-height:24px;margin:16px 0 0;color:#b42318;font-size:.9rem}
+    .back{display:inline-block;margin-top:10px;color:#64788c;text-decoration:none;font-size:.9rem}
+    .back:hover{color:#078ac4;text-decoration:underline}
+  </style>
+  <script src="/assets/js/api.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
+  <script src="/assets/js/school-selector.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="school-card" aria-labelledby="school-title">
+      <span class="eyebrow">GOSCHOOL · ACESSO INSTITUCIONAL</span>
+      <h1 id="school-title">Selecione sua escola</h1>
+      <p class="description">Escolha a unidade em que deseja trabalhar. As informações e permissões são separadas por escola.</p>
+      <div id="school-list" aria-live="polite"><p>Carregando suas escolas...</p></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <a class="back" href="/perfis/compartilhado/inicio.html">Voltar ao início</a>
+    </section>
+  </main>
+</body>
+</html>

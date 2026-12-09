@@ -46,7 +46,10 @@ let admin;
 let teacher;
 let student;
 let turmaId;
+let turma2Id;
+let escola2Id;
 const operationsImportIds = [];
+const temporaryUserIds = [];
 
 function tokenFor(id) {
   return jwt.sign({}, SECRET, {
@@ -54,6 +57,20 @@ function tokenFor(id) {
     subject: String(id),
     expiresIn: "15m",
   });
+}
+
+function schoolTokenFor(id, escolaId = 1) {
+  return jwt.sign({ escolaId: Number(escolaId) }, SECRET, {
+    issuer: "goschool-school-context",
+    subject: String(id),
+    expiresIn: "15m",
+  });
+}
+
+function cookieFor(user, escolaId = 1) {
+  return "goschool_session=" + user.token +
+    "; goschool_active_school=" + schoolTokenFor(user.id,escolaId) +
+    "; goschool_csrf=" + CSRF;
 }
 
 function envFor(service) {
@@ -70,6 +87,7 @@ function envFor(service) {
     RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
     RABBITMQ_OUTBOX_QUEUE: OUTBOX_QUEUE,
     NODE_ENV: "test",
+    GOSCHOOL_MULTI_TENANT_MODULES_READY: "true",
   };
 
   if (service.name === "gateway") {
@@ -195,16 +213,22 @@ async function connectDatabase() {
 
 async function createFixtureUser(name, email, role) {
   await db.execute(
-    "INSERT INTO usuarios (nome,email,tipo,ativo,consentimento_responsavel) VALUES (?,?,?,1,1) ON DUPLICATE KEY UPDATE nome=VALUES(nome),tipo=VALUES(tipo),ativo=1,consentimento_responsavel=1,turma_id=NULL",
-    [name, email, role],
+    "INSERT INTO usuarios (nome,email,tipo,ativo,consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo,consentimento_em) VALUES (?,?,?,1,1,SHA2(?,256),'Responsável E2E','Responsável legal',NOW()) ON DUPLICATE KEY UPDATE nome=VALUES(nome),tipo=VALUES(tipo),ativo=1,consentimento_responsavel=1,consentimento_hash=VALUES(consentimento_hash),responsavel_nome=VALUES(responsavel_nome),responsavel_vinculo=VALUES(responsavel_vinculo),consentimento_em=VALUES(consentimento_em)",
+    [name, email, role, email + ":consent-e2e"],
   );
   const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=? LIMIT 1", [email]);
-  return { id: Number(rows[0].id), token: tokenFor(rows[0].id) };
+  const userId = Number(rows[0].id);
+  const schoolRole = role === "adm" ? "admin_escolar" : role;
+  await db.execute(
+    "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(1,?,?,'ativo','migracao_legada',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel=VALUES(papel),status='ativo'",
+    [userId, schoolRole],
+  );
+  return { id: userId, token: tokenFor(userId) };
 }
 
-async function api(method, route, user, body) {
+async function api(method, route, user, body, escolaId = 1) {
   const headers = {
-    Cookie: "goschool_session=" + user.token + "; goschool_csrf=" + CSRF,
+    Cookie: cookieFor(user,escolaId),
   };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -255,6 +279,35 @@ async function seedFixture() {
   admin = await createFixtureUser("CI Coordenação", "ci-e2e-admin@goschool.test", "adm");
   teacher = await createFixtureUser("CI Professor", "ci-e2e-teacher@goschool.test", "professor");
   student = await createFixtureUser("CI Aluno", "ci-e2e-student@goschool.test", "aluno");
+  const [schoolRows] = await db.execute(
+    "INSERT INTO escolas(nome,slug,status,origem,aprovado_em) VALUES(?,?,'ativa','cadastro_manual',NOW())",
+    ["Escola CI Multi Tenant","escola-ci-"+Date.now()],
+  );
+  escola2Id=Number(schoolRows.insertId);
+  await db.execute(
+    "INSERT INTO licencas_escola(escola_id,plano,status,inicio_em,fim_em,limite_usuarios,recursos) VALUES(?,'avaliacao','avaliacao',CURDATE(),DATE_ADD(CURDATE(),INTERVAL 30 DAY),100,?)",
+    [escola2Id,JSON.stringify({academico:true,reservas:true,cardapio:true,estoque:true,grade_horarios:true})],
+  );
+  await db.execute(
+    "INSERT INTO escola_turnos(escola_id,nome) VALUES (?,'manha'),(?,'tarde'),(?,'noite'),(?,'integral')",
+    [escola2Id,escola2Id,escola2Id,escola2Id],
+  );
+  await db.execute(
+    "INSERT INTO recursos_reserva(escola_id,nome,descricao,ativo) VALUES (?,'Retroprojetor','Equipamento de projeção.',1),(?,'Multimídia','Recurso multimídia.',1),(?,'Informática','Laboratório de informática.',1)",
+    [escola2Id,escola2Id,escola2Id],
+  );
+  await db.execute(
+    "INSERT INTO escola_configuracoes(escola_id,modulo,configuracao) VALUES (?,'academico',JSON_OBJECT('mediaMinima',6,'frequenciaMinima',75)),(?,'desperdicio',JSON_OBJECT('limite_taxa_percentual',10))",
+    [escola2Id,escola2Id],
+  );
+  await db.execute(
+    "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(?,?,'admin_escolar','ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel='admin_escolar',status='ativo'",
+    [escola2Id,admin.id],
+  );
+  await db.execute(
+    "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(?,?,'admin_escolar','ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel='admin_escolar',status='ativo'",
+    [escola2Id,teacher.id],
+  );
 }
 
 async function testAuthAndUsers() {
@@ -271,6 +324,149 @@ async function testAuthAndUsers() {
   turmaId = Number(createClass.data.id);
   assert.ok(turmaId > 0);
 
+  // A mesma identidade global é professora na escola 1 e administradora na escola 2.
+  const school2Class = await api("POST","/api/admin/turmas",teacher,{
+    nome:"CI E2E Outra Escola",
+    ano_letivo:new Date().getFullYear(),
+    turno:"integral",
+  },escola2Id);
+  expectStatus(school2Class,201,"Multi-escolas: criar turma na segunda escola");
+  turma2Id=Number(school2Class.data.id);
+  const [studentConsentBeforeRows] = await db.execute(
+    "SELECT consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+    [student.id],
+  );
+  await db.execute("UPDATE usuarios SET email='ci-e2e-student@aluno.mg.gov.br' WHERE id=?",[student.id]);
+  const crossSchoolConsentEdit = await api("POST","/api/admin/usuarios",teacher,{
+    nome:"CI Aluno",
+    email:"ci-e2e-student@aluno.mg.gov.br",
+    tipo:"aluno",
+    turma_id:turma2Id,
+    consentimento:true,
+    responsavelNome:"Responsável alterado na escola 2",
+    responsavelVinculo:"Responsável legal",
+  },escola2Id);
+  expectStatus(crossSchoolConsentEdit,409,"Multi-escolas: escola não pode substituir consentimento global de aluno compartilhado");
+  assert.equal(crossSchoolConsentEdit.data.codigo,"CONSENTIMENTO_GLOBAL_PROTEGIDO");
+  const [studentConsentAfterRows] = await db.execute(
+    "SELECT consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+    [student.id],
+  );
+  assert.deepEqual(studentConsentAfterRows[0],studentConsentBeforeRows[0]);
+  await db.execute("UPDATE usuarios SET email='ci-e2e-student@goschool.test' WHERE id=?",[student.id]);
+  const school1Classes = await api("GET","/api/admin/turmas",admin);
+  const school2Classes = await api("GET","/api/admin/turmas",teacher,undefined,escola2Id);
+  expectStatus(school1Classes,200,"Multi-escolas: listar turmas da primeira escola");
+  expectStatus(school2Classes,200,"Multi-escolas: listar turmas da segunda escola");
+  assert.ok(school1Classes.data.turmas.some(item=>Number(item.id)===turmaId));
+  assert.ok(!school1Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
+  assert.ok(school2Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
+  assert.ok(!school2Classes.data.turmas.some(item=>Number(item.id)===turmaId));
+  const teacherSchool1Profile=await api("GET","/api/me",teacher);
+  const teacherSchool2Profile=await api("GET","/api/me",teacher,undefined,escola2Id);
+  expectStatus(teacherSchool1Profile,200,"Multi-escolas: resolver papel de professor na escola 1");
+  expectStatus(teacherSchool2Profile,200,"Multi-escolas: resolver papel de administrador na escola 2");
+  assert.equal(teacherSchool1Profile.data.usuario.tipo,"professor");
+  assert.equal(teacherSchool2Profile.data.usuario.tipo,"adm");
+  assert.equal(teacherSchool2Profile.data.usuario.papel_escolar,"admin_escolar");
+  const [teacherIdentityBefore] = await db.execute(
+    "SELECT nome,email FROM usuarios WHERE id=? LIMIT 1",
+    [teacher.id],
+  );
+  const crossSchoolIdentityEdit = await api("PATCH","/api/admin/usuarios/"+teacher.id,admin,{
+    nome:"Tentativa de alteração global",
+    email:"alteracao-global@educacao.mg.gov.br",
+    tipo:"professor",
+    turma_id:turmaId,
+    ativo:true,
+  });
+  expectStatus(crossSchoolIdentityEdit,403,"Multi-escolas: escola não pode alterar identidade global compartilhada");
+  assert.equal(crossSchoolIdentityEdit.data.codigo,"IDENTIDADE_GLOBAL_PROTEGIDA");
+  const [teacherIdentityAfter] = await db.execute(
+    "SELECT nome,email FROM usuarios WHERE id=? LIMIT 1",
+    [teacher.id],
+  );
+  assert.equal(teacherIdentityAfter[0].nome,teacherIdentityBefore[0].nome);
+  assert.equal(teacherIdentityAfter[0].email,teacherIdentityBefore[0].email);
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO grade_horarios(escola_id,turma_id,professor_id,disciplina,dia_semana,horario_inicio,horario_fim,vigencia_inicio,criado_por) VALUES(?,?,?,'Teste de isolamento','segunda','08:00:00','09:00:00',CURRENT_DATE,?)",
+      [escola2Id,turmaId,teacher.id,teacher.id],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "A grade deve rejeitar turma vinculada a outra escola.",
+  );
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO grade_horarios(escola_id,turma_id,professor_id,disciplina,dia_semana,horario_inicio,horario_fim,vigencia_inicio,criado_por) VALUES(?,?,?,'Teste de isolamento','terca','08:00:00','09:00:00',CURRENT_DATE,?)",
+      [escola2Id,turma2Id,student.id,teacher.id],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "A grade deve rejeitar professor sem vínculo na escola ativa.",
+  );
+
+  // Integridade referencial no banco: uma escola não pode referenciar aluno,
+  // recurso, ingrediente ou item de estoque pertencente a outro tenant.
+  const [school2Resource] = await db.execute(
+    "SELECT id FROM recursos_reserva WHERE escola_id=? AND nome='Informática' LIMIT 1",
+    [escola2Id],
+  );
+  assert.equal(school2Resource.length,1,"Fixture deve ter recurso de reserva na escola 2");
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO reservas(escola_id,recurso_id,usuario_id,titulo,data_inicio,data_fim,status) VALUES(?,?,?,?,DATE_ADD(NOW(),INTERVAL 3 DAY),DATE_ADD(NOW(),INTERVAL 3 DAY) + INTERVAL 1 HOUR,'CONFIRMADA')",
+      [escola2Id,school2Resource[0].id,student.id,"Reserva cross-tenant E2E"],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Reservas devem rejeitar usuário sem vínculo na escola da reserva.",
+  );
+
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO academico_avaliacoes(escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo) VALUES(?,?,?,'Teste','Cross tenant',8,10,1,'1º Bimestre',?)",
+      [escola2Id,student.id,teacher.id,new Date().getFullYear()],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Avaliações devem rejeitar aluno sem vínculo na escola ativa.",
+  );
+
+  const crossToken = "ci-e2e-cross-" + Date.now();
+  const [crossIngredient] = await db.execute(
+    "INSERT INTO ingredientes(escola_id,nome) VALUES(1,?)",
+    [crossToken],
+  );
+  const [crossMeal] = await db.execute(
+    "INSERT INTO refeicoes(escola_id,nome,categoria,criado_por) VALUES(?,?,'almoco',?)",
+    [escola2Id,crossToken,teacher.id],
+  );
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO refeicao_ingredientes(escola_id,refeicao_id,ingrediente_id) VALUES(?,?,?)",
+      [escola2Id,crossMeal.insertId,crossIngredient.insertId],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Receitas devem rejeitar ingredientes pertencentes a outra escola.",
+  );
+  await db.execute("DELETE FROM refeicoes WHERE escola_id=? AND id=?",[escola2Id,crossMeal.insertId]);
+  await db.execute("DELETE FROM ingredientes WHERE escola_id=1 AND id=?",[crossIngredient.insertId]);
+
+  const [crossStockItem] = await db.execute(
+    "INSERT INTO estoque_itens(escola_id,nome,categoria) VALUES(1,?,'outros')",
+    [crossToken],
+  );
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO estoque_movimentos(escola_id,item_id,tipo,quantidade,criado_por,data_movimentacao) VALUES(?,?,'entrada',1,?,NOW())",
+      [escola2Id,crossStockItem.insertId,teacher.id],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Movimentos de estoque devem rejeitar item pertencente a outra escola.",
+  );
+  await db.execute("DELETE FROM estoque_itens WHERE escola_id=1 AND id=?",[crossStockItem.insertId]);
+
+  const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,teacher,undefined,escola2Id);
+  expectStatus(crossSchoolClass,404,"Multi-escolas: bloquear acesso à turma de outra escola");
+
   const testEmail = "ci-e2e-created-" + Date.now() + "@aluno.mg.gov.br";
   const createdUser = await api("POST", "/api/admin/usuarios", admin, {
     nome: "Aluno temporário E2E",
@@ -284,9 +480,18 @@ async function testAuthAndUsers() {
   expectStatus(createdUser, 201, "Usuários: cadastrar aluno com consentimento");
   const [newUserRows] = await db.execute("SELECT id FROM usuarios WHERE email=?", [testEmail]);
   assert.equal(newUserRows.length, 1);
+  temporaryUserIds.push(Number(newUserRows[0].id));
   const usersList = await api("GET", "/api/admin/usuarios", admin);
   expectStatus(usersList, 200, "Usuários: listar cadastros");
   assert.ok(usersList.data.usuarios.some((item) => item.email === testEmail));
+  const updateCreatedUser = await api("PATCH","/api/admin/usuarios/"+newUserRows[0].id,admin,{
+    nome:"Aluno temporário E2E",
+    email:testEmail,
+    tipo:"aluno",
+    turma_id:turmaId,
+    ativo:true,
+  });
+  expectStatus(updateCreatedUser,200,"Usuários: atualizar vínculo sem alterar identidade global");
   const deleteUser = await api("DELETE", "/api/admin/usuarios/" + newUserRows[0].id, admin, {});
   expectStatus(deleteUser, 200, "Usuários: excluir cadastro temporário");
 
@@ -299,9 +504,16 @@ async function testAuthAndUsers() {
   const reactivate = await api("PATCH", "/api/admin/turmas/" + turmaId, admin, { ativa: true });
   expectStatus(reactivate, 200, "Usuários: reativar turma");
 
-  await db.execute("UPDATE usuarios SET turma_id=? WHERE id=?", [turmaId, student.id]);
   await db.execute(
-    "INSERT INTO academico_turma_professores (turma_id,professor_id,vinculado_por) VALUES (?,?,?)",
+    "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(1,?,?) ON DUPLICATE KEY UPDATE turma_id=VALUES(turma_id)",
+    [student.id,turmaId],
+  );
+  await db.execute(
+    "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(1,?,?) ON DUPLICATE KEY UPDATE turma_id=VALUES(turma_id)",
+    [teacher.id,turmaId],
+  );
+  await db.execute(
+    "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id,vinculado_por) VALUES(1,?,?,?) ON DUPLICATE KEY UPDATE vinculado_por=VALUES(vinculado_por)",
     [turmaId, teacher.id, admin.id],
   );
   process.stdout.write("[PASS] Auth e Usuários: sessão, criação/listagem/atualização de turma e vínculos\n");
@@ -341,10 +553,13 @@ async function testMeals() {
     proteina: 20,
     carboidrato: 50,
     alergicos: [],
+    sem_alergenicos: true,
   });
   expectStatus(meal, 201, "Cardápio: cadastrar refeição");
   const detail = await api("GET", "/api/cardapio/" + meal.data.id, student);
   expectStatus(detail, 200, "Cardápio: consultar refeição");
+  const crossSchoolMeal = await api("GET","/api/cardapio/"+meal.data.id,teacher,undefined,escola2Id);
+  expectStatus(crossSchoolMeal,404,"Multi-escolas: bloquear refeição de outra escola");
   const updated = await api("PUT", "/api/cardapio/" + meal.data.id, admin, {
     nome: "Refeição CI E2E atualizada",
     descricao: "Validação de atualização pelo serviço de cardápio",
@@ -355,6 +570,7 @@ async function testMeals() {
     proteina: 22,
     carboidrato: 48,
     alergicos: [],
+    sem_alergenicos: true,
   });
   expectStatus(updated, 200, "Cardápio: atualizar refeição");
   const updatedDetail = await api("GET", "/api/cardapio/" + meal.data.id, student);
@@ -369,6 +585,12 @@ async function testReservations() {
   const resources = await api("GET", "/api/reservas/recursos", teacher);
   expectStatus(resources, 200, "Reservas: listar recursos");
   assert.ok(resources.data.recursos.length > 0, "Catálogo de recursos deve estar preenchido");
+  const otherSchoolResources = await api("GET","/api/reservas/recursos",teacher,undefined,escola2Id);
+  expectStatus(otherSchoolResources,200,"Multi-escolas: listar recursos da segunda escola");
+  assert.ok(otherSchoolResources.data.recursos.length>0,"A segunda escola deve possuir seu próprio catálogo de recursos.");
+  const firstSchoolResourceIds = resources.data.recursos.map(item=>Number(item.id));
+  assert.ok(!otherSchoolResources.data.recursos.some(item=>firstSchoolResourceIds.includes(Number(item.id))),
+    "Recursos da primeira escola não podem aparecer na segunda.");
 
   const date = nextWeekday();
   const payload = {
@@ -380,7 +602,7 @@ async function testReservations() {
   };
   const created = await timedApi("POST", "/api/reservas", teacher, payload, 3000, "RNF07 criação de reserva");
   expectStatus(created, 201, "Reservas: criar");
-  const [confirmed] = await db.execute("SELECT status FROM reservas WHERE id=? LIMIT 1", [created.data.id]);
+  const [confirmed] = await db.execute("SELECT status FROM reservas WHERE escola_id=1 AND id=? LIMIT 1", [created.data.id]);
   assert.equal(confirmed[0]?.status, "CONFIRMADA", "A reserva deve ser confirmada imediatamente no MySQL");
   const conflict = await api("POST", "/api/reservas", teacher, payload);
   expectStatus(conflict, 409, "Reservas: impedir conflito");
@@ -393,11 +615,11 @@ async function testReservations() {
 }
 
 async function testDed() {
-  const [classes] = await db.execute("SELECT nome FROM turmas WHERE id=? LIMIT 1", [turmaId]);
-  const response = await api("POST", "/api/ded/importacoes", admin, {
+  const [classes] = await db.execute("SELECT nome FROM turmas WHERE id=? AND escola_id=1 LIMIT 1", [turmaId]);
+  const response = await api("POST", "/api/ded/importacoes", teacher, {
     turma: classes[0].nome,
     disciplina: "Desenvolvimento de Sistemas",
-    bimestre: "1º Trimestre",
+    bimestre: "1º Bimestre",
     ano_letivo: new Date().getFullYear(),
     cabecalhos: ["Código", "Aluno", "Prova 1", "Total de faltas"],
     registros: [
@@ -411,13 +633,13 @@ async function testDed() {
   assert.equal(Number(response.data.totais_faltas_importados), 1);
 
   const [grade] = await db.execute(
-    "SELECT id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND descricao='Prova 1'",
+    "SELECT id FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=? AND disciplina=? AND descricao='Prova 1'",
     [student.id, "Desenvolvimento de Sistemas"],
   );
   assert.ok(grade.length, "DED deve persistir a nota importada");
   const [absence] = await db.execute(
-    "SELECT id FROM academico_registros WHERE nome_aluno=? AND categoria='Faltas (DED)' AND criado_por=?",
-    ["CI Aluno", admin.id],
+    "SELECT id FROM academico_registros WHERE escola_id=1 AND aluno_id=? AND categoria='Faltas (DED)' AND criado_por=?",
+    [student.id, teacher.id],
   );
   assert.ok(absence.length, "DED deve persistir o total de faltas");
   process.stdout.write("[PASS] DED: importação, correspondência de aluno, nota e faltas\n");
@@ -426,7 +648,7 @@ async function testDed() {
 async function testCardapioWorker() {
   const importName = "ci-e2e-cardapio-" + Date.now();
   const [created] = await db.execute(
-    "INSERT INTO cardapio_importacoes (arquivo_nome,status,total_linhas,criado_por) VALUES (?,'recebida',1,?)",
+    "INSERT INTO cardapio_importacoes (escola_id,arquivo_nome,status,total_linhas,criado_por) VALUES (1,?,'recebida',1,?)",
     [importName + ".xlsx", admin.id],
   );
   const importId = Number(created.insertId);
@@ -437,6 +659,7 @@ async function testCardapioWorker() {
   try {
     await channel.assertQueue("goschool.cardapio.import", { durable: true });
     const payload = {
+      escolaId:1,
       importacaoId: importId,
       usuarioId: admin.id,
       rows: [{
@@ -449,6 +672,7 @@ async function testCardapioWorker() {
         proteina: 18,
         carboidrato: 52,
         alergicos: [],
+    sem_alergenicos: true,
       }],
     };
     channel.sendToQueue(
@@ -466,7 +690,7 @@ async function testCardapioWorker() {
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     const [rows] = await db.execute(
-      "SELECT status,linhas_importadas FROM cardapio_importacoes WHERE id=?",
+      "SELECT status,linhas_importadas FROM cardapio_importacoes WHERE escola_id=1 AND id=?",
       [importId],
     );
     if (rows[0]?.status === "concluida") {
@@ -481,10 +705,10 @@ async function testCardapioWorker() {
   assert.ok(imported, "Worker de cardápio deve concluir a importação");
   assert.equal(Number(imported.linhas_importadas), 1);
 
-  const [meals] = await db.execute("SELECT id FROM refeicoes WHERE nome=?", [importName]);
+  const [meals] = await db.execute("SELECT id FROM refeicoes WHERE escola_id=1 AND nome=?", [importName]);
   assert.equal(meals.length, 1);
-  await db.execute("DELETE FROM refeicoes WHERE id=?", [meals[0].id]);
-  await db.execute("DELETE FROM cardapio_importacoes WHERE id=?", [importId]);
+  await db.execute("DELETE FROM refeicoes WHERE escola_id=1 AND id=?", [meals[0].id]);
+  await db.execute("DELETE FROM cardapio_importacoes WHERE escola_id=1 AND id=?", [importId]);
   process.stdout.write("[PASS] Worker de cardápio: RabbitMQ, importação e persistência MySQL\n");
 }
 
@@ -554,7 +778,7 @@ async function testAcademic() {
     const [notifications] = await db.execute(
       `SELECT id
        FROM academico_notificacoes
-       WHERE aluno_id = ?
+       WHERE escola_id=1 AND aluno_id = ?
          AND tipo = 'falta_registrada'
        ORDER BY id DESC
        LIMIT 1`,
@@ -564,7 +788,7 @@ async function testAcademic() {
     const [events] = await db.execute(
       `SELECT status
        FROM outbox_eventos
-       WHERE tipo_evento = 'academico.chamada.registrada'
+       WHERE escola_id=1 AND tipo_evento = 'academico.chamada.registrada'
        ORDER BY id DESC
        LIMIT 1`,
     );
@@ -599,13 +823,13 @@ async function testAcademic() {
   assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
 
   const [attendance] = await db.execute(
-    "SELECT presente FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND data_aula=? LIMIT 1",
+    "SELECT presente FROM academico_frequencia WHERE escola_id=1 AND aluno_id=? AND disciplina=? AND data_aula=? LIMIT 1",
     [student.id, "Desenvolvimento de Sistemas", callDates[0]],
   );
   assert.equal(Number(attendance[0]?.presente), 0);
 
   const [events] = await db.execute(
-    "SELECT id FROM outbox_eventos WHERE tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
+    "SELECT id FROM outbox_eventos WHERE escola_id=1 AND tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
   );
   assert.ok(events.length, "Chamada deve registrar evento na Outbox");
   process.stdout.write("[PASS] Acadêmico: aviso, painel do aluno, chamada, frequência e Outbox\n");
@@ -624,6 +848,10 @@ async function testOperations() {
     estoque_minimo: 1,
   });
   expectStatus(item, 201, "Estoque: criar item");
+  const otherSchoolStock = await api("GET","/api/admin/estoque",teacher,undefined,escola2Id);
+  expectStatus(otherSchoolStock,200,"Multi-escolas: consultar estoque da segunda escola");
+  assert.ok(!otherSchoolStock.data.itens.some(row=>Number(row.id)===Number(item.data.id)),
+    "O estoque da primeira escola não pode aparecer na segunda.");
 
   const entry = await api("POST", "/api/admin/estoque/movimentos", admin, {
     item_id: item.data.id,
@@ -656,7 +884,7 @@ async function testOperations() {
   const invalidUpload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: invalidForm,
@@ -683,7 +911,7 @@ async function testOperations() {
   const upload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: form,
@@ -698,7 +926,7 @@ async function testOperations() {
   const wasteDeadline = Date.now() + 20000;
   while (Date.now() < wasteDeadline) {
     const [rows] = await db.execute(
-      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE escola_id=1 AND id=? LIMIT 1",
       [uploadData.importacao_id],
     );
     if (rows[0]?.status === "concluida") { wasteImport = rows[0]; break; }
@@ -711,7 +939,7 @@ async function testOperations() {
   expectStatus(wasteStatus, 200, "Desperdício: consultar status da importação");
   assert.equal(wasteStatus.data.importacao.status, "concluida");
   const [importedWaste] = await db.execute(
-    "SELECT id FROM desperdicio_registros WHERE refeicao='Teste Import E2E'",
+    "SELECT id FROM desperdicio_registros WHERE escola_id=1 AND refeicao='Teste Import E2E'",
   );
   assert.equal(importedWaste.length, 1);
 
@@ -735,7 +963,7 @@ async function testOperations() {
   const stockUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: stockForm,
@@ -749,7 +977,7 @@ async function testOperations() {
   const stockDeadline = Date.now() + 20000;
   while (Date.now() < stockDeadline) {
     const [rows] = await db.execute(
-      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE id=? LIMIT 1",
+      "SELECT status,linhas_importadas FROM operacoes_importacoes WHERE escola_id=1 AND id=? LIMIT 1",
       [stockUploadData.importacao_id],
     );
     if (rows[0]?.status === "concluida") { stockImport = rows[0]; break; }
@@ -761,7 +989,7 @@ async function testOperations() {
   const stockStatus = await api("GET", "/api/admin/estoque/importacoes/" + stockUploadData.importacao_id, admin);
   expectStatus(stockStatus, 200, "Estoque: consultar status da importação");
   assert.equal(stockStatus.data.importacao.status, "concluida");
-  const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  const [stockBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE escola_id=1 AND id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(stockBalance[0].estoque_atual), 3);
 
   const rejectedWorkbook = XLSX.utils.book_new();
@@ -784,7 +1012,7 @@ async function testOperations() {
   const rejectedUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: rejectedForm,
@@ -796,12 +1024,12 @@ async function testOperations() {
   let rejectedImport;
   const rejectedDeadline = Date.now() + 20000;
   while (Date.now() < rejectedDeadline) {
-    const [rows] = await db.execute("SELECT status FROM operacoes_importacoes WHERE id=? LIMIT 1", [rejectedData.importacao_id]);
+    const [rows] = await db.execute("SELECT status FROM operacoes_importacoes WHERE escola_id=1 AND id=? LIMIT 1", [rejectedData.importacao_id]);
     if (rows[0]?.status === "falhou") { rejectedImport = rows[0]; break; }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   assert.ok(rejectedImport, "Lote inválido deve ser marcado como falha após as tentativas");
-  const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE id=? LIMIT 1", [item.data.id]);
+  const [unchangedBalance] = await db.execute("SELECT estoque_atual FROM estoque_itens WHERE escola_id=1 AND id=? LIMIT 1", [item.data.id]);
   assert.equal(Number(unchangedBalance[0].estoque_atual), 3, "Falha do lote não pode gerar baixa parcial");
 
   const waste = await timedApi("GET", "/api/desperdicio/dashboard?periodo=mes", admin, undefined, 1500, "RNF09 dashboard de desperdício");
@@ -812,7 +1040,7 @@ async function testOperations() {
 
 async function testNotificationsAndPrivacy() {
   const [inserted] = await db.execute(
-    "INSERT INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
+    "INSERT INTO notificacoes (escola_id,usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (1,?,?,?,?,?)",
     [student.id, "sistema", "Notificação CI E2E", "Mensagem de teste.", "ci-e2e-" + Date.now()],
   );
   const notifications = await api("GET", "/api/notificacoes", student);
@@ -856,9 +1084,10 @@ async function testNotificationsAndPrivacy() {
     justificativa: "Teste automatizado de anonimização de conta de aluno inativa.",
   });
   expectStatus(anonymized, 200, "Privacidade: anonimizar aluno inativo");
-  const [anonymousUser] = await db.execute("SELECT nome,email,turma_id,ativo FROM usuarios WHERE id=? LIMIT 1", [student.id]);
+  const [anonymousUser] = await db.execute("SELECT nome,email,ativo FROM usuarios WHERE id=? LIMIT 1", [student.id]);
   assert.ok(String(anonymousUser[0].email).includes("@anonimizado.invalid"));
-  assert.equal(anonymousUser[0].turma_id, null);
+  const [remainingClassLinks] = await db.execute("SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=1 AND usuario_id=?",[student.id]);
+  assert.equal(remainingClassLinks.length,0);
   assert.equal(Boolean(anonymousUser[0].ativo), false);
   process.stdout.write("[PASS] Notificações e Privacidade: exportação integrada, solicitações e anonimização auditada\\n");
 }
@@ -866,30 +1095,55 @@ async function testNotificationsAndPrivacy() {
 async function cleanup() {
   if (db) {
     try {
-      await db.execute("DELETE FROM reservas WHERE titulo='Reserva CI E2E'");
-      await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
-      await db.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [student?.id || 0]);
-      await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
-      await db.execute("DELETE FROM desempenho_academico WHERE aluno_id=?", [student?.id || 0]);
-      await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
-      await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
-      if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
-      await db.execute("DELETE FROM academico_avaliacoes WHERE aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
-      await db.execute("DELETE FROM academico_registros WHERE nome_aluno='CI Aluno' AND criado_por=?", [admin?.id || 0]);
-      await db.execute("DELETE FROM ded_importacoes WHERE criado_por=? AND turma LIKE 'CI E2E %'", [admin?.id || 0]);
-      await db.execute("DELETE FROM refeicoes WHERE nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%'");
-      await db.execute("DELETE FROM cardapio_importacoes WHERE arquivo_nome LIKE 'ci-e2e-cardapio-%'");
-      await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
-      await db.execute("DELETE FROM estoque_itens WHERE nome LIKE 'Item CI E2E %'");
+      await db.execute("DELETE FROM reservas WHERE escola_id=1 AND titulo='Reserva CI E2E'");
+      await db.execute("DELETE FROM academico_avisos WHERE escola_id=1 AND titulo='Aviso CI E2E'");
+      await db.execute("DELETE FROM academico_notificacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_frequencia WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_recuperacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM usuario_restricoes WHERE escola_id=1 AND usuario_id IN (?,?,?)", [admin?.id || 0,teacher?.id || 0,student?.id || 0]);
+      await db.execute("DELETE FROM desempenho_academico WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM notificacoes WHERE escola_id=1 AND titulo='Notificação CI E2E'");
+      await db.execute("DELETE FROM desperdicio_registros WHERE escola_id=1 AND refeicao IN ('Teste CI E2E','Teste Import E2E')");
+      if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE escola_id=1 AND id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
+      await db.execute("DELETE FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_registros WHERE escola_id=1 AND (aluno_id=? OR (nome_aluno='CI Aluno' AND criado_por IN (?,?)))", [student?.id || 0,admin?.id || 0,teacher?.id || 0]);
+      await db.execute("DELETE FROM ded_importacoes WHERE escola_id=1 AND criado_por=? AND turma LIKE 'CI E2E %'", [teacher?.id || 0]);
+      await db.execute("DELETE FROM refeicoes WHERE escola_id=1 AND (nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%')");
+      await db.execute("DELETE FROM cardapio_importacoes WHERE escola_id=1 AND arquivo_nome LIKE 'ci-e2e-cardapio-%'");
+      await db.execute("DELETE FROM estoque_movimentos WHERE escola_id=1 AND item_id IN (SELECT id FROM estoque_itens WHERE escola_id=1 AND nome LIKE 'Item CI E2E %')");
+      await db.execute("DELETE FROM estoque_itens WHERE escola_id=1 AND nome LIKE 'Item CI E2E %'");
       await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);
+      const auditedUserIds=[admin?.id||0,teacher?.id||0,student?.id||0,...temporaryUserIds];
+      if (auditedUserIds.some(id=>id>0)) {
+        await db.execute(
+          "DELETE FROM escola_auditoria WHERE escola_id=1 AND usuario_id IN ("+auditedUserIds.map(()=>"?").join(",")+")",
+          auditedUserIds,
+        );
+      }
       if (student?.id) {
         await db.execute("DELETE FROM privacidade_expurgos WHERE usuario_id=?", [student.id]);
-        await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
-        await db.execute("DELETE FROM reservas WHERE usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM privacidade_solicitacoes WHERE escola_id=1 AND usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM reservas WHERE escola_id=1 AND usuario_id=?", [student.id]);
       }
-      if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
-      if (student?.id) await db.execute("UPDATE usuarios SET turma_id=NULL WHERE id=?", [student.id]);
-      if (turmaId) await db.execute("DELETE FROM turmas WHERE id=?", [turmaId]);
+      if (temporaryUserIds.length) {
+        await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND usuario_id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);
+        await db.execute("DELETE FROM escola_usuarios WHERE escola_id=1 AND usuario_id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);
+        await db.execute("DELETE FROM usuarios WHERE id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);
+      }
+      if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE escola_id=1 AND turma_id=?", [turmaId]);
+      if (turmaId) await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND turma_id=?", [turmaId]);
+      if (turmaId) await db.execute("DELETE FROM turmas WHERE escola_id=1 AND id=?", [turmaId]);
+      if (turma2Id && escola2Id) await db.execute("DELETE FROM turmas WHERE escola_id=? AND id=?", [escola2Id,turma2Id]);
+      if (escola2Id) {
+        await db.execute("DELETE FROM escola_auditoria WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_usuarios WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM recursos_reserva WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_configuracoes WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_turnos WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM licencas_escola WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escolas WHERE id=?",[escola2Id]);
+      }
       await db.execute(
         "DELETE FROM usuarios WHERE id IN (?,?,?)",
         [admin?.id || 0, teacher?.id || 0, student?.id || 0],

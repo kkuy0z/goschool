@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoSchool DED</title>
+<style>
+body{width:330px;margin:0;padding:18px;font:14px system-ui,sans-serif;color:#172033;background:#f7fafc}h1{font-size:18px;margin:0 0 8px}p{line-height:1.45;color:#475569}label{display:grid;gap:6px;margin:12px 0;font-weight:600}input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}button{width:100%;padding:10px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#status{min-height:38px;font-size:13px;overflow-wrap:anywhere}.muted{font-size:12px}
+</style></head>
+<body>
+<h1>Conectar ao GoSchool</h1>
+<p>Informe o endereço do GoSchool e o código temporário gerado na página Importar do DED. O código é usado uma vez para emitir um token revogável.</p>
+<label>Endereço do GoSchool<input id="baseUrl" type="url" value="https://goschool-7jgf.onrender.com" autocomplete="url"></label>
+<label>Código de pareamento<input id="code" type="text" autocomplete="off" spellcheck="false" placeholder="Cole o código de 5 minutos"></label>
+<button id="connect">Conectar extensão</button>
+<p id="status" role="status"></p>
+<p class="muted">O token fica armazenado no armazenamento local da extensão. A extensão envia somente capturas iniciadas manualmente pelo professor.</p>
+<script src="popup.js"></script>
+</body></html>

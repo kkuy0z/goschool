@@ -7,14 +7,15 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function registrarFaltas(pool, evento) {
   const dados = evento.data || {};
+  const escolaId = Number(dados.escolaId);
   const disciplina = String(dados.disciplina || "").trim();
   const data = String(dados.data || "").trim();
   const alunosAusentes = Array.isArray(dados.alunosAusentes)
     ? [...new Set(dados.alunosAusentes.map(Number))]
     : [];
 
-  if (!evento.eventId || !disciplina || !data) {
-    throw new Error("Evento de chamada sem eventId, disciplina ou data.");
+  if (!evento.eventId || !Number.isSafeInteger(escolaId) || escolaId <= 0 || !disciplina || !data) {
+    throw new Error("Evento de chamada sem eventId, escolaId, disciplina ou data.");
   }
   if (alunosAusentes.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
     throw new Error("Evento contém ID de aluno inválido.");
@@ -32,8 +33,11 @@ async function registrarFaltas(pool, evento) {
     // de inserir. Eventos antigos podem referenciar alunos já excluídos.
     const placeholders = alunosAusentes.map(() => "?").join(",");
     const [usuarios] = await conn.execute(
-      `SELECT id FROM usuarios WHERE id IN (${placeholders}) FOR UPDATE`,
-      alunosAusentes,
+      `SELECT u.id FROM usuarios u
+       JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       WHERE eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno'
+         AND u.ativo=1 AND u.id IN (${placeholders}) FOR UPDATE`,
+      [escolaId,...alunosAusentes],
     );
     const idsExistentes = new Set(usuarios.map((usuario) => Number(usuario.id)));
     const idsAusentes = alunosAusentes.filter((id) => !idsExistentes.has(id));
@@ -55,12 +59,12 @@ async function registrarFaltas(pool, evento) {
 
       await conn.execute(
         `INSERT INTO academico_notificacoes
-          (aluno_id, tipo, disciplina, titulo, mensagem, chave_evento)
-         VALUES (?, 'falta_registrada', ?, ?, ?, ?)
+          (escola_id,aluno_id,tipo,disciplina,titulo,mensagem,chave_evento)
+         VALUES (?,?,'falta_registrada',?,?,?,?)
          ON DUPLICATE KEY UPDATE
            titulo = VALUES(titulo),
            mensagem = VALUES(mensagem)`,
-        [alunoId, disciplina, titulo, mensagem, chaveEvento],
+        [escolaId,alunoId,disciplina,titulo,mensagem,chaveEvento],
       );
     }
 
@@ -94,6 +98,18 @@ async function processarMensagem(pool, channel, message) {
       const usuarioId = Number(dados.usuarioId);
       if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0 || !dados.titulo || !dados.mensagem) {
         throw new Error("Evento de notificação sem destinatário ou conteúdo válido.");
+      }
+      const escolaId = Number(dados.escolaId);
+      if (!Number.isSafeInteger(escolaId) || escolaId <= 0) {
+        throw new Error("Evento push sem escolaId válido.");
+      }
+      const [memberships] = await pool.execute(
+        "SELECT 1 FROM escola_usuarios WHERE escola_id=? AND usuario_id=? AND status='ativo' LIMIT 1",
+        [escolaId,usuarioId],
+      );
+      if (!memberships.length) {
+        channel.ack(message);
+        return;
       }
       await pushNotifications.sendToUser(pool, usuarioId, {
         title: String(dados.titulo).slice(0, 180),

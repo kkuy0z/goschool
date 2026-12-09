@@ -9,43 +9,54 @@ app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"operations-service"});}catch{res.status(503).json({status:"degraded",service:"operations-service"});}});
 async function requireAdmin(req, res, next) {
   try {
-    if (!JWT_SECRET) {
-      return res.status(503).json({
-        erro: "Autenticação não configurada.",
-      });
+    if (!req.cookies[COOKIE_NAME]) {
+      return res.status(401).json({ sucesso: false, erro: "Faça login para continuar." });
     }
-
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
+    if (!JWT_SECRET) {
+      return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
+    }
+    const claims = jwt.verify(req.cookies[COOKIE_NAME], JWT_SECRET, {
       issuer: "goschool-auth",
     });
-
-    const [rows] = await pool.execute(
-      `SELECT id, tipo, ativo
-       FROM usuarios
-       WHERE id = ?
-       LIMIT 1`,
-      [claims.sub],
+    const schoolClaims = jwt.verify(
+      req.cookies.goschool_active_school || "",
+      JWT_SECRET,
+      { issuer: "goschool-school-context" },
     );
-
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
+      return res.status(403).json({ sucesso: false, codigo: "CONTEXTO_ESCOLA_INVALIDO", erro: "Selecione novamente a escola." });
+    }
+    const [rows] = await pool.execute(
+      `SELECT u.id,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
+       FROM usuarios u
+       JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       JOIN escolas e ON e.id=eu.escola_id
+       JOIN licencas_escola l ON l.escola_id=e.id
+       WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo'
+         AND e.status='ativa' AND l.status IN ('avaliacao','ativa')
+         AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+       ORDER BY l.id DESC LIMIT 1`,
+      [claims.sub, Number(schoolClaims.escolaId)],
+    );
     const user = rows[0];
-
     if (!user || !user.ativo) {
-      return res.status(401).json({
-        erro: "Sessão inválida ou conta inativa.",
-      });
+      return res.status(401).json({ sucesso: false, erro: "Sessão inválida ou vínculo escolar inativo." });
     }
-
-    if (user.tipo !== "adm") {
-      return res.status(403).json({
-        erro: "Apenas a Coordenação pode cadastrar usuários.",
-      });
+    if (user.slug !== "escola-estadual-newton-amaral" &&
+        process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+      return res.status(503).json({ sucesso: false, codigo: "MODULOS_AINDA_NAO_MULTI_TENANT", erro: "O módulo de operações desta escola ainda não foi liberado." });
     }
-
+    if (user.papel !== "admin_escolar") {
+      return res.status(403).json({ sucesso: false, erro: "Apenas a administração desta escola pode acessar estoque e desperdício." });
+    }
     req.auth = claims;
+    req.school = { id: Number(user.escola_id), slug: user.slug };
     return next();
-  } catch {
-    return res.status(401).json({
-      erro: "Faça login com uma conta administrativa.",
+  } catch (error) {
+    const invalidToken = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    return res.status(invalidToken ? 403 : 503).json({
+      sucesso: false,
+      erro: invalidToken ? "Faça login e selecione uma escola ativa." : "Não foi possível validar o vínculo escolar.",
     });
   }
 }
@@ -63,25 +74,27 @@ app.get("/api/admin/estoque", requireAdmin, async (req, res) => {
   const params = categoria === "todos" ? [] : [categoria];
   try {
     const [items] = await pool.execute(
-      "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens ORDER BY nome",
+      "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo,ativo FROM estoque_itens WHERE escola_id=? ORDER BY nome",
+      [req.school.id],
     );
     const [moves] = await pool.execute(
-      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimentacao AS criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " ORDER BY m.data_movimentacao DESC LIMIT 200",
-      params,
+      "SELECT m.id,m.tipo,m.quantidade,m.motivo,m.data_movimentacao AS criado_em,i.nome AS item_nome,i.categoria,i.unidade FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id AND i.escola_id=m.escola_id WHERE m.escola_id=? AND " + periodoSql + categoriaSql + " ORDER BY m.data_movimentacao DESC LIMIT 200",
+      [req.school.id, ...params],
     );
     const [mt] = await pool.execute(
-      "SELECT m.tipo,COALESCE(SUM(m.quantidade),0) total FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " GROUP BY m.tipo",
-      params,
+      "SELECT m.tipo,COALESCE(SUM(m.quantidade),0) total FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id AND i.escola_id=m.escola_id WHERE m.escola_id=? AND " + periodoSql + categoriaSql + " GROUP BY m.tipo",
+      [req.school.id, ...params],
     );
     const totals = { entrada: 0, saida: 0, perda: 0 };
     mt.forEach((x) => (totals[x.tipo] = Number(x.total)));
     totals.total = totals.entrada + totals.saida + totals.perda;
     const [chartRows] = await pool.execute(
-      "SELECT i.id,i.nome,i.unidade,i.estoque_atual,SUM(CASE WHEN m.tipo='entrada' THEN m.quantidade ELSE 0 END) entradas,SUM(CASE WHEN m.tipo='saida' THEN m.quantidade ELSE 0 END) saidas,SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perdas FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id WHERE " + periodoSql + categoriaSql + " GROUP BY i.id,i.nome,i.unidade,i.estoque_atual ORDER BY i.nome",
-      params,
+      "SELECT i.id,i.nome,i.unidade,i.estoque_atual,SUM(CASE WHEN m.tipo='entrada' THEN m.quantidade ELSE 0 END) entradas,SUM(CASE WHEN m.tipo='saida' THEN m.quantidade ELSE 0 END) saidas,SUM(CASE WHEN m.tipo='perda' THEN m.quantidade ELSE 0 END) perdas FROM estoque_movimentos m JOIN estoque_itens i ON i.id=m.item_id AND i.escola_id=m.escola_id WHERE m.escola_id=? AND " + periodoSql + categoriaSql + " GROUP BY i.id,i.nome,i.unidade,i.estoque_atual ORDER BY i.nome",
+      [req.school.id, ...params],
     );
     const [w] = await pool.execute(
-      "SELECT COALESCE(SUM(alimentos_preparados_kg),0) preparado,COALESCE(SUM(alimentos_descartados_kg),0) descartado FROM desperdicio_registros WHERE data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)",
+      "SELECT COALESCE(SUM(alimentos_preparados_kg),0) preparado,COALESCE(SUM(alimentos_descartados_kg),0) descartado FROM desperdicio_registros WHERE escola_id=? AND data_ref>=DATE_SUB(CURDATE(),INTERVAL 30 DAY)",
+      [req.school.id],
     );
     const prep = Number(w[0]?.preparado || 0),
       discard = Number(w[0]?.descartado || 0),
@@ -159,8 +172,8 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
     });
   try {
     const [existing] = await pool.execute(
-      "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo FROM estoque_itens WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) LIMIT 1",
-      [nome],
+      "SELECT id,nome,categoria,unidade,estoque_atual,estoque_minimo FROM estoque_itens WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) LIMIT 1",
+      [req.school.id, nome],
     );
     if (existing.length) {
       return res.status(200).json({
@@ -171,8 +184,8 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
       });
     }
     const [r] = await pool.execute(
-      "INSERT INTO estoque_itens(nome,categoria,unidade,estoque_minimo) VALUES(?,?,?,?)",
-      [nome, categoria, unidade, min],
+      "INSERT INTO estoque_itens(escola_id,nome,categoria,unidade,estoque_minimo) VALUES(?,?,?,?,?)",
+      [req.school.id, nome, categoria, unidade, min],
     );
     return res.status(201).json({
       sucesso: true,
@@ -182,8 +195,8 @@ app.post("/api/admin/estoque/itens", requireAdmin, async (req, res) => {
   } catch (e) {
     if (e.code === "ER_DUP_ENTRY") {
       const [existing] = await pool.execute(
-        "SELECT id FROM estoque_itens WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) LIMIT 1",
-        [nome],
+        "SELECT id FROM estoque_itens WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) LIMIT 1",
+        [req.school.id, nome],
       );
       if (existing.length) {
         return res.status(200).json({
@@ -224,8 +237,8 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
   try {
     await conn.beginTransaction();
     const [rows] = await conn.execute(
-      "SELECT id,estoque_atual FROM estoque_itens WHERE id=? AND ativo=1 FOR UPDATE",
-      [itemId],
+      "SELECT id,estoque_atual FROM estoque_itens WHERE id=? AND escola_id=? AND ativo=1 FOR UPDATE",
+      [itemId, req.school.id],
     );
     if (!rows.length) {
       await conn.rollback();
@@ -241,13 +254,14 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
         .status(409)
         .json({ sucesso: false, erro: "Saldo insuficiente para essa saída." });
     }
-    await conn.execute("UPDATE estoque_itens SET estoque_atual=? WHERE id=?", [
+    await conn.execute("UPDATE estoque_itens SET estoque_atual=? WHERE id=? AND escola_id=?", [
       newBalance,
       itemId,
+      req.school.id,
     ]);
     await conn.execute(
-      "INSERT INTO estoque_movimentos(item_id,tipo,quantidade,motivo,criado_por,data_movimento,data_movimentacao) VALUES(?,?,?,?,?,NOW(),NOW())",
-      [itemId, type, qty, reason || "Não informado", req.auth.sub],
+      "INSERT INTO estoque_movimentos(escola_id,item_id,tipo,quantidade,motivo,criado_por,data_movimentacao) VALUES(?,?,?,?,?,?,NOW())",
+      [req.school.id, itemId, type, qty, reason || "Não informado", req.auth.sub],
     );
     await conn.commit();
     return res.status(201).json({
@@ -294,18 +308,20 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
     : "semana";
   try {
     const [rows] = await pool.execute(
-      "SELECT data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg FROM desperdicio_registros WHERE data_ref >= " +
+      "SELECT data_ref,refeicao,alimentos_preparados_kg,alimentos_descartados_kg FROM desperdicio_registros WHERE escola_id=? AND data_ref >= " +
         inicioPeriodoDesperdicio(periodo) +
         " ORDER BY data_ref ASC",
+      [req.school.id],
     );
     const [ingredientRows] = await pool.execute(
       "SELECT ingrediente AS nome, refeicao, " +
         "SUM(alimentos_preparados_kg) AS preparado, " +
         "SUM(alimentos_descartados_kg) AS kg, " +
         "ROUND(SUM(alimentos_descartados_kg) / NULLIF(SUM(alimentos_preparados_kg), 0) * 100, 1) AS percentual " +
-        "FROM desperdicio_registros WHERE data_ref >= " + inicioPeriodoDesperdicio(periodo) +
+        "FROM desperdicio_registros WHERE escola_id=? AND data_ref >= " + inicioPeriodoDesperdicio(periodo) +
         " AND ingrediente IS NOT NULL AND TRIM(ingrediente) <> '' " +
         "GROUP BY ingrediente, refeicao ORDER BY kg DESC LIMIT 100",
+      [req.school.id],
     );
     const prepared = rows.reduce(
         (s, r) => s + Number(r.alimentos_preparados_kg),
@@ -336,9 +352,12 @@ app.get("/api/desperdicio/dashboard", requireAdmin, async (req, res) => {
       meals = [...byMeal.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8),
       rate = prepared ? (discarded / prepared) * 100 : 0;
     const [limits] = await pool.execute(
-      "SELECT limite_taxa_percentual FROM desperdicio_configuracoes WHERE id=1",
+      "SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='desperdicio' LIMIT 1",
+      [req.school.id],
     );
-    const limit = Number(limits[0]?.limite_taxa_percentual ?? 10);
+    const rawWasteConfig = limits[0]?.configuracao;
+    const wasteConfig = typeof rawWasteConfig === "string" ? JSON.parse(rawWasteConfig || "{}") : rawWasteConfig || {};
+    const limit = Number(wasteConfig.limite_taxa_percentual ?? 10);
     return res.json({
       sucesso: true,
       kpis: {
@@ -451,10 +470,10 @@ function parseNumber(value) {
   return Number(String(value ?? "").trim().replace(",", "."));
 }
 
-async function enqueueOperationsImport(tipo, rows, usuarioId) {
+async function enqueueOperationsImport(tipo, rows, usuarioId, escolaId) {
   const [created] = await pool.execute(
-    "INSERT INTO operacoes_importacoes(tipo,status,payload_json,total_linhas,criado_por) VALUES(?,'recebida',?,?,?)",
-    [tipo, JSON.stringify(rows), rows.length, usuarioId],
+    "INSERT INTO operacoes_importacoes(escola_id,tipo,status,payload_json,total_linhas,criado_por) VALUES(?,?, 'recebida',?,?,?)",
+    [escolaId, tipo, JSON.stringify(rows), rows.length, usuarioId],
   );
   const importacaoId = Number(created.insertId);
   let connection;
@@ -466,7 +485,7 @@ async function enqueueOperationsImport(tipo, rows, usuarioId) {
     await channel.assertQueue(OPERATIONS_QUEUE, { durable: true });
     channel.sendToQueue(
       OPERATIONS_QUEUE,
-      Buffer.from(JSON.stringify({ importacaoId, usuarioId: Number(usuarioId) })),
+      Buffer.from(JSON.stringify({ importacaoId, usuarioId: Number(usuarioId), escolaId: Number(escolaId) })),
       {
         persistent: true,
         contentType: "application/json",
@@ -478,8 +497,8 @@ async function enqueueOperationsImport(tipo, rows, usuarioId) {
     return importacaoId;
   } catch (error) {
     await pool.execute(
-      "UPDATE operacoes_importacoes SET status='falhou',erros=?,concluido_em=NOW() WHERE id=?",
-      [JSON.stringify([{ erro: "Não foi possível confirmar o envio ao RabbitMQ." }]), importacaoId],
+      "UPDATE operacoes_importacoes SET status='falhou',erros=?,concluido_em=NOW() WHERE id=? AND escola_id=?",
+      [JSON.stringify([{ erro: "Não foi possível confirmar o envio ao RabbitMQ." }]), importacaoId, escolaId],
     );
     throw error;
   } finally {
@@ -519,7 +538,7 @@ async function handleWasteSpreadsheet(req, res) {
       }
     });
     if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
-    const id = await enqueueOperationsImport("desperdicio", valid, req.auth.sub);
+    const id = await enqueueOperationsImport("desperdicio", valid, req.auth.sub, req.school.id);
     return res.status(202).json({
       sucesso: true,
       importacao_id: id,
@@ -566,7 +585,7 @@ async function handleStockSpreadsheet(req, res) {
       }
     });
     if (errors.length) return res.status(400).json({ sucesso: false, erro: "A planilha contém linhas inválidas.", erros: errors.slice(0, 30) });
-    const id = await enqueueOperationsImport("estoque", valid, req.auth.sub);
+    const id = await enqueueOperationsImport("estoque", valid, req.auth.sub, req.school.id);
     return res.status(202).json({
       sucesso: true,
       importacao_id: id,
@@ -595,8 +614,8 @@ async function getImportStatus(req, res) {
   }
   try {
     const [rows] = await pool.execute(
-      "SELECT id,tipo,status,total_linhas,linhas_importadas,tentativas,erros,criado_em,atualizado_em,concluido_em FROM operacoes_importacoes WHERE id=? LIMIT 1",
-      [id],
+      "SELECT id,tipo,status,total_linhas,linhas_importadas,tentativas,erros,criado_em,atualizado_em,concluido_em FROM operacoes_importacoes WHERE id=? AND escola_id=? LIMIT 1",
+      [id, req.school.id],
     );
     if (!rows.length) return res.status(404).json({ sucesso: false, erro: "Importação não encontrada." });
     const row = rows[0];

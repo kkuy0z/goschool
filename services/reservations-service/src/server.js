@@ -41,38 +41,94 @@ app.get("/health", async (_req, res) => {
 
 async function requireReservaAccess(req, res, next) {
   try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
+    if (!req.cookies[COOKIE_NAME]) {
+      return res.status(401).json({ sucesso: false, erro: "Faça login para continuar." });
+    }
+    if (!JWT_SECRET) {
+      return res.status(503).json({
+        sucesso: false,
+        erro: "Autenticação não configurada.",
+      });
+    }
+
     const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
       issuer: "goschool-auth",
     });
-    const [rows] = await pool.execute(
-      "SELECT id,nome,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
+    const schoolClaims = jwt.verify(
+      req.cookies.goschool_active_school || "",
+      JWT_SECRET,
+      { issuer: "goschool-school-context" },
     );
-    const user = rows[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (!["professor", "adm"].includes(user.tipo))
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
       return res.status(403).json({
         sucesso: false,
-        erro: "Reservas disponíveis apenas para professores e administração.",
+        codigo: "CONTEXTO_ESCOLA_INVALIDO",
+        erro: "Selecione novamente a escola para continuar.",
       });
-    req.reservaUser = user;
+    }
+
+    const [rows] = await pool.execute(
+      `SELECT u.id,u.nome,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug,
+              l.status AS licenca_status
+       FROM usuarios u
+       JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       JOIN escolas e ON e.id=eu.escola_id
+       JOIN licencas_escola l ON l.escola_id=e.id
+       WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo'
+         AND e.status='ativa' AND l.status IN ('avaliacao','ativa')
+         AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+       ORDER BY l.id DESC LIMIT 1`,
+      [claims.sub, Number(schoolClaims.escolaId)],
+    );
+    const user = rows[0];
+    if (!user || !user.ativo) {
+      return res.status(401).json({
+        sucesso: false,
+        erro: "Sessão inválida ou vínculo escolar inativo.",
+      });
+    }
+    if (
+      user.slug !== "escola-estadual-newton-amaral" &&
+      process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true"
+    ) {
+      return res.status(503).json({
+        sucesso: false,
+        codigo: "MODULOS_AINDA_NAO_MULTI_TENANT",
+        erro: "As reservas desta escola ainda não foram liberadas.",
+      });
+    }
+    if (!["professor", "admin_escolar"].includes(user.papel)) {
+      return res.status(403).json({
+        sucesso: false,
+        erro: "Reservas disponíveis apenas para professores e administração escolar.",
+      });
+    }
+
+    req.auth = claims;
+    req.school = { id: Number(user.escola_id), slug: user.slug };
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
+    req.reservaUser = {
+      id:Number(user.id),
+      nome:user.nome,
+      tipo:roleMap[user.papel] || user.tipo,
+      papel:user.papel,
+    };
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login para acessar as reservas." });
+  } catch (error) {
+    const invalidContext = error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError";
+    return res.status(invalidContext ? 403 : 401).json({
+      sucesso: false,
+      erro: "Faça login e selecione uma escola ativa para acessar as reservas.",
+    });
   }
 }
 
-app.get("/api/reservas/recursos", requireReservaAccess, async (_req, res) => {
+app.get("/api/reservas/recursos", requireReservaAccess, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT id,nome,localizacao,capacidade FROM recursos_reserva WHERE ativo=1 ORDER BY nome",
+      "SELECT id,nome,localizacao,capacidade FROM recursos_reserva WHERE escola_id=? AND ativo=1 ORDER BY nome",
+      [req.school.id],
     );
     return res.json({
       sucesso: true,
@@ -100,8 +156,10 @@ app.get("/api/reservas", requireReservaAccess, async (req, res) => {
               r.status,u.nome AS usuario_nome,rr.nome AS recurso_nome
        FROM reservas r
        INNER JOIN usuarios u ON u.id=r.usuario_id
-       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id
+       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id AND rr.escola_id=r.escola_id
+       WHERE r.escola_id=?
        ORDER BY r.data_inicio ASC,r.id ASC`,
+      [req.school.id],
     );
     return res.json({
       sucesso: true,
@@ -181,8 +239,8 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
   try {
     await conn.beginTransaction();
     const [resourceRows] = await conn.execute(
-      "SELECT id FROM recursos_reserva WHERE id=? AND ativo=1 FOR UPDATE",
-      [recursoId],
+      "SELECT id FROM recursos_reserva WHERE id=? AND escola_id=? AND ativo=1 FOR UPDATE",
+      [recursoId, req.school.id],
     );
     if (!resourceRows.length) {
       await conn.rollback();
@@ -191,8 +249,8 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
         .json({ sucesso: false, erro: "Ambiente não encontrado ou inativo." });
     }
     const [conflicts] = await conn.execute(
-      "SELECT id FROM reservas WHERE recurso_id=? AND status IN ('PENDENTE','CONFIRMADA') AND data_inicio < ? AND data_fim > ? LIMIT 1",
-      [recursoId, fim, inicio],
+      "SELECT id FROM reservas WHERE escola_id=? AND recurso_id=? AND status IN ('PENDENTE','CONFIRMADA') AND data_inicio < ? AND data_fim > ? LIMIT 1",
+      [req.school.id, recursoId, fim, inicio],
     );
     if (conflicts.length) {
       await conn.rollback();
@@ -202,8 +260,8 @@ app.post("/api/reservas", requireReservaAccess, async (req, res) => {
       });
     }
     const [result] = await conn.execute(
-      "INSERT INTO reservas (recurso_id,usuario_id,titulo,finalidade,data_inicio,data_fim,status) VALUES (?,?,?,?,?,?, 'CONFIRMADA')",
-      [recursoId, req.reservaUser.id, titulo, finalidade || null, inicio, fim],
+      "INSERT INTO reservas (escola_id,recurso_id,usuario_id,titulo,finalidade,data_inicio,data_fim,status) VALUES (?,?,?,?,?,?,?, 'CONFIRMADA')",
+      [req.school.id, recursoId, req.reservaUser.id, titulo, finalidade || null, inicio, fim],
     );
     await conn.commit();
     return res.status(201).json({
@@ -230,8 +288,8 @@ app.delete("/api/reservas/:id", requireReservaAccess, async (req, res) => {
       .json({ sucesso: false, erro: "Identificador de reserva inválido." });
   try {
     const [rows] = await pool.execute(
-      "SELECT id,usuario_id,status FROM reservas WHERE id=? LIMIT 1",
-      [id],
+      "SELECT id,usuario_id,status FROM reservas WHERE id=? AND escola_id=? LIMIT 1",
+      [id, req.school.id],
     );
     const reserva = rows[0];
     if (!reserva)
@@ -239,7 +297,7 @@ app.delete("/api/reservas/:id", requireReservaAccess, async (req, res) => {
         .status(404)
         .json({ sucesso: false, erro: "Reserva não encontrada." });
     if (
-      req.reservaUser.tipo !== "adm" &&
+      req.reservaUser.papel !== "admin_escolar" &&
       String(reserva.usuario_id) !== String(req.reservaUser.id)
     )
       return res.status(403).json({
@@ -252,8 +310,8 @@ app.delete("/api/reservas/:id", requireReservaAccess, async (req, res) => {
         erro: "Esta reserva não pode mais ser cancelada.",
       });
     await pool.execute(
-      "UPDATE reservas SET status='CANCELADA',cancelado_por=?,cancelado_em=NOW() WHERE id=?",
-      [req.reservaUser.id, id],
+      "UPDATE reservas SET status='CANCELADA',cancelado_por=?,cancelado_em=NOW() WHERE id=? AND escola_id=?",
+      [req.reservaUser.id, id, req.school.id],
     );
     return res.json({ sucesso: true, mensagem: "Reserva cancelada." });
   } catch (error) {

@@ -105,7 +105,11 @@ const usersProxy = createProxyMiddleware({
     return pathname === "/api/admin/turmas" ||
       pathname.startsWith("/api/admin/turmas/") ||
       pathname === "/api/admin/usuarios" ||
-      pathname.startsWith("/api/admin/usuarios/");
+      pathname.startsWith("/api/admin/usuarios/") ||
+      pathname === "/api/escolas" ||
+      pathname.startsWith("/api/escolas/") ||
+      pathname === "/api/admin/escolas" ||
+      pathname.startsWith("/api/admin/escolas/");
   },
   on: {
     error: (_error, _req, res) => {
@@ -284,6 +288,7 @@ const pageAliases = new Map([
   ["/cadastro.html", "/perfis/compartilhado/cadastro.html"],
   ["/login", "/perfis/compartilhado/login.html"],
   ["/login.html", "/perfis/compartilhado/login.html"],
+  ["/solicitar-escola.html", "/perfis/compartilhado/solicitar-escola.html"],
   ["/inicio.html", "/perfis/compartilhado/inicio.html"],
   ["/privacy-policy.html", "/perfis/compartilhado/privacy-policy.html"],
 ]);

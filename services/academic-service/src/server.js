@@ -47,7 +47,7 @@ const heavyWriteLimiter=rateLimit({windowMs:60*1000,max:15,standardHeaders:true,
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
 app.use("/api/",generalLimiter);
 app.use("/api/ded/importacoes",heavyWriteLimiter);
-app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
+app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const extensionBearer=req.path==="/api/ded/extensao/capturas"&&/^Bearer\s+\S+$/i.test(req.get("Authorization")||"");if(req.path==="/api/ded/extensao/trocar"||extensionBearer)return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"academic-service"});}catch{res.status(503).json({status:"degraded",service:"academic-service"});}});
 
 // Mantém o indicador de refeições do painel alinhado ao calendário de São Paulo.
@@ -68,79 +68,196 @@ function diaAtualCardapio() {
 }
 
 async function requireAdmin(req, res, next) {
-  try {
-    if (!JWT_SECRET) {
-      return res.status(503).json({
-        erro: "Autenticação não configurada.",
-      });
-    }
-
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-
-    const [rows] = await pool.execute(
-      `SELECT id, tipo, ativo
-       FROM usuarios
-       WHERE id = ?
-       LIMIT 1`,
-      [claims.sub],
-    );
-
-    const user = rows[0];
-
-    if (!user || !user.ativo) {
-      return res.status(401).json({
-        erro: "Sessão inválida ou conta inativa.",
-      });
-    }
-
-    if (user.tipo !== "adm") {
-      return res.status(403).json({
-        erro: "Apenas a Coordenação pode cadastrar usuários.",
-      });
-    }
-
-    req.auth = claims;
-    return next();
-  } catch {
-    return res.status(401).json({
-      erro: "Faça login com uma conta administrativa.",
-    });
-  }
+  return requireAcademicAdmin(req,res,next);
 }
-
 
 async function requireDedAccess(req, res, next) {
+  return requireSessionUser(req, res, () => {
+    if (req.sessionUser.tipo !== "professor") {
+      return res.status(403).json({ sucesso:false, erro:"Importação do DED disponível apenas para professores." });
+    }
+    req.dedUser = req.sessionUser;
+    return next();
+  });
+}
+
+async function dedTeacherHasClass(db, req, turmaId) {
+  const [links] = await db.execute(
+    "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+    [req.school.id,turmaId,req.dedUser.id],
+  );
+  return links.length > 0;
+}
+
+const dedExtensionPairLimiter=rateLimit({windowMs:15*60*1000,max:10,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Muitas tentativas de pareamento. Aguarde e tente novamente."}});
+const dedExtensionTokenLimiter=rateLimit({windowMs:60*1000,max:30,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Limite de envios da extensão atingido."}});
+const hashDedSecret=(value)=>crypto.createHash("sha256").update(String(value)).digest("hex");
+const allowedDedHosts=new Set(["dedmais.educacao.mg.gov.br","www.diarioescolardigital.educacao.mg.gov.br"]);
+function dedOriginAllowed(value){
+  try { const url=new URL(value); return url.protocol==="https:"&&(allowedDedHosts.has(url.hostname)||url.hostname.endsWith(".dedmais.educacao.mg.gov.br")); }
+  catch { return false; }
+}
+app.post("/api/ded/extensao/parear",dedExtensionPairLimiter,requireDedAccess,async(req,res)=>{
+  const code=crypto.randomBytes(24).toString("base64url");
   try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [rows] = await pool.execute(
-      "SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
+    await pool.execute(
+      "INSERT INTO ded_extension_pairings (code_hash,usuario_id,escola_id,expira_em) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))",
+      [hashDedSecret(code),req.sessionUser.id,req.school.id],
     );
-    const user = rows[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (user.tipo !== "professor")
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Importação do DED disponível apenas para professores.",
-      });
-    req.dedUser = user;
-    next();
-  } catch {
-    return res.status(401).json({
-      sucesso: false,
-      erro: "Faça login no GoSchool para importar dados.",
-    });
+    return res.status(201).json({sucesso:true,codigo:code,expira_em_segundos:300,orientacao:"Informe este código uma única vez na extensão GoSchool. Não compartilhe o código."});
+  } catch(error) {
+    console.error("[DED extension] criar pareamento:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível iniciar o pareamento da extensão."});
+  }
+});
+app.post("/api/ded/extensao/trocar",dedExtensionPairLimiter,async(req,res)=>{
+  const code=String(req.body?.codigo||"").trim();
+  if(!/^[A-Za-z0-9_-]{30,40}$/.test(code))return res.status(400).json({sucesso:false,erro:"Código de pareamento inválido ou expirado."});
+  const conn=await pool.getConnection();
+  try{
+    await conn.beginTransaction();
+    const [rows]=await conn.execute(
+      "SELECT p.id,p.usuario_id,p.escola_id,u.ativo,eu.papel,eu.status AS vinculo_status FROM ded_extension_pairings p JOIN usuarios u ON u.id=p.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=p.usuario_id AND eu.escola_id=p.escola_id WHERE p.code_hash=? AND p.consumido_em IS NULL AND p.expira_em>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE",
+      [hashDedSecret(code)],
+    );
+    const pairing=rows[0];
+    if(!pairing||!pairing.ativo||pairing.papel!=="professor"||pairing.vinculo_status!=="ativo"){
+      await conn.rollback();
+      return res.status(401).json({sucesso:false,erro:"Código inválido, expirado ou sem permissão de professor."});
+    }
+    const token=crypto.randomBytes(32).toString("base64url");
+    await conn.execute("UPDATE ded_extension_pairings SET consumido_em=UTC_TIMESTAMP() WHERE id=?",[pairing.id]);
+    await conn.execute(
+      "INSERT INTO ded_extension_tokens (token_hash,usuario_id,escola_id,expira_em) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 90 DAY))",
+      [hashDedSecret(token),pairing.usuario_id,pairing.escola_id],
+    );
+    await conn.commit();
+    return res.status(201).json({sucesso:true,token,expira_em_dias:90});
+  }catch(error){
+    await conn.rollback();
+    console.error("[DED extension] trocar pareamento:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível concluir o pareamento."});
+  }finally{conn.release();}
+});
+async function requireDedExtensionToken(req,res,next){
+  const match=String(req.get("Authorization")||"").match(/^Bearer\s+([A-Za-z0-9_-]{40,60})$/i);
+  if(!match)return res.status(401).json({sucesso:false,erro:"Token da extensão ausente."});
+  try{
+    const [rows]=await pool.execute(
+      "SELECT t.id,t.usuario_id,t.escola_id,u.nome,u.ativo,eu.papel,eu.status AS vinculo_status,e.status AS escola_status,l.status AS licenca_status FROM ded_extension_tokens t JOIN usuarios u ON u.id=t.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=t.usuario_id AND eu.escola_id=t.escola_id JOIN escolas e ON e.id=t.escola_id JOIN licencas_escola l ON l.escola_id=t.escola_id AND l.status IN ('avaliacao','ativa') AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) WHERE t.token_hash=? AND t.revogado_em IS NULL AND t.expira_em>UTC_TIMESTAMP() ORDER BY l.id DESC LIMIT 1",
+      [hashDedSecret(match[1])],
+    );
+    const token=rows[0];
+    if(!token||!token.ativo||token.papel!=="professor"||token.vinculo_status!=="ativo"||token.escola_status!=="ativa"){
+      return res.status(401).json({sucesso:false,erro:"Token expirado, revogado ou sem permissão ativa."});
+    }
+    req.dedExtension={id:Number(token.id),usuarioId:Number(token.usuario_id),escolaId:Number(token.escola_id),nome:token.nome};
+    await pool.execute("UPDATE ded_extension_tokens SET ultimo_uso_em=UTC_TIMESTAMP() WHERE id=?",[token.id]);
+    return next();
+  }catch(error){
+    console.error("[DED extension] validar token:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível validar a extensão."});
   }
 }
+app.post("/api/ded/extensao/capturas",dedExtensionTokenLimiter,requireDedExtensionToken,async(req,res)=>{
+  const body=req.body||{};
+  const headers=Array.isArray(body.cabecalhos)?body.cabecalhos.map(v=>String(v||"").trim()):[];
+  const records=Array.isArray(body.registros)?body.registros:[];
+  if(body.schema!=="goschool-ded-v1"||!dedOriginAllowed(body.origem)||!headers.length||headers.length>100||headers.some(h=>!h||h.length>160)||new Set(headers).size!==headers.length||!records.length||records.length>3000){
+    return res.status(400).json({sucesso:false,erro:"Captura inválida. Confira a origem, os cabeçalhos e a quantidade de linhas."});
+  }
+  const sanitizedRecords=[];
+  for(const row of records){
+    if(!row||typeof row!=="object"||Array.isArray(row)||headers.some(h=>!["string","number","boolean"].includes(typeof(row[h]??""))||String(row[h]??"").length>2000)){
+      return res.status(400).json({sucesso:false,erro:"A captura contém uma linha ou valor inválido."});
+    }
+    sanitizedRecords.push(Object.fromEntries(headers.map(h=>[h,row[h]??""])));
+  }
+  const sourceUrl=new URL(body.origem);
+  const capture={
+    schema:body.schema,origem:sourceUrl.origin+sourceUrl.pathname,extraido_em:typeof body.extraido_em==="string"?body.extraido_em.slice(0,80):"",
+    titulo_pagina:typeof body.titulo_pagina==="string"?body.titulo_pagina.slice(0,240):"",
+    sistema_origem:typeof body.sistema_origem==="string"?body.sistema_origem.slice(0,20):"DED",
+    cabecalhos:headers,registros:sanitizedRecords,
+  };
+  const serialized=JSON.stringify(capture);
+  if(Buffer.byteLength(serialized,"utf8")>2*1024*1024)return res.status(413).json({sucesso:false,erro:"A captura excede o limite de 2 MB."});
+  const fingerprint=hashDedSecret(JSON.stringify({
+    escola_id:req.dedExtension.escolaId,
+    usuario_id:req.dedExtension.usuarioId,
+    schema:capture.schema,
+    origem:capture.origem,
+    titulo_pagina:capture.titulo_pagina,
+    cabecalhos:capture.cabecalhos,
+    registros:capture.registros,
+  }));
+  try{
+    const [result]=await pool.execute(
+      "INSERT INTO ded_extension_captures (escola_id,usuario_id,token_id,fingerprint,dados,total_registros,status) VALUES (?,?,?,?,?,?,'pendente') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
+      [req.dedExtension.escolaId,req.dedExtension.usuarioId,req.dedExtension.id,fingerprint,serialized,records.length],
+    );
+    const [rows]=await pool.execute("SELECT id,status,criado_em FROM ded_extension_captures WHERE id=? AND escola_id=? LIMIT 1",[result.insertId,req.dedExtension.escolaId]);
+    return res.status(201).json({sucesso:true,captura_id:Number(result.insertId),status:rows[0]?.status||"pendente",duplicada:result.affectedRows===0,total_registros:records.length,orientacao:"Captura recebida para revisão. Nenhuma nota ou falta foi importada."});
+  }catch(error){
+    console.error("[DED extension] receber captura:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível receber a captura."});
+  }
+});
+app.get("/api/ded/extensao/capturas",requireDedAccess,async(req,res)=>{
+  try{
+    const [rows]=await pool.execute(
+      "SELECT id,total_registros,status,criado_em FROM ded_extension_captures WHERE escola_id=? AND usuario_id=? AND status='pendente' ORDER BY id DESC LIMIT 50",
+      [req.school.id,req.sessionUser.id],
+    );
+    return res.json({sucesso:true,capturas:rows});
+  }catch(error){
+    console.error("[DED extension] listar capturas:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível listar as capturas pendentes."});
+  }
+});
+app.get("/api/ded/extensao/capturas/:id",requireDedAccess,async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({sucesso:false,erro:"Identificador de captura inválido."});
+  try{
+    const [rows]=await pool.execute(
+      "SELECT id,dados,total_registros,status,criado_em FROM ded_extension_captures WHERE id=? AND escola_id=? AND usuario_id=? LIMIT 1",
+      [id,req.school.id,req.sessionUser.id],
+    );
+    if(!rows.length)return res.status(404).json({sucesso:false,erro:"Captura não encontrada nesta escola."});
+    return res.json({sucesso:true,captura:{id:Number(rows[0].id),dados:typeof rows[0].dados==="string"?JSON.parse(rows[0].dados):rows[0].dados,total_registros:rows[0].total_registros,status:rows[0].status,criado_em:rows[0].criado_em}});
+  }catch(error){
+    console.error("[DED extension] consultar captura:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível abrir a captura."});
+  }
+});
+app.delete("/api/ded/extensao/capturas/:id",requireDedAccess,async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({sucesso:false,erro:"Identificador de captura inválido."});
+  try{
+    const [result]=await pool.execute(
+      "UPDATE ded_extension_captures SET status='descartada',dados=JSON_OBJECT(),fingerprint=SHA2(CONCAT(fingerprint,':discarded:',id,':',UTC_TIMESTAMP(6)),256) WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
+      [id,req.school.id,req.sessionUser.id],
+    );
+    if(!result.affectedRows)return res.status(404).json({sucesso:false,erro:"Captura pendente não encontrada."});
+    return res.json({sucesso:true,descartada:true});
+  }catch(error){
+    console.error("[DED extension] descartar captura:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível descartar a captura."});
+  }
+});
+app.post("/api/ded/extensao/revogar",requireDedAccess,async(req,res)=>{
+  const id=Number(req.body?.token_id);
+  try{
+    const [result]=await pool.execute(
+      "UPDATE ded_extension_tokens SET revogado_em=UTC_TIMESTAMP() WHERE usuario_id=? AND escola_id=? AND revogado_em IS NULL AND (?=0 OR id=?)",
+      [req.sessionUser.id,req.school.id,Number.isSafeInteger(id)&&id>0?id:0,Number.isSafeInteger(id)&&id>0?id:0],
+    );
+    return res.json({sucesso:true,revogados:result.affectedRows});
+  }catch(error){
+    console.error("[DED extension] revogar token:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível revogar o acesso da extensão."});
+  }
+});
 
 app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
   try {
@@ -150,13 +267,14 @@ app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
       return res.status(400).json({ sucesso: false, erro: "Informe uma turma e um ano letivo válidos." });
     }
     const [turmas] = await pool.execute(
-      "SELECT id,nome,ano_letivo FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
-      [turma, ano, ano],
+      "SELECT id,nome,ano_letivo FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      [req.school.id,turma, ano, ano],
     );
     if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada." });
+    if (!(await dedTeacherHasClass(pool,req,Number(turmas[0].id)))) return res.status(403).json({sucesso:false,erro:"Esta turma não está vinculada ao seu perfil de professor."});
     const [alunos] = await pool.execute(
-      "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",
-      [turmas[0].id],
+      "SELECT u.id,u.nome,u.email FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",
+      [req.school.id,turmas[0].id],
     );
     const estudantes = alunos.map((aluno) => {
       const local = String(aluno.email || "").toLowerCase().split("@")[0];
@@ -187,13 +305,14 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
   const colunaNome = acharColuna(["estudante", "aluno", "nome", "nome do aluno"]) || headers[1];
   if (!colunaNome) return res.status(400).json({ sucesso: false, erro: "Não encontrei a coluna de nome do estudante." });
   const [turmas] = await pool.execute(
-    "SELECT id FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
-    [turma, ano, ano],
+    "SELECT id FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+    [req.school.id,turma, ano, ano],
   );
   if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada para o ano informado." });
+  if (!(await dedTeacherHasClass(pool,req,Number(turmas[0].id)))) return res.status(403).json({sucesso:false,erro:"Esta turma não está vinculada ao seu perfil de professor."});
   const [alunos] = await pool.execute(
-    "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
-    [turmas[0].id],
+    "SELECT u.id,u.nome,u.email FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
+    [req.school.id,turmas[0].id],
   );
   const porMatricula = new Map();
   const matriculasDuplicadas = new Set();
@@ -255,6 +374,8 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
 
 app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   const body = req.body || {};
+  const capturaId = body.captura_id == null || body.captura_id === "" ? null : Number(body.captura_id);
+  if (capturaId !== null && (!Number.isSafeInteger(capturaId) || capturaId <= 0)) return res.status(400).json({sucesso:false,erro:"Captura de origem inválida."});
   const turma = String(body.turma || "").trim();
   const disciplina = String(body.disciplina || "").trim();
   const bimestre = String(body.bimestre || "").trim();
@@ -396,9 +517,25 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   try {
     await conn.beginTransaction();
 
+    if (capturaId !== null) {
+      const [capturas] = await conn.execute(
+        "SELECT id,dados FROM ded_extension_captures WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente' LIMIT 1 FOR UPDATE",
+        [capturaId,req.school.id,req.dedUser.id],
+      );
+      if (!capturas.length) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Esta captura já foi utilizada ou não pertence à sua conta nesta escola."});
+      }
+      const dadosCaptura=typeof capturas[0].dados==="string"?JSON.parse(capturas[0].dados):capturas[0].dados;
+      if(JSON.stringify(headers)!==JSON.stringify(dadosCaptura.cabecalhos)||JSON.stringify(records)!==JSON.stringify(dadosCaptura.registros)){
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Os dados enviados diferem da captura original. Reabra a captura e tente novamente."});
+      }
+    }
+
     const [turmas] = await conn.execute(
-      "SELECT id,ano_letivo FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
-      [turma, ano, ano],
+      "SELECT id,ano_letivo FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      [req.school.id,turma, ano, ano],
     );
     if (!turmas.length) {
       await conn.rollback();
@@ -408,16 +545,20 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       });
     }
     const turmaId = Number(turmas[0].id);
+    if (!(await dedTeacherHasClass(conn,req,turmaId))) {
+      await conn.rollback();
+      return res.status(403).json({sucesso:false,erro:"Esta turma não está vinculada ao seu perfil de professor."});
+    }
     const anoLetivo = Number(ano || turmas[0].ano_letivo);
     if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
       await conn.rollback();
       return res.status(400).json({ sucesso: false, erro: "A turma não possui ano letivo válido." });
     }
-    const config = await loadAcademicConfig(conn, turmaId, anoLetivo);
+    const config = await loadAcademicConfig(conn, req.school.id, turmaId, anoLetivo);
 
     const [alunos] = await conn.execute(
-      "SELECT id,nome,email,turma_id FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
-      [turmaId],
+      "SELECT u.id,u.nome,u.email,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
+      [req.school.id,turmaId],
     );
     const porMatricula = new Map();
     const porNome = new Map();
@@ -438,8 +579,9 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     }
 
     const [importResult] = await conn.execute(
-      "INSERT INTO ded_importacoes (turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?)",
+      "INSERT INTO ded_importacoes (escola_id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?,?)",
       [
+        req.school.id,
         turma,
         disciplina,
         ano,
@@ -498,18 +640,18 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
 
         // Reimportar a mesma planilha atualiza a nota DED existente em vez de duplicá-la.
         const [existing] = await conn.execute(
-          "SELECT id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND descricao=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
-          [aluno.id, disciplina, descricao, periodoInformado, anoLetivo],
+          "SELECT id FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND disciplina=? AND descricao=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
+          [req.school.id,aluno.id, disciplina, descricao, periodoInformado, anoLetivo],
         );
         if (existing.length) {
           await conn.execute(
-            "UPDATE academico_avaliacoes SET professor_id=?,nota=?,nota_maxima=?,peso=1,data_avaliacao=NULL WHERE id=?",
-            [req.dedUser.id, nota, notaMaxima, existing[0].id],
+            "UPDATE academico_avaliacoes SET professor_id=?,nota=?,nota_maxima=?,peso=1,data_avaliacao=NULL WHERE id=? AND escola_id=?",
+            [req.dedUser.id, nota, notaMaxima, existing[0].id,req.school.id],
           );
         } else {
           await conn.execute(
-            "INSERT INTO academico_avaliacoes (aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?, ?,1,?,?,NULL)",
-            [aluno.id, req.dedUser.id, disciplina, descricao, nota, notaMaxima, periodoInformado, anoLetivo],
+            "INSERT INTO academico_avaliacoes (escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?,?,?,1,?,?,NULL)",
+            [req.school.id,aluno.id, req.dedUser.id, disciplina, descricao, nota, notaMaxima, periodoInformado, anoLetivo],
           );
         }
         notasImportadas++;
@@ -519,8 +661,10 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       const faltas = faltasHeader ? numero(item.row[faltasHeader]) : null;
       if (faltas !== null && Number.isInteger(faltas) && faltas >= 0) {
         await conn.execute(
-          "INSERT INTO academico_registros (nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,NULL,?,NULL,?,?)",
+          "INSERT INTO academico_registros (escola_id,aluno_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,?,?,NULL,?,NULL,?,?)",
           [
+            req.school.id,
+            aluno.id,
             aluno.nome,
             disciplina,
             "Faltas (DED)",
@@ -535,6 +679,12 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       }
     }
 
+    if (capturaId !== null) {
+      await conn.execute(
+        "UPDATE ded_extension_captures SET status='importada' WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
+        [capturaId,req.school.id,req.dedUser.id],
+      );
+    }
     await conn.commit();
     return res.status(201).json({
       sucesso: true,
@@ -567,8 +717,8 @@ app.get(
         .json({ sucesso: false, erro: "Identificador inválido." });
     try {
       const [rows] = await pool.execute(
-        "SELECT id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por,criado_em FROM ded_importacoes WHERE id=? LIMIT 1",
-        [id],
+        "SELECT id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por,criado_em FROM ded_importacoes WHERE id=? AND escola_id=? LIMIT 1",
+        [id,req.school.id],
       );
       const item = rows[0];
       if (!item)
@@ -634,39 +784,22 @@ app.get(
 );
 
 async function requireAcademicAdmin(req, res, next) {
-  try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
-    const [rows] = await pool.execute(
-      "SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const u = rows[0];
-    if (!u || !u.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (u.tipo !== "adm")
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Somente a administração pode alterar regras e registrar dados acadêmicos.",
-      });
-    req.academicAdmin = u;
-    next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login como administrador." });
-  }
+  return requireSessionUser(req,res,() => {
+    if (req.sessionUser.papel_escolar !== "admin_escolar") {
+      return res.status(403).json({sucesso:false,erro:"Somente a administração desta escola pode executar esta ação."});
+    }
+    req.academicAdmin=req.sessionUser;
+    return next();
+  });
 }
 app.get(
   "/api/academico/configuracao",
   requireAcademicAdmin,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const [r] = await pool.execute(
-        "SELECT configuracao,atualizado_em FROM academico_config WHERE id=1",
+        "SELECT configuracao,atualizado_em FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",
+        [req.school.id],
       );
       const raw = r[0]?.configuracao;
       res.json({
@@ -770,8 +903,8 @@ app.put(
     };
     try {
       await pool.execute(
-        "INSERT INTO academico_config(id,configuracao,atualizado_por) VALUES(1,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
-        [JSON.stringify(configuracao), req.academicAdmin.id],
+        "INSERT INTO escola_configuracoes(escola_id,modulo,configuracao,atualizado_por) VALUES(?,'academico',?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
+        [req.school.id,JSON.stringify(configuracao), req.academicAdmin.id],
       );
       res.json({ sucesso: true, configuracao });
     } catch (e) {
@@ -782,13 +915,13 @@ app.put(
     }
   },
 );
-app.get("/api/academico/opcoes-registro", requireAcademicAdmin, async (_req, res) => {
+app.get("/api/academico/opcoes-registro", requireAcademicAdmin, async (req, res) => {
   try {
     const results = await Promise.all([
-      pool.execute("SELECT u.id,u.nome,t.nome AS turma,t.ano_letivo FROM usuarios u LEFT JOIN turmas t ON t.id=u.turma_id WHERE u.tipo='aluno' AND u.ativo=1 ORDER BY t.nome,u.nome"),
-      pool.execute("SELECT disciplina FROM academico_avaliacoes WHERE disciplina IS NOT NULL AND TRIM(disciplina)<>'' UNION SELECT disciplina FROM academico_registros WHERE disciplina IS NOT NULL AND TRIM(disciplina)<>'' ORDER BY disciplina"),
-      pool.execute("SELECT DISTINCT categoria FROM academico_registros WHERE categoria IS NOT NULL AND TRIM(categoria)<>'' ORDER BY categoria"),
-      pool.execute("SELECT configuracao FROM academico_config WHERE id=1"),
+      pool.execute("SELECT u.id,u.nome,t.nome AS turma,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY t.nome,u.nome",[req.school.id]),
+      pool.execute("SELECT disciplina FROM academico_avaliacoes WHERE escola_id=? AND disciplina IS NOT NULL AND TRIM(disciplina)<>'' UNION SELECT disciplina FROM academico_registros WHERE escola_id=? AND disciplina IS NOT NULL AND TRIM(disciplina)<>'' ORDER BY disciplina",[req.school.id,req.school.id]),
+      pool.execute("SELECT DISTINCT categoria FROM academico_registros WHERE escola_id=? AND categoria IS NOT NULL AND TRIM(categoria)<>'' ORDER BY categoria",[req.school.id]),
+      pool.execute("SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",[req.school.id]),
     ]);
     const students = results[0][0], disciplines = results[1][0], categories = results[2][0], configRows = results[3][0];
     const raw = configRows[0] && configRows[0].configuracao;
@@ -833,12 +966,14 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
   )
     return res.status(400).json({ sucesso: false, erro: "Valor inválido." });
   try {
-    const [studentRows] = await pool.execute("SELECT nome FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",[alunoId]);
+    const [studentRows] = await pool.execute("SELECT u.nome FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.papel='aluno' AND eu.status='ativo' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId]);
     if (!studentRows.length) return res.status(400).json({sucesso:false,erro:"O aluno selecionado não existe ou está inativo."});
     const nome = studentRows[0].nome;
     const [r] = await pool.execute(
-      "INSERT INTO academico_registros(nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO academico_registros(escola_id,aluno_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       [
+        req.school.id,
+        alunoId,
         nome,
         disciplina,
         categoria,
@@ -859,24 +994,13 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
       .json({ sucesso: false, erro: "Falha ao registrar informação." });
   }
 });
-app.get("/api/academico/meus-dados", async (req, res) => {
+app.get("/api/academico/meus-dados", requireSessionUser, async (req, res) => {
   try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
-    const [u] = await pool.execute(
-      "SELECT nome,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    if (!u[0] || !u[0].ativo || u[0].tipo !== "aluno")
-      return res
-        .status(403)
-        .json({ sucesso: false, erro: "Área exclusiva do aluno." });
+    const aluno=req.sessionUser;
+    if (aluno.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
     const [rows] = await pool.execute(
-      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE LOWER(TRIM(nome_aluno))=LOWER(TRIM(?)) ORDER BY data_registro DESC,id DESC",
-      [u[0].nome],
+      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE escola_id=? AND aluno_id=? ORDER BY data_registro DESC,id DESC",
+      [req.school.id,aluno.id],
     );
     res.json({ sucesso: true, registros: rows });
   } catch {
@@ -889,62 +1013,41 @@ app.get("/api/academico/meus-dados", async (req, res) => {
 /* Gerenciamento de turmas */
 /* Dados do painel do professor: consultas reais do banco, sem depender de rotas antigas de reservas de refeição. */
 async function requireDashboardUser(req, res, next) {
-  try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [rows] = await pool.execute(
-      "SELECT id, tipo, ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const user = rows[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (!["professor", "adm"].includes(user.tipo))
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Acesso exclusivo de professor e administração.",
-      });
-    req.dashboardUser = user;
+  return requireSessionUser(req,res,() => {
+    if (!["professor","adm"].includes(req.sessionUser.tipo)) return res.status(403).json({sucesso:false,erro:"Acesso exclusivo de professor e administração escolar."});
+    req.dashboardUser=req.sessionUser;
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login para acessar o painel." });
-  }
+  });
 }
 
 app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
   try {
     const [alunosRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM usuarios WHERE tipo='aluno' AND ativo=1",
+      "SELECT COUNT(*) AS total FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.papel='aluno' AND eu.status='ativo' AND u.ativo=1",
+      [req.school.id],
     );
     const [reservasHojeRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM reservas WHERE data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('CANCELADA','REJEITADA','ERRO') AND (?='adm' OR usuario_id=?)",
-      [req.dashboardUser.tipo, req.dashboardUser.id],
+      "SELECT COUNT(*) AS total FROM reservas WHERE escola_id=? AND data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('CANCELADA','REJEITADA','ERRO') AND (?='adm' OR usuario_id=?)",
+      [req.school.id,req.dashboardUser.tipo, req.dashboardUser.id],
     );
     const [pendentesRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM reservas WHERE status='PENDENTE' AND (?='adm' OR usuario_id=?)",
-      [req.dashboardUser.tipo, req.dashboardUser.id],
+      "SELECT COUNT(*) AS total FROM reservas WHERE escola_id=? AND status='PENDENTE' AND (?='adm' OR usuario_id=?)",
+      [req.school.id,req.dashboardUser.tipo, req.dashboardUser.id],
     );
     const [refeicoesRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM refeicoes WHERE dia_semana=?",
-      [diaAtualCardapio()],
+      "SELECT COUNT(*) AS total FROM refeicoes WHERE escola_id=? AND dia_semana=?",
+      [req.school.id,diaAtualCardapio()],
     );
     const [reservas] = await pool.execute(
       `SELECT r.id, r.titulo, r.finalidade,
               DATE_FORMAT(r.data_inicio, '%Y-%m-%dT%H:%i:%s') AS data_inicio,
               r.status, rr.nome AS recurso_nome
        FROM reservas r
-       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id
-       WHERE (?='adm' OR r.usuario_id=?)
+       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id AND rr.escola_id=r.escola_id
+       WHERE r.escola_id=? AND (?='adm' OR r.usuario_id=?)
        ORDER BY r.data_inicio DESC, r.id DESC
        LIMIT 5`,
-      [req.dashboardUser.tipo, req.dashboardUser.id],
+      [req.school.id,req.dashboardUser.tipo, req.dashboardUser.id],
     );
     return res.json({
       sucesso: true,
@@ -970,34 +1073,17 @@ app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
 });
 
 /* Restrições alimentares cadastradas pelo próprio aluno. */
-app.get("/api/usuario/alergias", async (req, res) => {
+app.get("/api/usuario/alergias", requireSessionUser, async (req, res) => {
   try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [users] = await pool.execute(
-      "SELECT id, tipo, ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const user = users[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (user.tipo !== "aluno")
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Consulta disponível apenas para alunos.",
-      });
+    const user=req.sessionUser;
+    if (user.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Consulta disponível apenas para alunos."});
     const [rows] = await pool.execute(
       `SELECT r.nome, ur.observacao
        FROM usuario_restricoes ur
-       INNER JOIN restricoes_alimentares r ON r.id=ur.restricao_id
-       WHERE ur.usuario_id=? AND r.ativo=1
+       INNER JOIN restricoes_alimentares r ON r.id=ur.restricao_id AND r.escola_id=ur.escola_id
+       WHERE ur.escola_id=? AND ur.usuario_id=? AND r.ativo=1
        ORDER BY r.nome`,
-      [user.id],
+      [req.school.id,user.id],
     );
     return res.json({
       sucesso: true,
@@ -1017,28 +1103,60 @@ app.get("/api/usuario/alergias", async (req, res) => {
 
 /* Reservas de ambientes e recursos escolares. */
 async function requireSessionUser(req, res, next) {
+  let validatingSchoolContext = false;
   try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [rows] = await pool.execute(
+    if (!JWT_SECRET) return res.status(503).json({ sucesso:false, erro:"Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer:"goschool-auth" });
+    const [users] = await pool.execute(
       "SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
       [claims.sub],
     );
-    if (!rows[0] || !rows[0].ativo)
-      return res
-        .status(401)
-        .json({ sucesso: false, erro: "Sessão inválida ou conta inativa." });
-    req.sessionUser = rows[0];
+    const user = users[0];
+    if (!user || !user.ativo) return res.status(401).json({ sucesso:false, erro:"Sessão inválida ou conta inativa." });
+
+    validatingSchoolContext = true;
+    const schoolClaims = jwt.verify(req.cookies.goschool_active_school || "", JWT_SECRET, { issuer:"goschool-school-context" });
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
+      return res.status(403).json({ sucesso:false, codigo:"CONTEXTO_ESCOLA_INVALIDO", erro:"Selecione novamente a escola ativa." });
+    }
+    const [memberships] = await pool.execute(
+      "SELECT e.id,e.nome,e.slug,eu.papel,eu.status AS vinculo_status,l.status AS licenca_status " +
+      "FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+      "JOIN licencas_escola l ON l.escola_id=e.id AND l.status IN ('avaliacao','ativa') " +
+      "AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) " +
+      "WHERE eu.usuario_id=? AND eu.escola_id=? AND eu.status='ativo' AND e.status='ativa' " +
+      "ORDER BY l.id DESC LIMIT 1",
+      [claims.sub,Number(schoolClaims.escolaId)],
+    );
+    const school = memberships[0];
+    if (!school) return res.status(403).json({ sucesso:false, erro:"Sua conta não possui vínculo ativo e licença válida nesta escola." });
+    if (school.slug !== "escola-estadual-newton-amaral" && process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+      return res.status(503).json({ sucesso:false, codigo:"MODULOS_AINDA_NAO_MULTI_TENANT", erro:"Os módulos ainda não foram liberados para esta escola." });
+    }
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
+    const [classRows] = await pool.execute(
+      "SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=? ORDER BY turma_id",
+      [school.id,claims.sub],
+    );
+    req.auth = claims;
+    req.school = school;
+    req.sessionUser = {
+      ...user,
+      tipo:roleMap[school.papel] || "servidor",
+      papel_escolar:school.papel,
+      escola_id:Number(school.id),
+      turma_id:classRows[0] ? Number(classRows[0].turma_id) : null,
+      turma_ids:classRows.map(row=>Number(row.turma_id)),
+    };
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login para continuar." });
+  } catch (error) {
+    const invalidToken = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    const missingSchool = validatingSchoolContext && invalidToken;
+    return res.status(missingSchool ? 403 : 401).json({
+      sucesso:false,
+      codigo:missingSchool ? "ESCOLA_NAO_SELECIONADA" : undefined,
+      erro:missingSchool ? "Selecione uma escola ativa para continuar." : "Faça login para continuar.",
+    });
   }
 }
 
@@ -1067,16 +1185,19 @@ function requireAcademicTeacher(req, res, next) {
   });
 }
 
-async function professorPodeAcessarAluno(conn, professorId, alunoId) {
+async function professorPodeAcessarAluno(conn, escolaId, professorId, alunoId) {
   const [rows] = await conn.execute(
-    `SELECT u.id,u.turma_id
-     FROM usuarios u
-     JOIN turmas t ON t.id=u.turma_id AND t.ativa=1
-     JOIN academico_turma_professores tp
-       ON tp.turma_id=u.turma_id AND tp.professor_id=?
-     WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1
+    `SELECT u.id,eut.turma_id
+     FROM escola_usuario_turmas eut
+     JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id
+     JOIN usuarios u ON u.id=eut.usuario_id
+     JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id AND t.ativa=1
+     JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id
+       AND tp.turma_id=eut.turma_id AND tp.professor_id=?
+     WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo'
+       AND eu.papel='aluno' AND u.ativo=1
      LIMIT 1`,
-    [professorId, alunoId],
+    [professorId,escolaId,alunoId],
   );
   return rows[0] || null;
 }
@@ -1108,19 +1229,22 @@ function normalizeAcademicPeriod(value, config) {
     period.localeCompare(input,"pt-BR",{sensitivity:"base"})===0
   ) || null;
 }
-async function loadAcademicConfig(conn, turmaId = null, anoLetivo = null) {
-  const [globalRows] = await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
-  let raw = globalRows[0]?.configuracao || {};
+async function loadAcademicConfig(conn, escolaId, turmaId = null, anoLetivo = null) {
+  const [schoolRows] = await conn.execute(
+    "SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",
+    [escolaId],
+  );
+  let raw = schoolRows[0]?.configuracao || {};
   if (turmaId && anoLetivo) {
     const [classRows] = await conn.execute(
-      "SELECT configuracao FROM academico_config_turmas WHERE turma_id=? AND ano_letivo=? LIMIT 1",
-      [turmaId, anoLetivo],
+      "SELECT configuracao FROM academico_config_turmas WHERE escola_id=? AND turma_id=? AND ano_letivo=? LIMIT 1",
+      [escolaId,turmaId,anoLetivo],
     );
     if (classRows[0]?.configuracao) raw = classRows[0].configuracao;
   }
   return parseAcademicConfig(raw);
 }
-async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, professorId = null) {
+async function recomputeStudentSubject(conn, escolaId, alunoId, disciplina, anoLetivo, config, professorId = null) {
   const periods = academicPeriods(config);
   const periodResults = [];
   for (let index = 0; index < periods.length; index++) {
@@ -1128,21 +1252,21 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
     const [gradeRows] = await conn.execute(
       `SELECT COALESCE(SUM((nota/nota_maxima)*10*peso)/NULLIF(SUM(peso),0),0) AS media, COUNT(*) AS total
        FROM academico_avaliacoes
-       WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
-      [alunoId, disciplina, periodo, anoLetivo],
+       WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
+      [escolaId,alunoId, disciplina, periodo, anoLetivo],
     );
     const [attendanceRows] = await conn.execute(
       `SELECT COUNT(*) AS total, COALESCE(SUM(presente=1),0) AS presencas
        FROM academico_frequencia
-       WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
-      [alunoId, disciplina, periodo, anoLetivo],
+       WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
+      [escolaId,alunoId, disciplina, periodo, anoLetivo],
     );
     const [recoveryRows] = await conn.execute(
       `SELECT nota,nota_maxima FROM academico_recuperacoes
-       WHERE aluno_id=? AND disciplina=? AND tipo='paralela'
+       WHERE escola_id=? AND aluno_id=? AND disciplina=? AND tipo='paralela'
          AND periodo_letivo=? AND ano_letivo=?
        ORDER BY criado_em DESC,id DESC LIMIT 1`,
-      [alunoId, disciplina, periodo, anoLetivo],
+      [escolaId,alunoId, disciplina, periodo, anoLetivo],
     );
     const totalAvaliacoes = Number(gradeRows[0]?.total || 0);
     const original = totalAvaliacoes ? Number(Number(gradeRows[0].media).toFixed(2)) : null;
@@ -1161,22 +1285,22 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
       let actorId = professorId;
       if (!actorId) {
         const [actorRows] = await conn.execute(
-          "SELECT professor_id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
-          [alunoId, disciplina, periodo, anoLetivo],
+          "SELECT professor_id FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
+          [escolaId,alunoId, disciplina, periodo, anoLetivo],
         );
         actorId = Number(actorRows[0]?.professor_id || 0);
       }
       if (!actorId) throw new Error("Não foi possível identificar o professor responsável pela avaliação.");
       await conn.execute(
         `INSERT INTO desempenho_academico
-          (aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,ano_letivo)
-         VALUES(?,?,?,?,?,?,?,?,?)
+          (escola_id,aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,ano_letivo)
+         VALUES(?,?,?,?,?,?,?,?,?,?)
          ON DUPLICATE KEY UPDATE
           professor_id=IF(VALUES(professor_id)>0,VALUES(professor_id),professor_id),
           nota=VALUES(nota),media_minima=VALUES(media_minima),
           frequencia_percentual=VALUES(frequencia_percentual),
           risco_recuperacao=VALUES(risco_recuperacao)`,
-        [alunoId, actorId, disciplina, original, config.mediaMinima, frequencia ?? 100,
+        [escolaId,alunoId, actorId, disciplina, original, config.mediaMinima, frequencia ?? 100,
           original < config.mediaMinima || (frequencia !== null && frequencia < config.frequenciaMinima),
           periodo, anoLetivo],
       );
@@ -1193,17 +1317,17 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
   const [annualAttendance] = await conn.execute(
     `SELECT COUNT(*) AS total,COALESCE(SUM(presente=1),0) AS presencas
      FROM academico_frequencia
-     WHERE aluno_id=? AND disciplina=? AND ano_letivo=?`,
-    [alunoId, disciplina, anoLetivo],
+     WHERE escola_id=? AND aluno_id=? AND disciplina=? AND ano_letivo=?`,
+    [escolaId,alunoId, disciplina, anoLetivo],
   );
   const annualClasses = Number(annualAttendance[0]?.total || 0);
   const annualPresence = Number(annualAttendance[0]?.presencas || 0);
   const frequenciaAnual = annualClasses ? Number((annualPresence * 100 / annualClasses).toFixed(2)) : null;
   const [finalRows] = await conn.execute(
     `SELECT nota,nota_maxima FROM academico_recuperacoes
-     WHERE aluno_id=? AND disciplina=? AND tipo='final' AND ano_letivo=?
+     WHERE escola_id=? AND aluno_id=? AND disciplina=? AND tipo='final' AND ano_letivo=?
      ORDER BY criado_em DESC,id DESC LIMIT 1`,
-    [alunoId, disciplina, anoLetivo],
+    [escolaId,alunoId, disciplina, anoLetivo],
   );
   const notaRecuperacaoFinal = finalRows[0]
     ? Number((Number(finalRows[0].nota) / Number(finalRows[0].nota_maxima) * 10).toFixed(2))
@@ -1234,11 +1358,12 @@ app.get("/api/academico/turmas", requireAcademicStaff, async (req, res) => {
     const [rows] =
       req.sessionUser.tipo === "professor"
         ? await pool.execute(
-            "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id WHERE t.ativa=1 AND tp.professor_id=? ORDER BY t.ano_letivo DESC,t.nome",
-            [req.sessionUser.id],
+            "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id AND tp.escola_id=t.escola_id WHERE t.escola_id=? AND t.ativa=1 AND tp.escola_id=? AND tp.professor_id=? ORDER BY t.ano_letivo DESC,t.nome",
+            [req.school.id,req.school.id,req.sessionUser.id],
           )
         : await pool.execute(
-            "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome",
+            "SELECT id,nome,ano_letivo,turno FROM turmas WHERE escola_id=? AND ativa=1 ORDER BY ano_letivo DESC,nome",
+            [req.school.id],
           );
     return res.json({ sucesso: true, turmas: rows });
   } catch (e) {
@@ -1259,8 +1384,8 @@ app.get(
       return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
     try {
       const [turmas] = await pool.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
-        [turmaId],
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",
+        [turmaId,req.school.id],
       );
       if (!turmas.length)
         return res
@@ -1268,8 +1393,8 @@ app.get(
           .json({ sucesso: false, erro: "Turma não encontrada ou inativa." });
       if (req.sessionUser.tipo === "professor") {
         const [vinculo] = await pool.execute(
-          "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-          [turmaId, req.sessionUser.id],
+          "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+          [req.school.id,turmaId, req.sessionUser.id],
         );
         if (!vinculo.length)
           return res.status(403).json({
@@ -1278,8 +1403,8 @@ app.get(
           });
       }
       const [rows] = await pool.execute(
-        "SELECT id,nome FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1 ORDER BY nome",
-        [turmaId],
+        "SELECT u.id,u.nome FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",
+        [req.school.id,turmaId],
       );
       return res.json({
         sucesso: true,
@@ -1294,10 +1419,11 @@ app.get(
   },
 );
 
-app.get("/api/admin/academico/professores", requireAdmin, async (_req, res) => {
+app.get("/api/admin/academico/professores", requireAdmin, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT id,nome,email FROM usuarios WHERE tipo='professor' AND ativo=1 ORDER BY nome",
+      "SELECT u.id,u.nome,u.email FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.papel='professor' AND eu.status='ativo' AND u.ativo=1 ORDER BY u.nome",
+      [req.school.id],
     );
     return res.json({
       sucesso: true,
@@ -1324,8 +1450,8 @@ app.get(
       return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
     try {
       const [rows] = await pool.execute(
-        "SELECT u.id,u.nome,u.email FROM academico_turma_professores tp JOIN usuarios u ON u.id=tp.professor_id WHERE tp.turma_id=? ORDER BY u.nome",
-        [turmaId],
+        "SELECT u.id,u.nome,u.email FROM academico_turma_professores tp JOIN usuarios u ON u.id=tp.professor_id WHERE tp.escola_id=? AND tp.turma_id=? ORDER BY u.nome",
+        [req.school.id,turmaId],
       );
       return res.json({
         sucesso: true,
@@ -1368,8 +1494,8 @@ app.put(
     try {
       await conn.beginTransaction();
       const [turmas] = await conn.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 FOR UPDATE",
-        [turmaId],
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 FOR UPDATE",
+        [turmaId,req.school.id],
       );
       if (!turmas.length) {
         await conn.rollback();
@@ -1379,10 +1505,10 @@ app.put(
       }
       if (ids.length) {
         const [teachers] = await conn.execute(
-          "SELECT id FROM usuarios WHERE tipo='professor' AND ativo=1 AND id IN (" +
+          "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.papel='professor' AND eu.status='ativo' WHERE u.ativo=1 AND u.id IN (" +
             ids.map(() => "?").join(",") +
             ")",
-          ids,
+          [req.school.id,...ids],
         );
         if (teachers.length !== ids.length) {
           await conn.rollback();
@@ -1393,13 +1519,21 @@ app.put(
         }
       }
       await conn.execute(
-        "DELETE FROM academico_turma_professores WHERE turma_id=?",
-        [turmaId],
+        "DELETE FROM academico_turma_professores WHERE escola_id=? AND turma_id=?",
+        [req.school.id,turmaId],
+      );
+      await conn.execute(
+        "DELETE eut FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.papel='professor'",
+        [req.school.id,turmaId],
       );
       for (const professorId of ids) {
         await conn.execute(
-          "INSERT INTO academico_turma_professores(turma_id,professor_id) VALUES(?,?)",
-          [turmaId, professorId],
+          "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
+          [req.school.id,turmaId, professorId],
+        );
+        await conn.execute(
+          "INSERT IGNORE INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
+          [req.school.id,professorId,turmaId],
         );
       }
       await conn.commit();
@@ -1453,12 +1587,12 @@ app.post(
       await conn.beginTransaction();
       const [students] = req.sessionUser.tipo === "adm"
         ? await conn.execute(
-            "SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
-            [alunoId],
+            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 LIMIT 1",
+            [req.school.id,alunoId],
           )
         : await conn.execute(
-            "SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
-            [req.sessionUser.id, alunoId],
+            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
+            [req.sessionUser.id,req.school.id,alunoId],
           );
       if (!students.length) {
         await conn.rollback();
@@ -1468,7 +1602,7 @@ app.post(
       if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
         throw new Error("A turma do aluno não possui ano letivo válido.");
       }
-      const config = await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
+      const config = await loadAcademicConfig(conn, req.school.id, Number(students[0].turma_id), anoLetivo);
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if (!periodoNormalizado) {
         await conn.rollback();
@@ -1479,10 +1613,10 @@ app.post(
         // A nota é normalizada para a escala institucional de 0 a 10 na apuração.
       }
       await conn.execute(
-        "INSERT INTO academico_avaliacoes(aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?,?)",
-        [alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, anoLetivo, avaliacao.data || null],
+        "INSERT INTO academico_avaliacoes(escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        [req.school.id,alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, anoLetivo, avaliacao.data || null],
       );
-      const resultado = await recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, Number(req.sessionUser.id));
+      const resultado = await recomputeStudentSubject(conn, req.school.id, alunoId, disciplina, anoLetivo, config, Number(req.sessionUser.id));
       const periodoAtual = resultado.periodos.find((x) => x.periodo === periodo);
       const eventKey = "risco:" + alunoId + ":" + disciplina.toLocaleLowerCase("pt-BR") + ":" + periodo + ":" + anoLetivo;
       const risco = periodoAtual && periodoAtual.media !== null &&
@@ -1492,26 +1626,26 @@ app.post(
         const titulo = "Atenção: risco de recuperação";
         const mensagem = "Sua média ou frequência em " + disciplina + " está abaixo do limite configurado para " + periodo + ".";
         const [created] = await conn.execute(
-          "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'risco_recuperacao',?,?,?,?)",
-          [alunoId, disciplina, titulo, mensagem, eventKey],
+          "INSERT IGNORE INTO academico_notificacoes(escola_id,aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,?,'risco_recuperacao',?,?,?,?)",
+          [req.school.id,alunoId, disciplina, titulo, mensagem, eventKey],
         );
         if (created.affectedRows) {
           await enqueueOutboxEvent(conn, {
             chaveEvento: "push:" + eventKey,
             tipoEvento: "notificacao.push.solicitada",
-            payload: { usuarioId: alunoId, titulo, mensagem, tag: eventKey, url: "/aluno.html" },
+            payload: { escolaId:Number(req.school.id),usuarioId: alunoId, titulo, mensagem, tag: eventKey, url: "/aluno.html" },
           });
         }
       } else {
         await conn.execute(
-          "DELETE FROM academico_notificacoes WHERE aluno_id=? AND tipo='risco_recuperacao' AND chave_evento=?",
-          [alunoId, eventKey],
+          "DELETE FROM academico_notificacoes WHERE escola_id=? AND aluno_id=? AND tipo='risco_recuperacao' AND chave_evento=?",
+          [req.school.id,alunoId, eventKey],
         );
       }
       await enqueueOutboxEvent(conn, {
         chaveEvento: "academico.avaliacao:" + crypto.randomUUID(),
         tipoEvento: "academico.avaliacao.registrada",
-        payload: { alunoId, professorId: Number(req.sessionUser.id), disciplina, periodoLetivo: periodo, anoLetivo, mediaPeriodo: periodoAtual?.media ?? null },
+        payload: { escolaId:Number(req.school.id),alunoId, professorId: Number(req.sessionUser.id), disciplina, periodoLetivo: periodo, anoLetivo, mediaPeriodo: periodoAtual?.media ?? null },
       });
       await conn.commit();
       return res.status(201).json({
@@ -1537,20 +1671,20 @@ app.get("/api/academico/regras", requireAcademicStaff, async (req, res) => {
   try {
     if (turmaId && req.sessionUser.tipo === "professor") {
       const [access] = await pool.execute(
-        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-        [turmaId, req.sessionUser.id],
+        "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+        [req.school.id,turmaId, req.sessionUser.id],
       );
       if (!access.length) return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
     }
     let year = null;
     if (turmaId) {
-      const [classes] = await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+      const [classes] = await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",[turmaId,req.school.id]);
       if (!classes.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
       year = Number(classes[0].ano_letivo);
     }
     const conn = await pool.getConnection();
     try {
-      const config = await loadAcademicConfig(conn,turmaId,year);
+      const config = await loadAcademicConfig(conn,req.school.id,turmaId,year);
       return res.json({sucesso:true,configuracao:config,periodos:academicPeriods(config)});
     } finally { conn.release(); }
   } catch(e) {
@@ -1563,11 +1697,11 @@ app.get("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
   const turmaId=Number(req.params.id);
   if(!Number.isSafeInteger(turmaId)||turmaId<=0) return res.status(400).json({sucesso:false,erro:"Turma inválida."});
   try {
-    const [rows]=await pool.execute("SELECT t.ano_letivo,c.configuracao FROM turmas t LEFT JOIN academico_config_turmas c ON c.turma_id=t.id AND c.ano_letivo=t.ano_letivo WHERE t.id=? LIMIT 1",[turmaId]);
+    const [rows]=await pool.execute("SELECT t.ano_letivo,c.configuracao FROM turmas t LEFT JOIN academico_config_turmas c ON c.escola_id=t.escola_id AND c.turma_id=t.id AND c.ano_letivo=t.ano_letivo WHERE t.id=? AND t.escola_id=? LIMIT 1",[turmaId,req.school.id]);
     if(!rows.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
     const conn=await pool.getConnection();
     try {
-      const global=await loadAcademicConfig(conn,null,null);
+      const global=await loadAcademicConfig(conn,req.school.id,null,null);
       const config=rows[0].configuracao ? parseAcademicConfig(rows[0].configuracao) : global;
       return res.json({sucesso:true,anoLetivo:Number(rows[0].ano_letivo),personalizada:!!rows[0].configuracao,configuracao:config,periodos:academicPeriods(config)});
     } finally {conn.release();}
@@ -1578,9 +1712,9 @@ app.put("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
   if(!Number.isSafeInteger(turmaId)||turmaId<=0||!c||typeof c!=="object"||Array.isArray(c))
     return res.status(400).json({sucesso:false,erro:"Turma ou configuração inválida."});
   try {
-    const [classes]=await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+    const [classes]=await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",[turmaId,req.school.id]);
     if(!classes.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});
-    const [globalRows]=await pool.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+    const [globalRows]=await pool.execute("SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",[req.school.id]);
     const base=parseAcademicConfig(globalRows[0]?.configuracao);
     const merged={...base,...c,escalaNotas:10};
     const expectedPeriods = merged.periodicidade === "trimestre" ? 3 : 4;
@@ -1594,8 +1728,8 @@ app.put("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
        !Number.isFinite(config.frequenciaMinima)||config.frequenciaMinima<0||config.frequenciaMinima>100)
       return res.status(400).json({sucesso:false,erro:"Média ou frequência mínima inválida."});
     await pool.execute(
-      "INSERT INTO academico_config_turmas(turma_id,ano_letivo,configuracao,atualizado_por) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
-      [turmaId,Number(classes[0].ano_letivo),JSON.stringify(merged),req.academicAdmin.id],
+      "INSERT INTO academico_config_turmas(escola_id,turma_id,ano_letivo,configuracao,atualizado_por) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
+      [req.school.id,turmaId,Number(classes[0].ano_letivo),JSON.stringify(merged),req.academicAdmin.id],
     );
     return res.json({sucesso:true,configuracao:config,mensagem:"Regras específicas da turma salvas."});
   } catch(e) {console.error("[academico] salvar config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível salvar as regras da turma."});}
@@ -1604,7 +1738,7 @@ app.delete("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async
   const turmaId=Number(req.params.id);
   if(!Number.isSafeInteger(turmaId)||turmaId<=0)return res.status(400).json({sucesso:false,erro:"Turma inválida."});
   try {
-    await pool.execute("DELETE FROM academico_config_turmas WHERE turma_id=?",( [turmaId] ));
+    await pool.execute("DELETE FROM academico_config_turmas WHERE escola_id=? AND turma_id=?",[req.school.id,turmaId]);
     return res.json({sucesso:true,mensagem:"A turma voltou a utilizar as regras gerais da escola."});
   } catch(e) {console.error("[academico] remover config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível restaurar as regras gerais."});}
 });
@@ -1629,14 +1763,14 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
   try {
     await conn.beginTransaction();
     const [students] = req.sessionUser.tipo === "adm"
-      ? await conn.execute("SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[alunoId])
-      : await conn.execute("SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,alunoId]);
+      ? await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId])
+      : await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,req.school.id,alunoId]);
     if (!students.length) {
       await conn.rollback();
       return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
     }
     const anoLetivo=Number(students[0].ano_letivo);
-    const config=await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
+    const config=await loadAcademicConfig(conn, req.school.id, Number(students[0].turma_id), anoLetivo);
     if (tipo==="paralela") {
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if (!periodoNormalizado) {
@@ -1647,9 +1781,9 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
     }
     const [attendance]=await conn.execute(
       tipo==="paralela"
-        ? "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?"
-        : "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND ano_letivo=?",
-      tipo==="paralela" ? [alunoId,disciplina,periodo,anoLetivo] : [alunoId,disciplina,anoLetivo],
+        ? "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?"
+        : "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND disciplina=? AND ano_letivo=?",
+      tipo==="paralela" ? [req.school.id,alunoId,disciplina,periodo,anoLetivo] : [req.school.id,alunoId,disciplina,anoLetivo],
     );
     const total=Number(attendance[0]?.total||0);
     const frequency=total ? Number((Number(attendance[0].presencas)*100/total).toFixed(2)) : 100;
@@ -1657,7 +1791,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       await conn.rollback();
       return res.status(409).json({sucesso:false,erro:"Recuperação bloqueada: frequência de "+frequency.toFixed(2)+"% abaixo do mínimo de "+config.frequenciaMinima+"%."});
     }
-    const current=await recomputeStudentSubject(conn,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
+    const current=await recomputeStudentSubject(conn,req.school.id,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
     if (tipo==="paralela") {
       const item=current.periodos.find(x=>x.periodo===periodo);
       if (!item || item.mediaOriginal===null) {
@@ -1674,12 +1808,12 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
         return res.status(409).json({sucesso:false,erro:"Recuperação final disponível apenas quando a média anual está abaixo da mínima."});
       }
       const [countRows]=await conn.execute(
-        "SELECT COUNT(DISTINCT disciplina) total FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? AND tipo='final'",
-        [alunoId,anoLetivo],
+        "SELECT COUNT(DISTINCT disciplina) total FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? AND tipo='final'",
+        [req.school.id,alunoId,anoLetivo],
       );
       const [already]=await conn.execute(
-        "SELECT 1 FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? AND tipo='final' AND disciplina=? LIMIT 1",
-        [alunoId,anoLetivo,disciplina],
+        "SELECT 1 FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? AND tipo='final' AND disciplina=? LIMIT 1",
+        [req.school.id,alunoId,anoLetivo,disciplina],
       );
       if (!already.length && Number(countRows[0]?.total||0)>=config.limiteDisciplinasRecuperacaoFinal) {
         await conn.rollback();
@@ -1687,14 +1821,14 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       }
     }
     await conn.execute(
-      "INSERT INTO academico_recuperacoes(aluno_id,professor_id,disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima) VALUES(?,?,?,?,?,?,?,?)",
-      [alunoId,req.sessionUser.id,disciplina,tipo,periodo,anoLetivo,nota,notaMaxima],
+      "INSERT INTO academico_recuperacoes(escola_id,aluno_id,professor_id,disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima) VALUES(?,?,?,?,?,?,?,?,?)",
+      [req.school.id,alunoId,req.sessionUser.id,disciplina,tipo,periodo,anoLetivo,nota,notaMaxima],
     );
-    const updated=await recomputeStudentSubject(conn,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
+    const updated=await recomputeStudentSubject(conn,req.school.id,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
     await enqueueOutboxEvent(conn,{
       chaveEvento:"academico.recuperacao:"+crypto.randomUUID(),
       tipoEvento:"academico.recuperacao.registrada",
-      payload:{alunoId,professorId:Number(req.sessionUser.id),disciplina,tipo,periodoLetivo:periodo,anoLetivo,nota},
+      payload:{escolaId:Number(req.school.id),alunoId,professorId:Number(req.sessionUser.id),disciplina,tipo,periodoLetivo:periodo,anoLetivo,nota},
     });
     await conn.commit();
     return res.status(201).json({sucesso:true,resultado:updated,mensagem:"Recuperação registrada e resultado recalculado."});
@@ -1705,28 +1839,28 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
   } finally { conn.release(); }
 });
 
-app.get("/api/academico/painel-aluno", async (req, res) => {
+app.get("/api/academico/painel-aluno", requireSessionUser, async (req, res) => {
   const conn=await pool.getConnection();
   try {
-    const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET||"",{issuer:"goschool-auth"});
-    const [users]=await conn.execute(
-      "SELECT u.id,u.tipo,u.ativo,u.turma_id,t.ano_letivo FROM usuarios u LEFT JOIN turmas t ON t.id=u.turma_id WHERE u.id=? LIMIT 1",
-      [claims.sub],
-    );
-    const aluno=users[0];
-    if(!aluno||!aluno.ativo||aluno.tipo!=="aluno")
+    const aluno=req.sessionUser;
+    if(aluno.tipo!=="aluno")
       return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
-    const anoLetivo=Number(aluno.ano_letivo||new Date().getFullYear());
-    const config=await loadAcademicConfig(conn, Number(aluno.turma_id), anoLetivo);
+    const [classes]=await conn.execute(
+      "SELECT t.id AS turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND t.ativa=1 ORDER BY t.ano_letivo DESC,t.id LIMIT 1",
+      [req.school.id,aluno.id],
+    );
+    const turmaId=classes[0] ? Number(classes[0].turma_id) : null;
+    const anoLetivo=Number(classes[0]?.ano_letivo||new Date().getFullYear());
+    const config=await loadAcademicConfig(conn,req.school.id,turmaId,anoLetivo);
     const [subjects]=await conn.execute(
-      `SELECT disciplina FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=?
-       UNION SELECT disciplina FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=?
-       UNION SELECT disciplina FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY disciplina`,
-      [aluno.id,anoLetivo,aluno.id,anoLetivo,aluno.id,anoLetivo],
+      `SELECT disciplina FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=?
+       UNION SELECT disciplina FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND ano_letivo=?
+       UNION SELECT disciplina FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? ORDER BY disciplina`,
+      [req.school.id,aluno.id,anoLetivo,req.school.id,aluno.id,anoLetivo,req.school.id,aluno.id,anoLetivo],
     );
     const desempenho=[];
     for(const row of subjects){
-      const result=await recomputeStudentSubject(conn,Number(aluno.id),row.disciplina,anoLetivo,config,null);
+      const result=await recomputeStudentSubject(conn,req.school.id,Number(aluno.id),row.disciplina,anoLetivo,config,null);
       desempenho.push({
         disciplina:row.disciplina,
         nota:result.resultadoFinal ?? result.mediaAnual,
@@ -1744,28 +1878,28 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
       });
     }
     const [avaliacoes]=await conn.execute(
-      "SELECT disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY data_avaliacao DESC,id DESC",
-      [aluno.id,anoLetivo],
+      "SELECT disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? ORDER BY data_avaliacao DESC,id DESC",
+      [req.school.id,aluno.id,anoLetivo],
     );
     const [frequencias]=await conn.execute(
-      "SELECT disciplina,periodo_letivo,COUNT(*) aulas,SUM(presente=1) presencas,ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo,disciplina",
-      [aluno.id,anoLetivo],
+      "SELECT disciplina,periodo_letivo,COUNT(*) aulas,SUM(presente=1) presencas,ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND ano_letivo=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo,disciplina",
+      [req.school.id,aluno.id,anoLetivo],
     );
     const [recuperacoes]=await conn.execute(
-      "SELECT disciplina,tipo,periodo_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY criado_em DESC,id DESC",
-      [aluno.id,anoLetivo],
+      "SELECT disciplina,tipo,periodo_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? ORDER BY criado_em DESC,id DESC",
+      [req.school.id,aluno.id,anoLetivo],
     );
     const [avisos]=await conn.execute(
       `SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,
         u.nome AS professor,
-        (SELECT a.id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) AS aviso_id,
+        (SELECT a.id FROM academico_avisos a WHERE a.escola_id=n.escola_id AND CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) AS aviso_id,
         (SELECT JSON_ARRAYAGG(JSON_OBJECT('id',an.id,'nome',an.nome_arquivo,'mimeType',an.mime_type,'tamanho',an.tamanho_bytes))
          FROM academico_aviso_anexos an
-         WHERE an.aviso_id=(SELECT a2.id FROM academico_avisos a2 WHERE CONCAT('aviso:',a2.id)=n.chave_evento LIMIT 1)) AS anexos
+         WHERE an.aviso_id=(SELECT a2.id FROM academico_avisos a2 WHERE a2.escola_id=n.escola_id AND CONCAT('aviso:',a2.id)=n.chave_evento LIMIT 1)) AS anexos
        FROM academico_notificacoes n
-       LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1)
-       WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100`,
-      [aluno.id],
+       LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE a.escola_id=n.escola_id AND CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1)
+       WHERE n.escola_id=? AND n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100`,
+      [req.school.id,aluno.id],
     );
     return res.json({
       sucesso:true,anoLetivo,configuracao:{mediaMinima:config.mediaMinima,frequenciaMinima:config.frequenciaMinima,periodicidade:config.periodicidade},
@@ -1808,8 +1942,8 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     await conn.beginTransaction();
     if (turmaId) {
       const [activeClass] = await conn.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
-        [turmaId],
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",
+        [turmaId,req.school.id],
       );
       if (!activeClass.length) {
         await conn.rollback();
@@ -1819,8 +1953,8 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       }
       if (req.sessionUser.tipo === "professor") {
         const [vinculo] = await conn.execute(
-          "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-          [turmaId, req.sessionUser.id],
+          "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+          [req.school.id,turmaId, req.sessionUser.id],
         );
         if (!vinculo.length) {
           await conn.rollback();
@@ -1834,19 +1968,20 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     let students;
     if (turmaId) {
       const [rows] = await conn.execute(
-        "SELECT id FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1",
-        [turmaId],
+        "SELECT u.id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
+        [req.school.id,turmaId],
       );
       students = rows;
     } else {
       const [rows] = await conn.execute(
-        "SELECT id,turma_id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1",
-        [alunoId],
+        "SELECT u.id,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 LIMIT 1",
+        [req.school.id,alunoId],
       );
       students = rows;
       if (req.sessionUser.tipo === "professor" && rows[0]) {
         const allowed = await professorPodeAcessarAluno(
           conn,
+          req.school.id,
           req.sessionUser.id,
           alunoId,
         );
@@ -1867,8 +2002,8 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       });
     }
     const [created] = await conn.execute(
-      "INSERT INTO academico_avisos(professor_id,turma_id,aluno_id,disciplina,titulo,mensagem,importante) VALUES(?,?,?,?,?,?,1)",
-      [req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
+      "INSERT INTO academico_avisos(escola_id,professor_id,turma_id,aluno_id,disciplina,titulo,mensagem,importante) VALUES(?,?,?,?,?,?,?,1)",
+      [req.school.id,req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
     );
     for (const file of req.files || []) {
       const safeName = path.basename(file.originalname || "anexo").replace(/[\r\n"]/g, "_").slice(0, 240) || "anexo";
@@ -1880,14 +2015,15 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     for (const student of students) {
       const avisoChave = "aviso:" + created.insertId;
       const [createdNotification] = await conn.execute(
-        "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'aviso_docente',?,?,?,?)",
-        [student.id, disciplina, titulo, mensagem, avisoChave],
+        "INSERT IGNORE INTO academico_notificacoes(escola_id,aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,?,'aviso_docente',?,?,?,?)",
+        [req.school.id,student.id, disciplina, titulo, mensagem, avisoChave],
       );
       if (createdNotification.affectedRows) {
         await enqueueOutboxEvent(conn, {
           chaveEvento: "push:aviso:" + created.insertId + ":" + student.id,
           tipoEvento: "notificacao.push.solicitada",
           payload: {
+            escolaId:Number(req.school.id),
             usuarioId: Number(student.id),
             titulo,
             mensagem,
@@ -1901,6 +2037,7 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       chaveEvento: "academico.aviso:" + created.insertId,
       tipoEvento: "academico.aviso.publicado",
       payload: {
+        escolaId:Number(req.school.id),
         avisoId: Number(created.insertId),
         professorId: Number(req.sessionUser.id),
         turmaId: turmaId ? Number(turmaId) : null,
@@ -1927,30 +2064,27 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
 });
 
 
-app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", async (req, res) => {
+app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", requireSessionUser, async (req, res) => {
   const avisoId = Number(req.params.avisoId);
   const anexoId = Number(req.params.anexoId);
   if (!Number.isSafeInteger(avisoId) || avisoId <= 0 || !Number.isSafeInteger(anexoId) || anexoId <= 0)
     return res.status(400).json({ sucesso: false, erro: "Anexo inválido." });
   try {
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET || "", { issuer: "goschool-auth" });
-    const [users] = await pool.execute("SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
-    const user = users[0];
-    if (!user || !user.ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
+    const user=req.sessionUser;
     const [rows] = await pool.execute(
       `SELECT an.nome_arquivo,an.mime_type,an.conteudo,a.professor_id
        FROM academico_aviso_anexos an
        INNER JOIN academico_avisos a ON a.id=an.aviso_id
-       WHERE an.id=? AND a.id=? LIMIT 1`,
-      [anexoId, avisoId],
+       WHERE an.id=? AND a.id=? AND a.escola_id=? LIMIT 1`,
+      [anexoId, avisoId,req.school.id],
     );
     const attachment = rows[0];
     if (!attachment) return res.status(404).json({ sucesso: false, erro: "Anexo não encontrado." });
     let allowed = user.tipo === "professor" && Number(attachment.professor_id) === Number(user.id);
     if (user.tipo === "aluno") {
       const [access] = await pool.execute(
-        "SELECT 1 FROM academico_notificacoes WHERE aluno_id=? AND chave_evento=? LIMIT 1",
-        [user.id, "aviso:" + avisoId],
+        "SELECT 1 FROM academico_notificacoes WHERE escola_id=? AND aluno_id=? AND chave_evento=? LIMIT 1",
+        [req.school.id,user.id, "aviso:" + avisoId],
       );
       allowed = access.length > 0;
     }
@@ -1967,21 +2101,17 @@ app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", async (req, res) => {
   }
 });
 
-app.patch("/api/academico/notificacoes/:id/lida", async (req, res) => {
+app.patch("/api/academico/notificacoes/:id/lida", requireSessionUser, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0)
     return res
       .status(400)
       .json({ sucesso: false, erro: "Notificação inválida." });
   try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
+    if (req.sessionUser.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Ação exclusiva do aluno."});
     const [r] = await pool.execute(
-      "UPDATE academico_notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND aluno_id=? AND EXISTS(SELECT 1 FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1)",
-      [id, claims.sub, claims.sub],
+      "UPDATE academico_notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND escola_id=? AND aluno_id=?",
+      [id,req.school.id,req.sessionUser.id],
     );
     if (!r.affectedRows)
       return res
@@ -2008,26 +2138,26 @@ app.get(
       return res.status(400).json({sucesso:false,erro:"Informe turma, disciplina e período válidos."});
     const conn=await pool.getConnection();
     try{
-      const [classes]=await conn.execute("SELECT id,ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+      const [classes]=await conn.execute("SELECT id,ano_letivo FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",[turmaId,req.school.id]);
       if(!classes.length)return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});
       if(req.sessionUser.tipo==="professor"){
-        const [access]=await conn.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",[turmaId,req.sessionUser.id]);
+        const [access]=await conn.execute("SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",[req.school.id,turmaId,req.sessionUser.id]);
         if(!access.length)return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
       }
       const anoLetivo=Number(classes[0].ano_letivo);
-      const config=await loadAcademicConfig(conn,turmaId,anoLetivo);
+      const config=await loadAcademicConfig(conn,req.school.id,turmaId,anoLetivo);
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if(!periodoNormalizado)
         return res.status(400).json({sucesso:false,erro:"Período incompatível com as regras da turma."});
       periodo=periodoNormalizado;
-      const [students]=await conn.execute("SELECT id,nome FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",[turmaId]);
+      const [students]=await conn.execute("SELECT u.id,u.nome FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",[req.school.id,turmaId]);
       const notas=[];
       for(const student of students){
-        const result=await recomputeStudentSubject(conn,Number(student.id),disciplina,anoLetivo,config,null);
+        const result=await recomputeStudentSubject(conn,req.school.id,Number(student.id),disciplina,anoLetivo,config,null);
         const period=result.periodos.find(item=>item.periodo===periodo);
         const [count]=await conn.execute(
-          "SELECT COUNT(*) total FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?",
-          [Number(student.id),disciplina,periodo,anoLetivo],
+          "SELECT COUNT(*) total FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?",
+          [req.school.id,Number(student.id),disciplina,periodo,anoLetivo],
         );
         notas.push({
           aluno:student.nome,
@@ -2081,8 +2211,8 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     await conn.beginTransaction();
     if (req.sessionUser.tipo === "professor") {
       const [access] = await conn.execute(
-        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-        [turmaId, req.sessionUser.id],
+        "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+        [req.school.id,turmaId, req.sessionUser.id],
       );
       if (!access.length) {
         await conn.rollback();
@@ -2093,10 +2223,10 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     const ids = presencas.map((p) => Number(p.alunoId));
     const [students] = await conn.execute(
-      "SELECT u.id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? AND u.id IN (" +
+      "SELECT u.id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 AND t.ativa=1 AND u.id IN (" +
         ids.map(() => "?").join(",") +
         ")",
-      [turmaId, ...ids],
+      [req.school.id,turmaId, ...ids],
     );
     if (students.length !== ids.length) {
       await conn.rollback();
@@ -2107,8 +2237,9 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     for (const p of presencas)
       await conn.execute(
-        "INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,ano_letivo,data_aula,presente) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),ano_letivo=VALUES(ano_letivo),presente=VALUES(presente)",
+        "INSERT INTO academico_frequencia(escola_id,aluno_id,professor_id,disciplina,periodo_letivo,ano_letivo,data_aula,presente) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),ano_letivo=VALUES(ano_letivo),presente=VALUES(presente)",
         [
+          req.school.id,
           Number(p.alunoId),
           req.sessionUser.id,
           disciplina,
@@ -2119,7 +2250,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
         ],
       );
 
-    const config = await loadAcademicConfig(conn, turmaId, Number(students[0]?.ano_letivo));
+    const config = await loadAcademicConfig(conn, req.school.id, turmaId, Number(students[0]?.ano_letivo));
     const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
     if (!periodoNormalizado) {
       await conn.rollback();
@@ -2130,6 +2261,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
       const student = students.find((row) => Number(row.id) === Number(p.alunoId));
       await recomputeStudentSubject(
         conn,
+        req.school.id,
         Number(p.alunoId),
         disciplina,
         Number(student.ano_letivo),
@@ -2141,6 +2273,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
       chaveEvento: "academico.chamada:" + crypto.randomUUID(),
       tipoEvento: "academico.chamada.registrada",
       payload: {
+        escolaId:Number(req.school.id),
         turmaId,
         professorId: Number(req.sessionUser.id),
         disciplina,

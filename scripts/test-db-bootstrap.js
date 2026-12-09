@@ -5,8 +5,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const database = process.env.MYSQL_DATABASE || "goschool_test";
+const host = process.env.MYSQL_HOST || "127.0.0.1";
 if (!/^[a-zA-Z0-9_]+$/.test(database)) {
   throw new Error("MYSQL_DATABASE contém caracteres inválidos.");
+}
+if (!database.toLowerCase().endsWith("_test")) {
+  throw new Error("Proteção ativada: o bootstrap só pode executar em bancos com sufixo _test.");
+}
+if (!["127.0.0.1", "localhost", "::1"].includes(host.toLowerCase())) {
+  throw new Error("Proteção ativada: o bootstrap só pode conectar a um MySQL local. Não use Railway/produção.");
 }
 
 const migrations = [
@@ -30,11 +37,18 @@ const migrations = [
   "database/mysql/migration-notificacoes.sql",
   "database/mysql/migration-notificacoes-push.sql",
   "database/mysql/migration-desperdicio.sql",
+  "database/mysql/migration-desperdicio-ingredientes.sql",
   "database/mysql/migration-operacoes-importacoes.sql",
   "database/mysql/migration-rabbitmq-outbox.sql",
   "database/migration-rf19-privacidade.sql",
   "database/mysql/migration-privacidade-expurgo.sql",
   "database/mysql/migration-ultimo-acesso.sql",
+  "database/mysql/migration-multi-escolas-v1.sql",
+  "database/mysql/migration-multi-escolas-v2.sql",
+  "database/mysql/migration-multi-escolas-v3.sql",
+  "database/mysql/migration-multi-escolas-v4.sql",
+  "database/mysql/migration-multi-escolas-v5.sql",
+  "database/mysql/migration-ded-extension-pairing.sql",
 ];
 
 function statementsFrom(source) {
@@ -47,7 +61,7 @@ function statementsFrom(source) {
 
 async function main() {
   const connection = await mysql.createConnection({
-    host: process.env.MYSQL_HOST || "127.0.0.1",
+    host,
     port: Number(process.env.MYSQL_PORT || 3306),
     user: process.env.MYSQL_USER || "root",
     password: process.env.MYSQL_PASSWORD || "root",

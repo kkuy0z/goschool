@@ -29,6 +29,7 @@ const Auth = (function () {
   let currentUser = null;
   let authPromise = null;
   let csrfToken = null;
+  let currentSchool = null;
 
   // Utility: Get cookie by name
   function getCookie(name) {
@@ -121,13 +122,19 @@ const Auth = (function () {
 
   // Require authentication - redirect to login if not authenticated
   async function requireAuth(allowedRoles = null) {
-    const user = await getCurrentUser();
+    let user = await getCurrentUser();
+    if (!user) {
+      redirectToLogin();
+      return false;
+    }
+    if (!(await ensureActiveSchool())) return false;
+    user = await verifySession();
     if (!user) {
       redirectToLogin();
       return false;
     }
     if (allowedRoles && !hasRole(allowedRoles)) {
-      // User authenticated but not authorized
+      // User authenticated but not authorized for the active school.
       showUnauthorized();
       return false;
     }
@@ -201,8 +208,29 @@ const Auth = (function () {
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
       });
       currentUser = null;
+      currentSchool = null;
       csrfToken = null;
       window.location.href = LOGIN_URL;
+    }
+  }
+
+  async function ensureActiveSchool() {
+    if (currentSchool) return true;
+    try {
+      const response = await fetch(`${API_BASE}/api/escolas/ativa`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        currentSchool = data.escola || null;
+        return Boolean(currentSchool);
+      }
+      const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/perfis/compartilhado/escolher-escola.html?return=${returnUrl}`;
+      return false;
+    } catch {
+      return false;
     }
   }
 
@@ -223,8 +251,9 @@ const Auth = (function () {
       if (!authenticated) return false;
     }
 
-    // Update UI with user info if available
     if (currentUser) {
+      const schoolReady = await ensureActiveSchool();
+      if (!schoolReady) return false;
       updateUserUI();
     }
 
@@ -253,6 +282,22 @@ const Auth = (function () {
         el.textContent = roleLabels[currentUser.tipo] || currentUser.tipo;
       }
     });
+
+    // Exibe a troca de escola junto às informações da conta, quando houver área de usuário.
+    const userContainer = document.querySelector(".usuario");
+    if (userContainer && currentSchool && !userContainer.querySelector(".gs-school-switch")) {
+      const switchLink = document.createElement("a");
+      switchLink.className = "gs-school-switch";
+      switchLink.href = "/perfis/compartilhado/escolher-escola.html?return=" +
+        encodeURIComponent(window.location.pathname + window.location.search);
+      switchLink.textContent = "Trocar escola · " + currentSchool.nome;
+      switchLink.style.display = "block";
+      switchLink.style.marginTop = "6px";
+      switchLink.style.fontSize = "0.78rem";
+      switchLink.style.color = "inherit";
+      switchLink.style.textDecoration = "underline";
+      userContainer.appendChild(switchLink);
+    }
 
     // Update user email if element exists
     const emailElements = document.querySelectorAll('[data-auth-user="email"]');
@@ -314,6 +359,8 @@ const Auth = (function () {
   // Public API
   return {
     getCurrentUser,
+    getActiveSchool: () => currentSchool,
+    ensureActiveSchool,
     verifySession,
     requireAuth,
     logout,
@@ -335,7 +382,8 @@ window.Auth = Auth;
 // Auto-initialize if not in login page
 if (
   typeof window !== "undefined" &&
-  !window.location.pathname.includes("/login")
+  !window.location.pathname.includes("/login") &&
+  !window.location.pathname.includes("/escolher-escola")
 ) {
   document.addEventListener("DOMContentLoaded", () => {
     Auth.init({ requireAuth: true });

@@ -780,17 +780,18 @@ async function loadActiveSchool(req) {
 }
 
 async function requireActiveSchool(req, res, next) {
-  try {
-    req.school = await loadActiveSchool(req);
-    return next();
-  } catch (error) {
-    const status = error.message === "SCHOOL_CONTEXT_INVALID" ? 403 : 403;
-    return res.status(status).json({
-      sucesso: false,
-      codigo: error.message === "SCHOOL_CONTEXT_INVALID" ? "CONTEXTO_ESCOLA_INVALIDO" : "ESCOLA_NAO_SELECIONADA_OU_SEM_ACESSO",
-      erro: "Selecione uma escola ativa à qual sua conta esteja vinculada.",
-    });
-  }
+  return requireSession(req, res, async () => {
+    try {
+      req.school = await loadActiveSchool(req);
+      return next();
+    } catch (error) {
+      return res.status(403).json({
+        sucesso: false,
+        codigo: error.message === "SCHOOL_CONTEXT_INVALID" ? "CONTEXTO_ESCOLA_INVALIDO" : "ESCOLA_NAO_SELECIONADA_OU_SEM_ACESSO",
+        erro: "Selecione uma escola ativa à qual sua conta esteja vinculada.",
+      });
+    }
+  });
 }
 
 async function requireSchoolAdmin(req, res, next) {

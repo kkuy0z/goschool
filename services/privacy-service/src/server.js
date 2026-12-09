@@ -71,7 +71,7 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
     );
     const [notifications] = await pool.execute(
       "SELECT id,tipo,titulo,mensagem,chave_evento,lida_em,criado_em FROM notificacoes WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
-      [userId],
+      [req.school.id,userId],
     );
     const [privacyRequests] = await pool.execute(
       "SELECT id,tipo,descricao,status,resposta,analisado_em,criado_em,atualizado_em FROM privacidade_solicitacoes WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC LIMIT 500",
@@ -82,27 +82,27 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
     if (req.sessionUser.tipo === "aluno") {
       const [grades] = await pool.execute(
         "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
-        [userId],
+        [req.school.id,userId],
       );
       const [attendance] = await pool.execute(
         "SELECT disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE escola_id=? AND aluno_id=? ORDER BY data_aula DESC",
-        [userId],
+        [req.school.id,userId],
       );
       const [performance] = await pool.execute(
         "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE escola_id=? AND aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
-        [userId],
+        [req.school.id,userId],
       );
       const [academicNotifications] = await pool.execute(
         "SELECT tipo,disciplina,titulo,mensagem,lida_em,criado_em FROM academico_notificacoes WHERE escola_id=? AND aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
-        [userId],
+        [req.school.id,userId],
       );
       const [recoveries] = await pool.execute(
         "SELECT disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
-        [userId],
+        [req.school.id,userId],
       );
       const [academicRecords] = await pool.execute(
         "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE escola_id=? AND aluno_id=? ORDER BY data_registro DESC,id DESC LIMIT 1000",
-        [userId],
+        [req.school.id,userId],
       );
       const [notices] = await pool.execute(
         `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor

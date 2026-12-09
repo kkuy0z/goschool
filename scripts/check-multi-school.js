@@ -114,7 +114,7 @@ assert.match(users, /SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=
 assert.match(gateway, /pathname\.startsWith\("\/api\/escolas\/"\)/);
 assert.match(gateway, /pathname\.startsWith\("\/api\/admin\/escolas\/"\)/);
 
-assert.doesNotMatch(privacy, /turma_id/,
+assert.doesNotMatch(privacy, /usuarios\.turma_id/,
   "O serviço de privacidade não pode depender da coluna global usuarios.turma_id.");
 assert.match(privacy, /escola_usuario_turmas eut[\\s\\S]+eut.escola_id=a.escola_id/);
 assert.match(privacy, /UPDATE escola_usuarios SET status='encerrado'/);

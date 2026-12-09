@@ -108,9 +108,9 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor
          FROM academico_avisos a
          LEFT JOIN usuarios u ON u.id=a.professor_id
-         WHERE (a.aluno_id=? AND a.escola_id=?) OR EXISTS (SELECT 1 FROM escola_usuario_turmas eut WHERE eut.usuario_id=? AND eut.escola_id=a.escola_id AND eut.turma_id=a.turma_id)
+         WHERE a.escola_id=? AND (a.aluno_id=? OR EXISTS (SELECT 1 FROM escola_usuario_turmas eut WHERE eut.usuario_id=? AND eut.escola_id=a.escola_id AND eut.turma_id=a.turma_id))
          ORDER BY a.publicado_em DESC LIMIT 1000`,
-        [userId,req.school.id,userId],
+        [req.school.id,userId,userId],
       );
       Object.assign(academic, {
         avaliacoes: grades,

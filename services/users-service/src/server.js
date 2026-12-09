@@ -324,7 +324,7 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
       nome.length < 2 || nome.length > 160 ||
       email.length > 254 ||
       !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/i.test(email) ||
-      !["aluno","professor","adm"].includes(tipo) ||
+      !["aluno","professor","adm","servidor"].includes(tipo) ||
       typeof ativo !== "boolean" ||
       (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) ||
       (["aluno","professor"].includes(tipo) && turmaId === null)) {

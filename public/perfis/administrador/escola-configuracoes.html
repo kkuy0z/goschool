@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f8fc">
+  <title>Configuração da escola | GoSchool</title>
+  <link rel="icon" type="image/png" href="/logo-simplificada.png?v=3">
+  <link rel="stylesheet" href="/assets/css/sidebar-theme.css">
+  <link rel="stylesheet" href="/assets/css/global-theme.css?v=1">
+  <link rel="stylesheet" href="/assets/css/admin-sidebar.css?v=2">
+  <link rel="stylesheet" href="/perfis/administrador/css/admin-nav-groups.css?v=1">
+  <link rel="stylesheet" href="/perfis/administrador/css/escola-configuracoes.css">
+  <script src="/assets/js/api.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
+  <script src="/perfis/administrador/js/admin-nav-groups.js" defer></script>
+  <script src="/perfis/administrador/js/escola-configuracoes.js" defer></script>
+</head>
+<body class="admin-sidebar-enabled">
+  <aside class="admin-shared-sidebar" id="sidebar" aria-label="Navegação principal">
+    <div class="logo"><a href="/adm.html" aria-label="GoSchool - painel"><img src="/logo-simplificada.png" alt="GoSchool"></a></div>
+    <nav class="menu"><a class="menu-item" href="/adm.html"><span aria-hidden="true">▦</span><span>Dashboard</span></a></nav>
+    <div class="sidebar-bottom">
+      <div class="usuario"><div class="usuario-icon" aria-hidden="true">●</div><span id="sidebarUserName" data-auth-user="name">Administrador</span></div>
+      <button id="btn-logout" class="sair" type="button"><span aria-hidden="true">↪</span><span>Sair</span></button>
+    </div>
+  </aside>
+  <div class="sidebar-overlay" id="sidebarOverlay" hidden></div>
+  <main class="main-content" id="mainContent">
+    <header class="school-topbar">
+      <button class="hamburger-btn" id="hamburgerBtn" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <span class="topbar-context">CONFIGURAÇÕES INSTITUCIONAIS</span>
+      <a href="/perfis/compartilhado/escolher-escola.html?return=%2Fescola-configuracoes.html" class="switch-school">Trocar escola</a>
+    </header>
+    <section class="settings-content">
+      <a class="back-link" href="/escola.html">← Minha escola</a>
+      <div class="page-heading">
+        <div><p class="eyebrow">AMBIENTE ESCOLAR</p><h1>Configuração da escola</h1><p id="school-name">Carregando instituição...</p></div>
+        <span class="context-chip">Administrador escolar</span>
+      </div>
+      <p id="page-status" class="page-status" role="status" aria-live="polite">Validando acesso...</p>
+
+      <section class="settings-section">
+        <div class="section-heading"><div><h2>Horários dos turnos</h2><p>Configure os horários de funcionamento de cada turno desta escola.</p></div></div>
+        <div id="turns-list" class="turns-grid"><div class="loading-card">Carregando turnos...</div></div>
+      </section>
+
+      <section class="settings-section">
+        <div class="section-heading"><div><h2>Espaços físicos</h2><p>Cadastre salas e ambientes que poderão ser utilizados nas reservas e na organização escolar.</p></div></div>
+        <div class="spaces-layout">
+          <form id="space-form" class="settings-card">
+            <h3>Cadastrar espaço</h3>
+            <label for="space-name">Nome do espaço</label>
+            <input id="space-name" name="nome" maxlength="160" required placeholder="Ex.: Laboratório de informática">
+            <label for="space-type">Tipo</label>
+            <select id="space-type" name="tipo" required>
+              <option value="sala">Sala</option><option value="laboratorio">Laboratório</option><option value="auditorio">Auditório</option><option value="quadra">Quadra</option><option value="biblioteca">Biblioteca</option><option value="outro">Outro</option>
+            </select>
+            <label for="space-location">Localização <span>(opcional)</span></label>
+            <input id="space-location" name="localizacao" maxlength="180" placeholder="Ex.: Bloco B, 2º andar">
+            <label for="space-capacity">Capacidade <span>(opcional)</span></label>
+            <input id="space-capacity" name="capacidade" type="number" min="1" max="10000" step="1" placeholder="Quantidade de pessoas">
+            <button class="primary-button" id="space-submit" type="submit">Cadastrar espaço</button>
+          </form>
+          <div class="settings-card">
+            <div class="spaces-heading"><h3>Espaços cadastrados</h3><span id="spaces-count">—</span></div>
+            <div id="spaces-list" class="spaces-list"><div class="empty-state">Carregando espaços...</div></div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-section">
+        <div class="section-heading"><div><h2>Convidar membros</h2><p>Crie um convite para vincular uma conta existente a esta escola.</p></div></div>
+        <div class="invite-layout">
+          <form id="invite-form" class="settings-card">
+            <h3>Novo convite</h3>
+            <label for="invite-email">E-mail da conta GoSchool</label>
+            <input id="invite-email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="nome@aluno.mg.gov.br">
+            <label for="invite-role">Perfil nesta escola</label>
+            <select id="invite-role" name="papel" required>
+              <option value="professor">Professor</option><option value="aluno">Aluno</option><option value="servidor">Servidor</option>
+            </select>
+            <label for="invite-identifier">Matrícula ou identificador <span>(opcional)</span></label>
+            <input id="invite-identifier" name="identificador_vinculo" maxlength="80" placeholder="Identificador institucional">
+            <label for="invite-validity">Validade do convite</label>
+            <select id="invite-validity" name="validade_dias"><option value="7">7 dias</option><option value="3">3 dias</option><option value="14">14 dias</option><option value="30">30 dias</option></select>
+            <p class="form-hint">A conta precisa estar cadastrada e ativa no GoSchool antes do convite. O aluno só poderá aceitar após o registro do consentimento do responsável legal.</p>
+            <button class="primary-button" id="invite-submit" type="submit">Gerar convite</button>
+          </form>
+          <section id="invite-result" class="settings-card invite-result" hidden aria-live="polite">
+            <span class="result-icon" aria-hidden="true">✓</span>
+            <h3>Convite gerado</h3>
+            <p id="invite-summary">O token foi criado e será exibido somente nesta confirmação.</p>
+            <label for="invite-token">Token de uso único</label>
+            <textarea id="invite-token" rows="4" readonly spellcheck="false"></textarea>
+            <p class="form-hint warning-hint">Copie e encaminhe por um canal institucional seguro. Ao sair desta página, o token não será exibido novamente.</p>
+            <button class="secondary-button" id="copy-invite" type="button">Copiar token</button>
+          </section>
+        </div>
+      </section>
+      <p class="scope-note"><strong>Isolamento por escola:</strong> turnos e espaços são consultados e gravados no contexto da escola ativa. As permissões são verificadas novamente pelo backend em cada operação.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -109,7 +109,7 @@
 
         <div class="header-title">
           <h1>Gerenciamento de usuários</h1>
-          <p>Consulte os usuários cadastrados no GoSchool.</p>
+          <p>Gerencie os vínculos de pessoas com a escola ativa. A conta global e os demais vínculos são preservados.</p>
         </div>
 
         <div class="header-actions">
@@ -122,6 +122,11 @@
       </header>
 
       <div class="content-wrapper">
+        <div id="school-context" role="status" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px;padding:13px 16px;border:1px solid #dce7f0;border-radius:12px;background:#fff;color:#183653">
+          <strong style="font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:#667d91">Escola ativa</strong>
+          <span id="active-school-name" style="font-weight:800">Carregando...</span>
+          <small style="width:100%;color:#667d91">Os resultados desta tela pertencem somente a esta escola.</small>
+        </div>
         <section class="dashboard-section" aria-labelledby="usuarios-title">
           <header class="section-header">
             <div class="section-title-group">
@@ -170,7 +175,8 @@
                 <option value="">Todos os perfis</option>
                 <option value="aluno">Aluno</option>
                 <option value="professor">Professor</option>
-                <option value="adm">Administrador</option>
+                <option value="adm">Administrador escolar</option>
+                <option value="servidor">Servidor</option>
               </select>
             </div>
 
@@ -265,9 +271,10 @@
 
           <label for="edicaoUsuarioTipo">Perfil</label>
           <select id="edicaoUsuarioTipo" required>
-            <option value="adm">Administrador</option>
+            <option value="adm">Administrador escolar</option>
             <option value="professor">Professor</option>
             <option value="aluno">Aluno</option>
+            <option value="servidor">Servidor</option>
           </select>
 
           <label for="edicaoUsuarioTurma">Turma</label>
@@ -305,7 +312,8 @@
       const ROLE_LABELS = {
         aluno: "Aluno",
         professor: "Professor",
-        adm: "Administrador",
+        adm: "Administrador escolar",
+        servidor: "Servidor",
       };
 
       let usuarios = [];
@@ -331,6 +339,7 @@
         if (!autenticado) return;
 
         configurarLogout();
+        await carregarEscolaAtiva();
         configurarFiltros();
         configurarSidebar();
         await carregarTurmas();
@@ -344,6 +353,20 @@
 
         const usuarioId = new URLSearchParams(window.location.search).get("editar");
         if (usuarioId) await abrirModalEdicaoUsuario(usuarioId);
+      }
+
+      async function carregarEscolaAtiva() {
+        try {
+          const response = await Auth.apiCall("/api/escolas/ativa", { cache: "no-store" });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.escola?.nome) {
+            throw new Error(data.erro || "Não foi possível identificar a escola ativa.");
+          }
+          definirTexto("active-school-name", data.escola.nome);
+        } catch (error) {
+          definirTexto("active-school-name", "Não identificada");
+          definirMensagem(error.message || "Falha ao consultar a escola ativa.");
+        }
       }
 
       function configurarLogout() {
@@ -508,8 +531,8 @@
         const botaoExcluir = document.createElement("button");
         botaoExcluir.type = "button";
         botaoExcluir.className = "btn-danger btn-sm";
-        botaoExcluir.textContent = "Excluir";
-        botaoExcluir.setAttribute("aria-label", `Excluir usuário ${usuario.nome || ""}`);
+        botaoExcluir.textContent = "Remover da escola";
+        botaoExcluir.setAttribute("aria-label", `Encerrar vínculo escolar de ${usuario.nome || ""}`);
         if (id === null || id === undefined || String(id).trim() === "") {
           botaoExcluir.disabled = true;
           botaoExcluir.title = "Identificador do usuário indisponível";
@@ -525,11 +548,11 @@
 
       async function excluirUsuario(id, identificacao) {
         const confirmado = window.confirm(
-          `Excluir permanentemente a conta de ${identificacao}? Essa ação não pode ser desfeita.`,
+          `Encerrar o acesso de ${identificacao} somente nesta escola? A conta GoSchool e os vínculos com outras escolas serão preservados.`,
         );
         if (!confirmado) return;
 
-        definirMensagem("Excluindo conta...");
+        definirMensagem("Encerrando vínculo com esta escola...");
         try {
           const resposta = await Auth.apiCall(
             `${ENDPOINT_USUARIOS}/${encodeURIComponent(id)}`,
@@ -539,7 +562,7 @@
           if (!resposta.ok) {
             throw new Error(resultado.erro || resultado.mensagem || "Não foi possível excluir a conta.");
           }
-          definirMensagem(resultado.mensagem || "Conta excluída.");
+          definirMensagem(resultado.mensagem || "Acesso encerrado nesta escola.");
           await carregarUsuarios();
         } catch (erro) {
           definirMensagem(erro.message || "Erro ao excluir a conta.");
@@ -679,6 +702,19 @@
         });
 
         formEdicaoUsuario.addEventListener("submit", salvarEdicaoUsuario);
+        document.getElementById("edicaoUsuarioTipo")?.addEventListener("change", atualizarCampoTurmaPorPerfil);
+        atualizarCampoTurmaPorPerfil();
+      }
+
+      function atualizarCampoTurmaPorPerfil() {
+        const tipo = document.getElementById("edicaoUsuarioTipo").value;
+        const campo = document.getElementById("edicaoUsuarioTurma");
+        const label = document.querySelector('label[for="edicaoUsuarioTurma"]');
+        const exigeTurma = tipo === "aluno" || tipo === "professor";
+        campo.hidden = !exigeTurma;
+        if (label) label.hidden = !exigeTurma;
+        campo.required = exigeTurma;
+        if (!exigeTurma) campo.value = "";
       }
 
       async function abrirModalEdicaoUsuario(id) {
@@ -711,6 +747,7 @@
 
           document.getElementById("edicaoUsuarioTipo").value =
             usuario.tipo ?? usuario.role ?? "aluno";
+          atualizarCampoTurmaPorPerfil();
 
           document.getElementById("edicaoUsuarioTurma").value = usuario.turma_id ? String(usuario.turma_id) : "";
 
@@ -750,7 +787,9 @@
           nome: document.getElementById("edicaoUsuarioNome").value.trim(),
           email: document.getElementById("edicaoUsuarioEmail").value.trim(),
           tipo: document.getElementById("edicaoUsuarioTipo").value,
-          turma_id: document.getElementById("edicaoUsuarioTurma").value || null,
+          turma_id: ["aluno", "professor"].includes(document.getElementById("edicaoUsuarioTipo").value)
+            ? (document.getElementById("edicaoUsuarioTurma").value || null)
+            : null,
           ativo: document.getElementById("edicaoUsuarioAtivo").checked,
         };
 

@@ -170,6 +170,12 @@ const schoolUsersPage = read("public/perfis/administrador/usuarios.html");
 assert.match(schoolUsersPage, /edicaoUsuarioNome[^>]+readonly/);
 assert.match(schoolUsersPage, /edicaoUsuarioEmail[\s\S]+readonly/);
 assert.match(schoolUsersPage, /Nome e e-mail identificam a conta global/);
+assert.match(migration, /papel ENUM\('admin_escolar','professor','aluno','responsavel','servidor'\)/);
+assert.match(users, /!\["aluno","professor","adm","servidor"\]\.includes\(tipo\)/,
+  "A gestão escolar deve aceitar servidor como papel de vínculo.");
+assert.match(schoolUsersPage, /<option value="servidor">Servidor<\/option>/);
+assert.match(schoolUsersPage, /function atualizarCampoTurmaPorPerfil\(\)/);
+assert.match(schoolUsersPage, /tipo === "aluno" \|\| tipo === "professor"/);
 assert.match(users, /UPDATE escola_usuarios SET status='encerrado'/);
 assert.doesNotMatch(users, /usuarios\.turma_id|UPDATE usuarios SET turma_id/,
   "O serviço de usuários não pode depender de usuarios.turma_id.");

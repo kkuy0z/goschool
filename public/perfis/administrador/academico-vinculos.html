@@ -12,7 +12,7 @@
 main.academic-page{width:min(1180px,100%);margin:0 auto;padding:30px 28px 52px}
 .page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:22px}
 .page-heading h1{margin:0;font-size:clamp(1.55rem,3vw,2rem);font-weight:800;letter-spacing:-.03em}
-.page-heading p{margin:7px 0 0;color:var(--gs-text-secondary,#64758a);max-width:680px;line-height:1.6}
+.page-heading p{margin:7px 0 0;color:var(--gs-text-secondary,#64758a);max-width:680px;line-height:1.6}\n.school-context{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--academic-border);border-radius:999px;background:var(--gs-surface,#fff);color:var(--academic-muted);font-size:.78rem;font-weight:750;white-space:nowrap}.school-context strong{color:var(--gs-text-primary,#172b43)}
 .back-link{display:inline-flex;align-items:center;gap:8px;margin-bottom:16px;color:var(--gs-accent,#0e8fc7);font-weight:700;text-decoration:none}
 .layout{display:grid;grid-template-columns:minmax(250px,.8fr) minmax(0,1.4fr);gap:20px;align-items:start}
 .card{min-width:0;padding:22px;background:var(--gs-surface,#fff);border:1px solid var(--gs-border,#dce6ee);border-radius:16px;box-shadow:0 7px 22px #174b7009}
@@ -39,7 +39,7 @@ html[data-theme="escuro"]{color-scheme:dark}
 <body>
 <main class="academic-page">
 <a class="back-link" href="/perfis/administrador/adm.html">← Painel administrativo</a>
-<header class="page-heading"><div><h1>Vínculos de professores</h1><p>Defina quais turmas cada professor pode acessar para registrar notas, frequência e avisos. As alterações são aplicadas imediatamente.</p></div></header>
+<header class="page-heading"><div><h1>Vínculos de professores</h1><p>Defina quais turmas cada professor pode acessar para registrar notas, frequência e avisos. As alterações são aplicadas imediatamente.</p></div><span class="school-context">Escola ativa <strong id="active-school">Carregando...</strong></span></header>
 <div class="layout">
 <section class="card">
 <h2>Selecionar turma</h2><p class="card-description">Escolha uma turma ativa para consultar e editar os professores vinculados.</p>
@@ -88,6 +88,8 @@ async function loadLinks(){
 }
 document.addEventListener("DOMContentLoaded",async()=>{
  if(!await Auth.init({requireAuth:true,allowedRoles:["adm"]}))return;
+ const activeSchool=Auth.getActiveSchool?.();
+ $("active-school").textContent=activeSchool?.nome||"Não identificada";
  try{
   const [classes,teacherData]=await Promise.all([call("/api/admin/turmas"),call("/api/admin/academico/professores")]);
   teachers=teacherData.professores||[];

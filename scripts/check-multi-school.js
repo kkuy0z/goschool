@@ -21,6 +21,9 @@ const operations = read("services/operations-service/src/server.js");
 const operationsWorker = read("services/operations-service/src/worker.js");
 const meals = read("services/meals-service/src/server.js");
 const mealsWorker = read("services/meals-service/src/workers/cardapio-worker.js");
+const authFrontend = read("public/assets/js/auth.js");
+const schoolSelector = read("public/assets/js/school-selector.js");
+const schoolPickerPage = read("public/perfis/compartilhado/escolher-escola.html");
 
 const requiredTables = [
   "escolas",
@@ -139,6 +142,14 @@ assert.match(meals, /cardapio_importacoes\(escola_id,/);
 assert.match(mealsWorker, /SELECT escola_id,status FROM cardapio_importacoes/);
 assert.match(mealsWorker, /INSERT INTO refeicoes\(escola_id,/);
 assert.match(mealsWorker, /WHERE id=\? AND escola_id=\?/);
+
+assert.match(authFrontend, /ensureActiveSchool/);
+assert.match(authFrontend, /escolher-escola\.html/);
+assert.match(schoolSelector, /\/api\/escolas\/minhas/);
+assert.match(schoolSelector, /\/api\/escolas\/ativa/);
+assert.match(schoolSelector, /disponivel_operacional/);
+assert.match(schoolPickerPage, /school-selector\.js/);
+
 
 
 

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="claro" data-theme-lock="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#44B7F8">
+  <title>Solicitar cadastro da escola | GoSchool</title>
+  <link rel="stylesheet" href="/assets/css/login.css">
+  <link rel="stylesheet" href="/assets/css/global-theme.css?v=1">
+  <link rel="icon" type="image/png" href="/logo-simplificada.png?v=3">
+  <style>
+    .school-request-card{width:min(100% - 32px,620px);margin:34px auto;padding:clamp(24px,5vw,42px);border:1px solid #dceaf4;border-radius:22px;background:#fff;box-shadow:0 20px 60px #16456a12}
+    .school-request-card h1{margin:10px 0;color:#173b59;font-size:clamp(1.55rem,4vw,2rem)}
+    .school-request-card .intro{color:#657d92;line-height:1.65}
+    .school-request-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+    .school-request-field{display:flex;flex-direction:column;gap:7px}
+    .school-request-field.full{grid-column:1/-1}
+    .school-request-field label{font-size:.88rem;font-weight:700;color:#29465e}
+    .school-request-field input,.school-request-field select,.school-request-field textarea{width:100%;box-sizing:border-box;min-height:44px;padding:11px 12px;border:1px solid #cbdbe8;border-radius:10px;background:#fff;color:#183653;font:inherit}
+    .school-request-field textarea{min-height:88px;resize:vertical}
+    .school-request-submit{width:100%;min-height:48px;margin-top:20px;border:0;border-radius:11px;background:#078ac4;color:#fff;font:inherit;font-weight:750;cursor:pointer}
+    .school-request-submit:disabled{opacity:.6;cursor:wait}
+    .school-request-status{min-height:24px;margin:14px 0 0;color:#236b46;line-height:1.5}
+    .school-request-status.error{color:#b42318}
+    .school-request-back{display:inline-block;margin-top:16px;color:#078ac4;text-decoration:none;font-weight:650}
+    @media(max-width:560px){.school-request-grid{grid-template-columns:1fr}.school-request-field.full{grid-column:auto}}
+  </style>
+</head>
+<body>
+  <a class="login-back" href="/login.html">← <span>Voltar ao login</span></a>
+  <main class="login-main">
+    <section class="school-request-card" aria-labelledby="request-title">
+      <img class="login-logo" src="/logo-simplificada.png?v=3" alt="GoSchool" width="140">
+      <p class="login-eyebrow">GOSCHOOL · NOVA INSTITUIÇÃO</p>
+      <h1 id="request-title">Solicitar cadastro da escola</h1>
+      <p class="intro">Envie os dados institucionais para análise. A escola só será ativada após aprovação da administração da plataforma.</p>
+      <form id="school-request-form">
+        <div class="school-request-grid">
+          <div class="school-request-field full">
+            <label for="nome_escola">Nome oficial da escola</label>
+            <input id="nome_escola" name="nome_escola" maxlength="180" required autocomplete="organization">
+          </div>
+          <div class="school-request-field">
+            <label for="codigo_inep">Código INEP (opcional)</label>
+            <input id="codigo_inep" name="codigo_inep" inputmode="numeric" pattern="[0-9]{8}" maxlength="8">
+          </div>
+          <div class="school-request-field">
+            <label for="municipio">Município</label>
+            <input id="municipio" name="municipio" maxlength="120" required>
+          </div>
+          <div class="school-request-field">
+            <label for="uf">UF</label>
+            <select id="uf" name="uf" required>
+              <option value="">Selecione</option>
+              <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option>
+            </select>
+          </div>
+          <div class="school-request-field">
+            <label for="nome_solicitante">Nome do responsável pelo pedido</label>
+            <input id="nome_solicitante" name="nome_solicitante" maxlength="160" required autocomplete="name">
+          </div>
+          <div class="school-request-field">
+            <label for="email_solicitante">E-mail institucional</label>
+            <input id="email_solicitante" name="email_solicitante" type="email" maxlength="254" required autocomplete="email">
+          </div>
+          <div class="school-request-field">
+            <label for="telefone">Telefone (opcional)</label>
+            <input id="telefone" name="telefone" type="tel" maxlength="30" autocomplete="tel">
+          </div>
+          <div class="school-request-field full">
+            <label for="justificativa">Informações adicionais (opcional)</label>
+            <textarea id="justificativa" name="justificativa" maxlength="1000"></textarea>
+          </div>
+        </div>
+        <button class="school-request-submit" id="submit-request" type="submit">Enviar solicitação</button>
+        <p class="school-request-status" id="request-status" role="status" aria-live="polite"></p>
+      </form>
+      <a class="school-request-back" href="/login.html">Já possui acesso? Entrar no GoSchool</a>
+    </section>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const form = document.getElementById("school-request-form");
+      const status = document.getElementById("request-status");
+      const submit = document.getElementById("submit-request");
+      let csrfToken = "";
+      function message(text, error) {
+        status.textContent = text;
+        status.classList.toggle("error", Boolean(error));
+      }
+      async function loadCsrf() {
+        const response = await fetch("/api/escolas/csrf", { credentials: "same-origin" });
+        const data = await response.json();
+        if (!response.ok || !data.csrfToken) throw new Error("Não foi possível iniciar a validação de segurança. Atualize a página.");
+        csrfToken = data.csrfToken;
+      }
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        submit.disabled = true;
+        message("Enviando solicitação…", false);
+        try {
+          if (!csrfToken) await loadCsrf();
+          const payload = Object.fromEntries(new FormData(form).entries());
+          const response = await fetch("/api/escolas/solicitacoes", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify(payload)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.sucesso) throw new Error(data.erro || "Não foi possível enviar a solicitação.");
+          form.reset();
+          message(data.mensagem || "Solicitação enviada para análise.", false);
+        } catch (error) {
+          message(error.message || "Falha de comunicação. Tente novamente.", true);
+        } finally {
+          submit.disabled = false;
+        }
+      });
+      loadCsrf().catch((error) => message(error.message, true));
+    })();
+  </script>
+</body>
+</html>

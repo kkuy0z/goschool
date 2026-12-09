@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const ALLOWED_HOSTS=new Set(["goschool-7jgf.onrender.com","goschool-core.onrender.com","localhost","127.0.0.1"]);
+const ALLOWED_HOSTS=new Set(["goschool-7jgf.onrender.com","localhost","127.0.0.1"]);
 function normalizeBaseUrl(value){
  const url=new URL(String(value||""));
  if(!["https:","http:"].includes(url.protocol)||!ALLOWED_HOSTS.has(url.hostname)||((url.hostname==="localhost"||url.hostname==="127.0.0.1")&&url.protocol!=="http:")||(url.hostname!=="localhost"&&url.hostname!=="127.0.0.1"&&url.protocol!=="https:"))throw new Error("Use o domínio oficial do GoSchool ou localhost para desenvolvimento.");

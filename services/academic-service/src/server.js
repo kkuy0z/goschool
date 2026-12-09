@@ -94,7 +94,7 @@ const dedExtensionTokenLimiter=rateLimit({windowMs:60*1000,max:30,standardHeader
 const hashDedSecret=(value)=>crypto.createHash("sha256").update(String(value)).digest("hex");
 const allowedDedHosts=new Set(["dedmais.educacao.mg.gov.br","www.diarioescolardigital.educacao.mg.gov.br"]);
 function dedOriginAllowed(value){
-  try { const url=new URL(value); return url.protocol==="https:"&&allowedDedHosts.has(url.hostname); }
+  try { const url=new URL(value); return url.protocol==="https:"&&(allowedDedHosts.has(url.hostname)||url.hostname.endsWith(".dedmais.educacao.mg.gov.br")); }
   catch { return false; }
 }
 app.post("/api/ded/extensao/parear",dedExtensionPairLimiter,requireDedAccess,async(req,res)=>{
@@ -117,11 +117,11 @@ app.post("/api/ded/extensao/trocar",dedExtensionPairLimiter,async(req,res)=>{
   try{
     await conn.beginTransaction();
     const [rows]=await conn.execute(
-      "SELECT p.id,p.usuario_id,p.escola_id,u.ativo,u.tipo,eu.papel,eu.status AS vinculo_status FROM ded_extension_pairings p JOIN usuarios u ON u.id=p.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=p.usuario_id AND eu.escola_id=p.escola_id WHERE p.code_hash=? AND p.consumido_em IS NULL AND p.expira_em>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE",
+      "SELECT p.id,p.usuario_id,p.escola_id,u.ativo,eu.papel,eu.status AS vinculo_status FROM ded_extension_pairings p JOIN usuarios u ON u.id=p.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=p.usuario_id AND eu.escola_id=p.escola_id WHERE p.code_hash=? AND p.consumido_em IS NULL AND p.expira_em>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE",
       [hashDedSecret(code)],
     );
     const pairing=rows[0];
-    if(!pairing||!pairing.ativo||pairing.tipo!=="professor"||pairing.papel!=="professor"||pairing.vinculo_status!=="ativo"){
+    if(!pairing||!pairing.ativo||pairing.papel!=="professor"||pairing.vinculo_status!=="ativo"){
       await conn.rollback();
       return res.status(401).json({sucesso:false,erro:"Código inválido, expirado ou sem permissão de professor."});
     }
@@ -131,6 +131,12 @@ app.post("/api/ded/extensao/trocar",dedExtensionPairLimiter,async(req,res)=>{
       "INSERT INTO ded_extension_tokens (token_hash,usuario_id,escola_id,expira_em) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 90 DAY))",
       [hashDedSecret(token),pairing.usuario_id,pairing.escola_id],
     );
+    if (capturaId !== null) {
+      await conn.execute(
+        "UPDATE ded_extension_captures SET status='importada' WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
+        [capturaId,req.school.id,req.dedUser.id],
+      );
+    }
     await conn.commit();
     return res.status(201).json({sucesso:true,token,expira_em_dias:90});
   }catch(error){
@@ -144,11 +150,11 @@ async function requireDedExtensionToken(req,res,next){
   if(!match)return res.status(401).json({sucesso:false,erro:"Token da extensão ausente."});
   try{
     const [rows]=await pool.execute(
-      "SELECT t.id,t.usuario_id,t.escola_id,u.nome,u.ativo,u.tipo,eu.papel,eu.status AS vinculo_status,e.status AS escola_status,l.status AS licenca_status FROM ded_extension_tokens t JOIN usuarios u ON u.id=t.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=t.usuario_id AND eu.escola_id=t.escola_id JOIN escolas e ON e.id=t.escola_id JOIN licencas_escola l ON l.escola_id=t.escola_id AND l.status IN ('avaliacao','ativa') AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) WHERE t.token_hash=? AND t.revogado_em IS NULL AND t.expira_em>UTC_TIMESTAMP() ORDER BY l.id DESC LIMIT 1",
+      "SELECT t.id,t.usuario_id,t.escola_id,u.nome,u.ativo,eu.papel,eu.status AS vinculo_status,e.status AS escola_status,l.status AS licenca_status FROM ded_extension_tokens t JOIN usuarios u ON u.id=t.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=t.usuario_id AND eu.escola_id=t.escola_id JOIN escolas e ON e.id=t.escola_id JOIN licencas_escola l ON l.escola_id=t.escola_id AND l.status IN ('avaliacao','ativa') AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) WHERE t.token_hash=? AND t.revogado_em IS NULL AND t.expira_em>UTC_TIMESTAMP() ORDER BY l.id DESC LIMIT 1",
       [hashDedSecret(match[1])],
     );
     const token=rows[0];
-    if(!token||!token.ativo||token.tipo!=="professor"||token.papel!=="professor"||token.vinculo_status!=="ativo"||token.escola_status!=="ativa"){
+    if(!token||!token.ativo||token.papel!=="professor"||token.vinculo_status!=="ativo"||token.escola_status!=="ativa"){
       return res.status(401).json({sucesso:false,erro:"Token expirado, revogado ou sem permissão ativa."});
     }
     req.dedExtension={id:Number(token.id),usuarioId:Number(token.usuario_id),escolaId:Number(token.escola_id),nome:token.nome};
@@ -166,16 +172,18 @@ app.post("/api/ded/extensao/capturas",dedExtensionTokenLimiter,requireDedExtensi
   if(body.schema!=="goschool-ded-v1"||!dedOriginAllowed(body.origem)||!headers.length||headers.length>100||headers.some(h=>!h||h.length>160)||new Set(headers).size!==headers.length||!records.length||records.length>3000){
     return res.status(400).json({sucesso:false,erro:"Captura inválida. Confira a origem, os cabeçalhos e a quantidade de linhas."});
   }
+  const sanitizedRecords=[];
   for(const row of records){
     if(!row||typeof row!=="object"||Array.isArray(row)||headers.some(h=>!["string","number","boolean"].includes(typeof(row[h]??""))||String(row[h]??"").length>2000)){
       return res.status(400).json({sucesso:false,erro:"A captura contém uma linha ou valor inválido."});
     }
+    sanitizedRecords.push(Object.fromEntries(headers.map(h=>[h,row[h]??""])));
   }
   const capture={
     schema:body.schema,origem:body.origem,extraido_em:typeof body.extraido_em==="string"?body.extraido_em.slice(0,80):"",
     titulo_pagina:typeof body.titulo_pagina==="string"?body.titulo_pagina.slice(0,240):"",
     sistema_origem:typeof body.sistema_origem==="string"?body.sistema_origem.slice(0,20):"DED",
-    cabecalhos:headers,registros:records,
+    cabecalhos:headers,registros:sanitizedRecords,
   };
   const serialized=JSON.stringify(capture);
   if(Buffer.byteLength(serialized,"utf8")>2*1024*1024)return res.status(413).json({sucesso:false,erro:"A captura excede o limite de 2 MB."});
@@ -195,7 +203,7 @@ app.post("/api/ded/extensao/capturas",dedExtensionTokenLimiter,requireDedExtensi
 app.get("/api/ded/extensao/capturas",requireDedAccess,async(req,res)=>{
   try{
     const [rows]=await pool.execute(
-      "SELECT id,total_registros,status,criado_em FROM ded_extension_captures WHERE escola_id=? AND usuario_id=? ORDER BY id DESC LIMIT 50",
+      "SELECT id,total_registros,status,criado_em FROM ded_extension_captures WHERE escola_id=? AND usuario_id=? AND status='pendente' ORDER BY id DESC LIMIT 50",
       [req.school.id,req.sessionUser.id],
     );
     return res.json({sucesso:true,capturas:rows});
@@ -348,6 +356,8 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
 
 app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   const body = req.body || {};
+  const capturaId = body.captura_id == null || body.captura_id === "" ? null : Number(body.captura_id);
+  if (capturaId !== null && (!Number.isSafeInteger(capturaId) || capturaId <= 0)) return res.status(400).json({sucesso:false,erro:"Captura de origem inválida."});
   const turma = String(body.turma || "").trim();
   const disciplina = String(body.disciplina || "").trim();
   const bimestre = String(body.bimestre || "").trim();
@@ -488,6 +498,17 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+
+    if (capturaId !== null) {
+      const [capturas] = await conn.execute(
+        "SELECT id FROM ded_extension_captures WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente' LIMIT 1 FOR UPDATE",
+        [capturaId,req.school.id,req.dedUser.id],
+      );
+      if (!capturas.length) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Esta captura já foi utilizada ou não pertence à sua conta nesta escola."});
+      }
+    }
 
     const [turmas] = await conn.execute(
       "SELECT id,ano_letivo FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",

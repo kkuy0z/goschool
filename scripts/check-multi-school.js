@@ -19,6 +19,8 @@ const reservations = read("services/reservations-service/src/server.js");
 const notifications = read("services/notifications-service/src/server.js");
 const operations = read("services/operations-service/src/server.js");
 const operationsWorker = read("services/operations-service/src/worker.js");
+const meals = read("services/meals-service/src/server.js");
+const mealsWorker = read("services/meals-service/src/workers/cardapio-worker.js");
 
 const requiredTables = [
   "escolas",
@@ -124,6 +126,20 @@ assert.match(operationsWorker, /message\.escolaId != null && Number\(message\.es
 assert.match(operationsWorker, /desperdicio_registros\(escola_id,/);
 assert.match(operationsWorker, /estoque_itens WHERE escola_id=\?/);
 assert.match(operationsWorker, /estoque_movimentos\(escola_id,/);
+
+assert.match(meals, /goschool_active_school/);
+assert.match(meals, /issuer: "goschool-school-context"/);
+assert.match(meals, /JOIN escola_usuarios eu ON eu.usuario_id=u.id/);
+assert.match(meals, /req\.school = \{ id: Number\(user\.escola_id\)/);
+assert.match(meals, /FROM refeicoes f WHERE f\.escola_id=\?/);
+assert.match(meals, /INSERT INTO refeicoes \(escola_id,/);
+assert.match(meals, /UPDATE refeicoes SET[\s\S]+AND escola_id=\?/);
+assert.match(meals, /DELETE FROM refeicoes WHERE id=\? AND escola_id=\?/);
+assert.match(meals, /cardapio_importacoes\(escola_id,/);
+assert.match(mealsWorker, /SELECT escola_id,status FROM cardapio_importacoes/);
+assert.match(mealsWorker, /INSERT INTO refeicoes\(escola_id,/);
+assert.match(mealsWorker, /WHERE id=\? AND escola_id=\?/);
+
 
 
 

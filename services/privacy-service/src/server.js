@@ -141,8 +141,8 @@ app.get("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) =>
   try {
     const [rows] = await pool.execute(
       `SELECT id,tipo,descricao,status,criado_em,atualizado_em
-       FROM privacidade_solicitacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 50`,
-      [req.sessionUser.id],
+       FROM privacidade_solicitacoes WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC LIMIT 50`,
+      [req.school.id,req.sessionUser.id],
     );
     return res.json({ sucesso: true, solicitacoes: rows });
   } catch (error) {
@@ -162,15 +162,15 @@ app.post("/api/privacidade/solicitacoes", requireSessionUser, async (req, res) =
   }
   try {
     const [pending] = await pool.execute(
-      "SELECT id FROM privacidade_solicitacoes WHERE usuario_id=? AND tipo=? AND status IN ('recebida','em_analise') LIMIT 1",
-      [req.sessionUser.id, tipo],
+      "SELECT id FROM privacidade_solicitacoes WHERE escola_id=? AND usuario_id=? AND tipo=? AND status IN ('recebida','em_analise') LIMIT 1",
+      [req.school.id,req.sessionUser.id, tipo],
     );
     if (pending.length) {
       return res.status(409).json({ sucesso: false, erro: "Você já possui uma solicitação deste tipo em andamento." });
     }
     const [result] = await pool.execute(
-      "INSERT INTO privacidade_solicitacoes (usuario_id,tipo,descricao,status) VALUES (?,?,?,'recebida')",
-      [req.sessionUser.id, tipo, descricao],
+      "INSERT INTO privacidade_solicitacoes (escola_id,usuario_id,tipo,descricao,status) VALUES (?,?,?,?,'recebida')",
+      [req.school.id,req.sessionUser.id, tipo, descricao],
     );
     return res.status(201).json({
       sucesso: true,
@@ -308,8 +308,8 @@ app.get("/api/admin/privacidade/solicitacoes", requireAdmin, async (req, res) =>
     return res.status(400).json({ sucesso: false, erro: "Filtro de tipo inválido." });
   }
   try {
-    const conditions = [];
-    const params = [];
+    const conditions = ["s.escola_id=?"];
+    const params = [req.school.id];
     if (status) { conditions.push("s.status = ?"); params.push(status); }
     if (tipo) { conditions.push("s.tipo = ?"); params.push(tipo); }
     const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
@@ -351,13 +351,13 @@ app.patch("/api/admin/privacidade/solicitacoes/:id", requireAdmin, async (req, r
     const [result] = await pool.execute(
       `UPDATE privacidade_solicitacoes
        SET status=?, resposta=?, analisado_por=?, analisado_em=NOW()
-       WHERE id=? AND status IN ('recebida','em_analise')`,
-      [status, resposta || null, req.auth.sub, id],
+       WHERE id=? AND escola_id=? AND status IN ('recebida','em_analise')`,
+      [status, resposta || null, req.auth.sub, id,req.school.id],
     );
     if (!result.affectedRows) {
       const [existing] = await pool.execute(
-        "SELECT id,status FROM privacidade_solicitacoes WHERE id=? LIMIT 1",
-        [id],
+        "SELECT id,status FROM privacidade_solicitacoes WHERE id=? AND escola_id=? LIMIT 1",
+        [id,req.school.id],
       );
       if (!existing.length) {
         return res.status(404).json({ sucesso: false, erro: "Solicitação não encontrada." });

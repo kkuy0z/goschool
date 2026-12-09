@@ -519,12 +519,17 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
 
     if (capturaId !== null) {
       const [capturas] = await conn.execute(
-        "SELECT id FROM ded_extension_captures WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente' LIMIT 1 FOR UPDATE",
+        "SELECT id,dados FROM ded_extension_captures WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente' LIMIT 1 FOR UPDATE",
         [capturaId,req.school.id,req.dedUser.id],
       );
       if (!capturas.length) {
         await conn.rollback();
         return res.status(409).json({sucesso:false,erro:"Esta captura já foi utilizada ou não pertence à sua conta nesta escola."});
+      }
+      const dadosCaptura=typeof capturas[0].dados==="string"?JSON.parse(capturas[0].dados):capturas[0].dados;
+      if(JSON.stringify(headers)!==JSON.stringify(dadosCaptura.cabecalhos)||JSON.stringify(records)!==JSON.stringify(dadosCaptura.registros)){
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Os dados enviados diferem da captura original. Reabra a captura e tente novamente."});
       }
     }
 

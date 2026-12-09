@@ -41,6 +41,9 @@ app.get("/health", async (_req, res) => {
 
 async function requireReservaAccess(req, res, next) {
   try {
+    if (!req.cookies[COOKIE_NAME]) {
+      return res.status(401).json({ sucesso: false, erro: "Faça login para continuar." });
+    }
     if (!JWT_SECRET) {
       return res.status(503).json({
         sucesso: false,

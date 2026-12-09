@@ -347,6 +347,23 @@ async function testAuthAndUsers() {
   assert.equal(teacherSchool1Profile.data.usuario.tipo,"professor");
   assert.equal(teacherSchool2Profile.data.usuario.tipo,"adm");
   assert.equal(teacherSchool2Profile.data.usuario.papel_escolar,"admin_escolar");
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO grade_horarios(escola_id,turma_id,professor_id,disciplina,dia_semana,horario_inicio,horario_fim,vigencia_inicio,criado_por) VALUES(?,?,?,'Teste de isolamento','segunda','08:00:00','09:00:00',CURRENT_DATE,?)",
+      [escola2Id,turmaId,teacher.id,teacher.id],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "A grade deve rejeitar turma vinculada a outra escola.",
+  );
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO grade_horarios(escola_id,turma_id,professor_id,disciplina,dia_semana,horario_inicio,horario_fim,vigencia_inicio,criado_por) VALUES(?,?,?,'Teste de isolamento','terca','08:00:00','09:00:00',CURRENT_DATE,?)",
+      [escola2Id,turma2Id,student.id,teacher.id],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "A grade deve rejeitar professor sem vínculo na escola ativa.",
+  );
+
   const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,teacher,undefined,escola2Id);
   expectStatus(crossSchoolClass,404,"Multi-escolas: bloquear acesso à turma de outra escola");
 

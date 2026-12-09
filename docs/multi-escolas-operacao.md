@@ -12,7 +12,7 @@ A branch `feat/multi-school-foundation` contém a fundação institucional inici
 - Rotas iniciais de solicitação, seleção de escola, convites, turnos, espaços, grade e aprovação da plataforma.
 - Gateway encaminhando as rotas institucionais ao serviço de usuários.
 
-**Importante:** esta é a fundação e o primeiro conjunto de APIs. A migração de dados, por si só, não torna os módulos legados multi-tenant. As consultas de acadêmico, cardápio, reservas, estoque, desperdício, notificações e privacidade ainda precisam ser atualizadas para filtrar pelo contexto institucional. Até a conclusão dessa etapa e dos testes de isolamento, não se deve ativar uma segunda escola para uso operacional nem fazer deploy em produção.
+**Importante:** esta é a fundação e o primeiro conjunto de APIs. A migração de dados, por si só, não torna os módulos legados multi-tenant. As consultas de acadêmico, cardápio, reservas, estoque, desperdício, notificações e privacidade ainda precisam ser atualizadas para filtrar pelo contexto institucional. O código bloqueia a seleção operacional de qualquer escola diferente da Newton Amaral enquanto `GOSCHOOL_MULTI_TENANT_MODULES_READY` não estiver definido como `true`. Não habilite essa variável até concluir a integração dos módulos e os testes de isolamento. Não fazer deploy em produção nesta etapa.
 
 ## Banco de dados
 
@@ -61,7 +61,7 @@ ORDER BY TABLE_NAME;
 | POST | `/api/admin/plataforma/escolas/solicitacoes/:id/aprovar` | Aprovar e criar instituição/licença |
 | POST | `/api/admin/plataforma/escolas/solicitacoes/:id/rejeitar` | Rejeitar solicitação |
 
-O cookie `goschool_active_school` é assinado pelo servidor e não é aceito como prova isolada: a API revalida o vínculo, o status da escola e a licença no banco.
+O cookie `goschool_active_school` é assinado pelo servidor e não é aceito como prova isolada: a API revalida o vínculo, o status da escola e a licença no banco. A variável `GOSCHOOL_MULTI_TENANT_MODULES_READY=true` é uma chave de liberação operacional e deve permanecer desativada até que todos os serviços estejam escopados.
 
 ## Primeiro administrador geral da plataforma
 

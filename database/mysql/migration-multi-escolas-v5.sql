@@ -178,7 +178,7 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_avaliacoes' AND CONSTRAINT_NAME='fk_aa_escola_aluno');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_avaliacoes ADD CONSTRAINT fk_aa_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_avaliacoes ADD CONSTRAINT fk_aa_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
@@ -190,7 +190,7 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_frequencia' AND CONSTRAINT_NAME='fk_af_escola_aluno');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_frequencia ADD CONSTRAINT fk_af_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_frequencia ADD CONSTRAINT fk_af_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
@@ -208,25 +208,25 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_avisos' AND CONSTRAINT_NAME='fk_avisos_escola_turma');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_avisos ADD CONSTRAINT fk_avisos_escola_turma FOREIGN KEY (escola_id,turma_id) REFERENCES turmas(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_avisos ADD CONSTRAINT fk_avisos_escola_turma FOREIGN KEY (escola_id,turma_id) REFERENCES turmas(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_avisos' AND CONSTRAINT_NAME='fk_avisos_escola_aluno');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_avisos ADD CONSTRAINT fk_avisos_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_avisos ADD CONSTRAINT fk_avisos_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_notificacoes' AND CONSTRAINT_NAME='fk_an_escola_aluno');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_notificacoes ADD CONSTRAINT fk_an_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_notificacoes ADD CONSTRAINT fk_an_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_recuperacoes' AND CONSTRAINT_NAME='fk_ar_escola_aluno');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_recuperacoes ADD CONSTRAINT fk_ar_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_recuperacoes ADD CONSTRAINT fk_ar_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
@@ -238,19 +238,19 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_turma_professores' AND CONSTRAINT_NAME='fk_atp_escola_turma');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_turma_professores ADD CONSTRAINT fk_atp_escola_turma FOREIGN KEY (escola_id,turma_id) REFERENCES turmas(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_turma_professores ADD CONSTRAINT fk_atp_escola_turma FOREIGN KEY (escola_id,turma_id) REFERENCES turmas(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_turma_professores' AND CONSTRAINT_NAME='fk_atp_escola_professor');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_turma_professores ADD CONSTRAINT fk_atp_escola_professor FOREIGN KEY (escola_id,professor_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_turma_professores ADD CONSTRAINT fk_atp_escola_professor FOREIGN KEY (escola_id,professor_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='desempenho_academico' AND CONSTRAINT_NAME='fk_da_escola_aluno');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE desempenho_academico ADD CONSTRAINT fk_da_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE desempenho_academico ADD CONSTRAINT fk_da_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
@@ -262,7 +262,7 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='academico_config_turmas' AND CONSTRAINT_NAME='fk_act_escola_turma');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_config_turmas ADD CONSTRAINT fk_act_escola_turma FOREIGN KEY (escola_id,turma_id) REFERENCES turmas(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE academico_config_turmas ADD CONSTRAINT fk_act_escola_turma FOREIGN KEY (escola_id,turma_id) REFERENCES turmas(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
@@ -280,37 +280,37 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='ingrediente_restricoes' AND CONSTRAINT_NAME='fk_ir_escola_ingrediente');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE ingrediente_restricoes ADD CONSTRAINT fk_ir_escola_ingrediente FOREIGN KEY (escola_id,ingrediente_id) REFERENCES ingredientes(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE ingrediente_restricoes ADD CONSTRAINT fk_ir_escola_ingrediente FOREIGN KEY (escola_id,ingrediente_id) REFERENCES ingredientes(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='ingrediente_restricoes' AND CONSTRAINT_NAME='fk_ir_escola_restricao');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE ingrediente_restricoes ADD CONSTRAINT fk_ir_escola_restricao FOREIGN KEY (escola_id,restricao_id) REFERENCES restricoes_alimentares(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE ingrediente_restricoes ADD CONSTRAINT fk_ir_escola_restricao FOREIGN KEY (escola_id,restricao_id) REFERENCES restricoes_alimentares(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='refeicao_ingredientes' AND CONSTRAINT_NAME='fk_ri_escola_refeicao');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE refeicao_ingredientes ADD CONSTRAINT fk_ri_escola_refeicao FOREIGN KEY (escola_id,refeicao_id) REFERENCES refeicoes(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE refeicao_ingredientes ADD CONSTRAINT fk_ri_escola_refeicao FOREIGN KEY (escola_id,refeicao_id) REFERENCES refeicoes(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='refeicao_ingredientes' AND CONSTRAINT_NAME='fk_ri_escola_ingrediente');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE refeicao_ingredientes ADD CONSTRAINT fk_ri_escola_ingrediente FOREIGN KEY (escola_id,ingrediente_id) REFERENCES ingredientes(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE refeicao_ingredientes ADD CONSTRAINT fk_ri_escola_ingrediente FOREIGN KEY (escola_id,ingrediente_id) REFERENCES ingredientes(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='usuario_restricoes' AND CONSTRAINT_NAME='fk_ur_escola_usuario');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE usuario_restricoes ADD CONSTRAINT fk_ur_escola_usuario FOREIGN KEY (escola_id,usuario_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE usuario_restricoes ADD CONSTRAINT fk_ur_escola_usuario FOREIGN KEY (escola_id,usuario_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='usuario_restricoes' AND CONSTRAINT_NAME='fk_ur_escola_restricao');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE usuario_restricoes ADD CONSTRAINT fk_ur_escola_restricao FOREIGN KEY (escola_id,restricao_id) REFERENCES restricoes_alimentares(escola_id,id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE usuario_restricoes ADD CONSTRAINT fk_ur_escola_restricao FOREIGN KEY (escola_id,restricao_id) REFERENCES restricoes_alimentares(escola_id,id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
@@ -322,7 +322,7 @@ EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;
 
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='notificacoes' AND CONSTRAINT_NAME='fk_notificacoes_escola_usuario');
-SET @ddl = IF(@has_fk=0,'ALTER TABLE notificacoes ADD CONSTRAINT fk_notificacoes_escola_usuario FOREIGN KEY (escola_id,usuario_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT','SELECT 1');
+SET @ddl = IF(@has_fk=0,'ALTER TABLE notificacoes ADD CONSTRAINT fk_notificacoes_escola_usuario FOREIGN KEY (escola_id,usuario_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE CASCADE ON UPDATE RESTRICT','SELECT 1');
 PREPARE goschool_v5_stmt FROM @ddl;
 EXECUTE goschool_v5_stmt;
 DEALLOCATE PREPARE goschool_v5_stmt;

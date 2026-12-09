@@ -56,6 +56,20 @@ function tokenFor(id) {
   });
 }
 
+function schoolTokenFor(id) {
+  return jwt.sign({ escolaId: 1 }, SECRET, {
+    issuer: "goschool-school-context",
+    subject: String(id),
+    expiresIn: "15m",
+  });
+}
+
+function cookieFor(user) {
+  return "goschool_session=" + user.token +
+    "; goschool_active_school=" + schoolTokenFor(user.id) +
+    "; goschool_csrf=" + CSRF;
+}
+
 function envFor(service) {
   const env = {
     ...process.env,
@@ -199,12 +213,18 @@ async function createFixtureUser(name, email, role) {
     [name, email, role],
   );
   const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=? LIMIT 1", [email]);
-  return { id: Number(rows[0].id), token: tokenFor(rows[0].id) };
+  const userId = Number(rows[0].id);
+  const schoolRole = role === "adm" ? "admin_escolar" : role;
+  await db.execute(
+    "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(1,?,?,'ativo','migracao_legada',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel=VALUES(papel),status='ativo'",
+    [userId, schoolRole],
+  );
+  return { id: userId, token: tokenFor(userId) };
 }
 
 async function api(method, route, user, body) {
   const headers = {
-    Cookie: "goschool_session=" + user.token + "; goschool_csrf=" + CSRF,
+    Cookie: cookieFor(user),
   };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -659,7 +679,7 @@ async function testOperations() {
   const invalidUpload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: invalidForm,
@@ -686,7 +706,7 @@ async function testOperations() {
   const upload = await fetch("http://" + HOST + ":3000/api/desperdicio/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: form,
@@ -738,7 +758,7 @@ async function testOperations() {
   const stockUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: stockForm,
@@ -787,7 +807,7 @@ async function testOperations() {
   const rejectedUpload = await fetch("http://" + HOST + ":3000/api/admin/estoque/importar-excel", {
     method: "POST",
     headers: {
-      Cookie: "goschool_session=" + admin.token + "; goschool_csrf=" + CSRF,
+      Cookie: cookieFor(admin),
       "X-CSRF-Token": CSRF,
     },
     body: rejectedForm,

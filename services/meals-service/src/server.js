@@ -82,11 +82,12 @@ function normalizarTermoAlergia(valor) {
     .toLocaleLowerCase("pt-BR");
 }
 
-async function registrarAlertasAlergia(usuarioId, refeicoes) {
+async function registrarAlertasAlergia(usuarioId, escolaId, refeicoes) {
   // Restrições cadastradas pela coordenação são globais: entram na avaliação
   // de todos os alunos, independentemente de associação individual.
   const [restrictionRows] = await pool.execute(
-    "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+    "SELECT id,nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1",
+    [escolaId],
   );
   const [settingsRows] = await pool.execute(
     "SELECT alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
@@ -118,10 +119,10 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
   const linked = new Map();
   if (mealIds.length) {
     const [linkedRows] = await pool.execute(
-      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 WHERE ri.refeicao_id IN (" +
+      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id AND ir.escola_id=ri.escola_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.escola_id=ri.escola_id AND ra.ativo=1 WHERE ri.escola_id=? AND ri.refeicao_id IN (" +
         mealIds.map(() => "?").join(",") +
         ")",
-      mealIds,
+      [escolaId, ...mealIds],
     );
     for (const row of linkedRows) {
       const key = Number(row.refeicao_id);
@@ -160,14 +161,15 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
     try {
       await conn.beginTransaction();
       const [created] = await conn.execute(
-        "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
-        [usuarioId, "alergia", titulo, mensagem, chave],
+        "INSERT IGNORE INTO notificacoes (escola_id,usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?,?)",
+        [escolaId, usuarioId, "alergia", titulo, mensagem, chave],
       );
       if (created.affectedRows) {
         await enqueueOutboxEvent(conn, {
           chaveEvento: "push:alergia:" + usuarioId + ":" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia"),
           tipoEvento: "notificacao.push.solicitada",
           payload: {
+            escolaId: Number(escolaId),
             usuarioId: Number(usuarioId),
             titulo,
             mensagem,
@@ -408,6 +410,7 @@ app.get("/api/cardapio/hoje", async (req, res) => {
     );
     const cardapio = await registrarAlertasAlergia(
       req.cardapioUser.id,
+      req.school.id,
       rows.map(normalizarRefeicao),
     );
     res.json({ sucesso: true, cardapio });
@@ -434,6 +437,7 @@ app.get("/api/cardapio/semana", async (req, res) => {
     );
     const normalizadas = await registrarAlertasAlergia(
       req.cardapioUser.id,
+      req.school.id,
       rows.map(normalizarRefeicao),
     );
     const cardapio = Object.fromEntries(DIAS_CARDAPIO.map((dia) => [dia, []]));
@@ -475,6 +479,7 @@ app.get("/api/cardapio/:id([0-9]+)", async (req, res) => {
         .json({ sucesso: false, erro: "Refeição não encontrada." });
     const [cardapio] = await registrarAlertasAlergia(
       req.cardapioUser.id,
+      req.school.id,
       rows.map(normalizarRefeicao),
     );
     res.json({ sucesso: true, cardapio });

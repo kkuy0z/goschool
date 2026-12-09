@@ -139,6 +139,15 @@ assert.match(meals, /FROM refeicoes f WHERE f\.escola_id=\?/);
 assert.match(meals, /INSERT INTO refeicoes \(escola_id,/);
 assert.match(meals, /UPDATE refeicoes SET[\s\S]+AND escola_id=\?/);
 assert.match(meals, /DELETE FROM refeicoes WHERE id=\? AND escola_id=\?/);
+
+assert.match(meals, /ingrediente_restricoes\(escola_id,ingrediente_id,restricao_id\)/);
+assert.match(meals, /refeicao_ingredientes\(escola_id,refeicao_id,ingrediente_id\)/);
+assert.match(meals, /usuario_restricoes \(escola_id,usuario_id, restricao_id\)/);
+assert.match(meals, /JOIN escola_usuarios eu ON eu\.usuario_id=u\.id AND eu\.escola_id=\?/);
+assert.match(meals, /WHERE ur\.escola_id=\? AND ur\.usuario_id/);
+assert.doesNotMatch(meals, /FROM refeicoes f WHERE f\.id=\? LIMIT 1/);
+assert.doesNotMatch(meals, /FROM ingredientes WHERE id=\? FOR UPDATE/);
+
 assert.match(meals, /cardapio_importacoes\(escola_id,/);
 assert.match(mealsWorker, /SELECT escola_id,status FROM cardapio_importacoes/);
 assert.match(mealsWorker, /INSERT INTO refeicoes\(escola_id,/);

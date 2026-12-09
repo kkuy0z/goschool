@@ -267,13 +267,19 @@ CREATE TABLE IF NOT EXISTS escola_usuario_turmas (
     REFERENCES turmas(escola_id, id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Migra os vínculos legados enquanto usuarios.turma_id ainda existe.
-INSERT IGNORE INTO escola_usuario_turmas (escola_id, usuario_id, turma_id)
-SELECT @escola_legada_id, u.id, u.turma_id
-FROM usuarios u
-JOIN turmas t ON t.id = u.turma_id AND t.escola_id = @escola_legada_id
-JOIN escola_usuarios eu ON eu.escola_id = @escola_legada_id AND eu.usuario_id = u.id
-WHERE u.turma_id IS NOT NULL;
+-- Migra os vínculos legados somente quando a coluna antiga ainda existe.
+SET @has_legacy_turma_id = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='usuarios' AND COLUMN_NAME='turma_id'
+);
+SET @legacy_turma_backfill = IF(
+  @has_legacy_turma_id > 0,
+  'INSERT IGNORE INTO escola_usuario_turmas (escola_id,usuario_id,turma_id) SELECT @escola_legada_id,u.id,u.turma_id FROM usuarios u JOIN turmas t ON t.id=u.turma_id AND t.escola_id=@escola_legada_id JOIN escola_usuarios eu ON eu.escola_id=@escola_legada_id AND eu.usuario_id=u.id WHERE u.turma_id IS NOT NULL',
+  'SELECT 1'
+);
+PREPARE goschool_legacy_turma_stmt FROM @legacy_turma_backfill;
+EXECUTE goschool_legacy_turma_stmt;
+DEALLOCATE PREPARE goschool_legacy_turma_stmt;
 
 ALTER TABLE academico_avaliacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_avaliacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;

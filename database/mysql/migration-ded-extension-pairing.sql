@@ -1,5 +1,3 @@
-USE goschool;
-
 -- Credenciais de pareamento de uso único para a extensão DED.
 CREATE TABLE IF NOT EXISTS ded_extension_pairings (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -2007,10 +2007,10 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     const ids = presencas.map((p) => Number(p.alunoId));
     const [students] = await conn.execute(
-      "SELECT u.id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.tipo='aluno' AND u.ativo=1 AND u.turma_id=? AND u.id IN (" +
+      "SELECT u.id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 AND u.id IN (" +
         ids.map(() => "?").join(",") +
         ")",
-      [turmaId, ...ids],
+      [req.school.id,turmaId, ...ids],
     );
     if (students.length !== ids.length) {
       await conn.rollback();
@@ -2021,8 +2021,9 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     for (const p of presencas)
       await conn.execute(
-        "INSERT INTO academico_frequencia(aluno_id,professor_id,disciplina,periodo_letivo,ano_letivo,data_aula,presente) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),ano_letivo=VALUES(ano_letivo),presente=VALUES(presente)",
+        "INSERT INTO academico_frequencia(escola_id,aluno_id,professor_id,disciplina,periodo_letivo,ano_letivo,data_aula,presente) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE professor_id=VALUES(professor_id),periodo_letivo=VALUES(periodo_letivo),ano_letivo=VALUES(ano_letivo),presente=VALUES(presente)",
         [
+          req.school.id,
           Number(p.alunoId),
           req.sessionUser.id,
           disciplina,
@@ -2056,6 +2057,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
       chaveEvento: "academico.chamada:" + crypto.randomUUID(),
       tipoEvento: "academico.chamada.registrada",
       payload: {
+        escolaId:Number(req.school.id),
         turmaId,
         professorId: Number(req.sessionUser.id),
         disciplina,

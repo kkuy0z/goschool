@@ -88,9 +88,9 @@
             return;
           }
           const roleDestinations = {
-            admin_escolar: "/adm.html",
-            professor: "/professor.html",
-            aluno: "/aluno.html",
+            admin_escolar: "/perfis/administrador/adm.html",
+            professor: "/perfis/professor/professor.html",
+            aluno: "/perfis/aluno/aluno.html",
           };
           window.location.replace(roleDestinations[result.escola?.papel] || returnUrl);
         } catch {

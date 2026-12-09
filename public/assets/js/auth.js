@@ -283,6 +283,22 @@ const Auth = (function () {
       }
     });
 
+    // Exibe a troca de escola junto às informações da conta, quando houver área de usuário.
+    const userContainer = document.querySelector(".usuario");
+    if (userContainer && currentSchool && !userContainer.querySelector(".gs-school-switch")) {
+      const switchLink = document.createElement("a");
+      switchLink.className = "gs-school-switch";
+      switchLink.href = "/perfis/compartilhado/escolher-escola.html?return=" +
+        encodeURIComponent(window.location.pathname + window.location.search);
+      switchLink.textContent = "Trocar escola · " + currentSchool.nome;
+      switchLink.style.display = "block";
+      switchLink.style.marginTop = "6px";
+      switchLink.style.fontSize = "0.78rem";
+      switchLink.style.color = "inherit";
+      switchLink.style.textDecoration = "underline";
+      userContainer.appendChild(switchLink);
+    }
+
     // Update user email if element exists
     const emailElements = document.querySelectorAll('[data-auth-user="email"]');
     emailElements.forEach((el) => (el.textContent = currentUser.email));

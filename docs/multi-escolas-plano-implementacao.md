@@ -133,3 +133,28 @@ A lista final de tabelas que receberão `escola_id` deverá ser confirmada após
 - `scripts/test-db-bootstrap.js`: há uma lista explícita de migrações SQL executadas no CI. Toda migração nova deverá ser adicionada a essa lista para ser exercitada automaticamente.
 
 Esses pontos confirmam que a mudança não pode ser resolvida apenas por novas tabelas ou por um seletor no frontend. O contexto institucional precisa ser propagado e validado em cada serviço, worker e consulta SQL. A primeira implementação funcional deve começar pelo middleware/contexto institucional e pelos cadastros de escola/vínculo, acompanhados de testes com duas escolas isoladas, antes de migrar os módulos restantes.
+
+
+## Progresso de implementação na branch feat/multi-school-foundation
+
+### Fundação inicial implementada
+- Migração `database/mysql/migration-multi-escolas-v1.sql` cria o cadastro institucional, solicitações, vínculos, convites com hash SHA-256, administradores globais, configurações por módulo, turnos, espaços, grade, licenças e auditoria.
+- A escola legada é `Escola Estadual Newton Amaral`; os usuários existentes recebem vínculo institucional preservando seus IDs.
+- As tabelas institucionais inventariadas recebem `escola_id`, índices e chaves estrangeiras. As colunas têm valor padrão da instituição legada para manter compatibilidade temporária com os inserts antigos.
+- O bootstrap de banco de testes foi protegido para aceitar somente bancos com sufixo `_test` em host local; a nova migração foi incluída na lista.
+- O serviço de usuários recebeu APIs de solicitação/aprovação, seleção de escola, convites, turnos, espaços e grade horária.
+- O Gateway encaminha as novas rotas.
+- O login seleciona automaticamente a escola única legada e impede autenticação de contas sem vínculo em instituição liberada durante a fase de transição.
+- O formulário público de solicitação está em `/solicitar-escola.html`.
+
+### Bloqueio de segurança ativo
+A variável `GOSCHOOL_MULTI_TENANT_MODULES_READY` deve permanecer ausente ou diferente de `true`. Enquanto os módulos existentes não filtrarem cada consulta por `escola_id`, o backend bloqueia a seleção operacional de escolas novas. A variável só poderá ser ativada depois dos testes negativos de isolamento em todos os serviços e workers.
+
+### Próximos trabalhos obrigatórios
+- Integrar `escola_id` e contexto autenticado a Users, Academic, Reservations, Meals, Operations, Settings, Notifications e Privacy.
+- Migrar workers e eventos Outbox para validar e propagar o contexto institucional.
+- Criar o seletor visual de escola após a integração dos serviços.
+- Criar a interface de administração geral e a gestão de licenças.
+- Criar testes de integração com duas escolas, incluindo tentativas de acesso cruzado.
+- Validar a migração em MySQL local de testes antes de qualquer uso em produção.
+

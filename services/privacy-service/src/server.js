@@ -188,7 +188,7 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
   const userId = Number(req.params.usuarioId);
   if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
   try {
-    const [users] = await pool.execute("SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [userId]);
+    const [users] = await pool.execute("SELECT u.id,u.nome,u.email,u.tipo,u.ativo FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso') LIMIT 1", [userId,req.school.id]);
     const user = users[0];
     if (!user) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
     if (user.tipo !== "aluno" || user.ativo) return res.status(409).json({ sucesso: false, erro: "A anonimização está disponível somente para contas de aluno inativas." });
@@ -206,16 +206,18 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
       avisos_individuais: await count("SELECT COUNT(*) total FROM academico_avisos WHERE aluno_id=?"),
     };
     const [legacyRows] = await pool.execute(
-      "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
-      [user.nome],
+      "SELECT COUNT(*) total FROM academico_registros WHERE escola_id=? AND (aluno_id=? OR (aluno_id IS NULL AND nome_aluno=?))",
+      [req.school.id,userId,user.nome],
     );
     registros.registros_academicos_legados_por_nome = Number(legacyRows[0]?.total || 0);
+    const [otherSchools] = await pool.execute("SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>? FOR UPDATE", [userId,req.school.id]);
     const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE usuario_id=? ORDER BY id DESC LIMIT 1", [userId]);
     return res.json({
       sucesso: true,
       usuario: { id: Number(user.id), nome: user.nome, email: user.email, ativo: Boolean(user.ativo) },
       registros,
       ja_anonimizado: previous.length > 0,
+      outros_vinculos_escolares: otherSchools.length,
       expurgo_anterior: previous[0] || null,
       observacao: "A operação remove dados pessoais de contato e saúde, elimina notificações e inscrições push e mantém registros acadêmicos relacionais vinculados a um identificador pseudonimizado. Registros acadêmicos legados vinculados apenas por nome não são alterados automaticamente, pois nomes não são identificadores únicos e exigem revisão manual. A instituição deve validar previamente as obrigações legais de retenção.",
     });
@@ -235,7 +237,7 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [users] = await conn.execute("SELECT id,nome,tipo,ativo FROM usuarios WHERE id=? FOR UPDATE", [userId]);
+    const [users] = await conn.execute("SELECT u.id,u.nome,u.tipo,u.ativo FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE", [userId,req.school.id]);
     const user = users[0];
     if (!user) {
       await conn.rollback();
@@ -244,6 +246,11 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
     if (user.tipo !== "aluno" || user.ativo) {
       await conn.rollback();
       return res.status(409).json({ sucesso: false, erro: "Somente contas de aluno inativas podem ser anonimizadas." });
+    }
+    const [otherSchools] = await conn.execute("SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>? FOR UPDATE", [userId,req.school.id]);
+    if (otherSchools.length) {
+      await conn.rollback();
+      return res.status(409).json({sucesso:false,erro:"Este usuário possui vínculos em outras escolas. O expurgo global exige análise da plataforma para preservar os registros das demais instituições."});
     }
     const [previous] = await conn.execute("SELECT id FROM privacidade_expurgos WHERE usuario_id=? LIMIT 1", [userId]);
     if (previous.length) {
@@ -254,16 +261,20 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
     const [config] = await conn.execute("UPDATE configuracoes_usuario SET preferencias=JSON_OBJECT(),alergias=JSON_ARRAY() WHERE usuario_id=?", [userId]);
     const [reservations] = await conn.execute("UPDATE reservas SET titulo='Reserva anonimizada',finalidade=NULL WHERE usuario_id=?", [userId]);
     const [notices] = await conn.execute("UPDATE academico_avisos SET aluno_id=NULL WHERE aluno_id=?", [userId]);
-    const [requests] = await conn.execute("UPDATE privacidade_solicitacoes SET descricao='Solicitação anonimizada conforme procedimento de expurgo.',resposta=NULL WHERE usuario_id=?", [userId]);
+    const [requests] = await conn.execute("UPDATE privacidade_solicitacoes SET descricao='Solicitação anonimizada conforme procedimento de expurgo.',resposta=NULL WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
     const [notifications] = await conn.execute("DELETE FROM notificacoes WHERE usuario_id=?", [userId]);
     const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [userId]);
     const [push] = await conn.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=?", [userId]);
-    const [classLinks] = await conn.execute("DELETE FROM escola_usuario_turmas WHERE usuario_id=?", [userId]);
-    const [schoolLinks] = await conn.execute("UPDATE escola_usuarios SET status='encerrado' WHERE usuario_id=?", [userId]);
+    const [classLinks] = await conn.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
+    const [schoolLinks] = await conn.execute("UPDATE escola_usuarios SET status='encerrado' WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
 
     const [legacyRows] = await conn.execute(
-      "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
-      [user.nome],
+      "SELECT COUNT(*) total FROM academico_registros WHERE escola_id=? AND (aluno_id=? OR (aluno_id IS NULL AND nome_aluno=?))",
+      [req.school.id,userId,user.nome],
+    );
+    await conn.execute(
+      "UPDATE academico_registros SET nome_aluno=? WHERE escola_id=? AND aluno_id=?",
+      ["Aluno anonimizado #" + userId,req.school.id,userId],
     );
     const counts = {
       registros_academicos_legados_pendentes_revisao: Number(legacyRows[0]?.total || 0),

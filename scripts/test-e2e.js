@@ -353,7 +353,7 @@ async function testAuthAndUsers() {
   );
   const crossSchoolIdentityEdit = await api("PATCH","/api/admin/usuarios/"+teacher.id,admin,{
     nome:"Tentativa de alteração global",
-    email:teacherIdentityBefore[0].email,
+    email:"alteracao-global@educacao.mg.gov.br",
     tipo:"professor",
     turma_id:turmaId,
     ativo:true,

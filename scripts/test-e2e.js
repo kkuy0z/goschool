@@ -494,7 +494,7 @@ async function testDed() {
   const response = await api("POST", "/api/ded/importacoes", teacher, {
     turma: classes[0].nome,
     disciplina: "Desenvolvimento de Sistemas",
-    bimestre: "1º Trimestre",
+    bimestre: "1º Bimestre",
     ano_letivo: new Date().getFullYear(),
     cabecalhos: ["Código", "Aluno", "Prova 1", "Total de faltas"],
     registros: [

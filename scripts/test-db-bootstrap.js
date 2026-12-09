@@ -44,6 +44,7 @@ const migrations = [
   "database/mysql/migration-ultimo-acesso.sql",
   "database/mysql/migration-multi-escolas-v1.sql",
   "database/mysql/migration-multi-escolas-v2.sql",
+  "database/mysql/migration-multi-escolas-v3.sql",
 ];
 
 function statementsFrom(source) {

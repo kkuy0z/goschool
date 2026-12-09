@@ -901,6 +901,8 @@ async function cleanup() {
       await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
       await db.execute("DELETE FROM academico_notificacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_frequencia WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_recuperacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM usuario_restricoes WHERE escola_id=1 AND usuario_id IN (?,?,?)", [admin?.id || 0,teacher?.id || 0,student?.id || 0]);
       await db.execute("DELETE FROM desempenho_academico WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");

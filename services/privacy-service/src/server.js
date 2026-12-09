@@ -221,7 +221,7 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
       [req.school.id,userId,user.nome],
     );
     registros.registros_academicos_legados_por_nome = Number(legacyRows[0]?.total || 0);
-    const [otherSchools] = await pool.execute("SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>? FOR UPDATE", [userId,req.school.id]);
+    const [otherSchools] = await pool.execute("SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>?", [userId,req.school.id]);
     const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE usuario_id=? ORDER BY id DESC LIMIT 1", [userId]);
     return res.json({
       sucesso: true,

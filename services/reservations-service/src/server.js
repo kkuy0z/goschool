@@ -120,7 +120,7 @@ async function requireReservaAccess(req, res, next) {
   }
 }
 
-app.get("/api/reservas/recursos", requireReservaAccess, async (_req, res) => {
+app.get("/api/reservas/recursos", requireReservaAccess, async (req, res) => {
   try {
     const [rows] = await pool.execute(
       "SELECT id,nome,localizacao,capacidade FROM recursos_reserva WHERE escola_id=? AND ativo=1 ORDER BY nome",
@@ -293,7 +293,7 @@ app.delete("/api/reservas/:id", requireReservaAccess, async (req, res) => {
         .status(404)
         .json({ sucesso: false, erro: "Reserva não encontrada." });
     if (
-      req.reservaUser.tipo !== "adm" &&
+      req.reservaUser.papel !== "admin_escolar" &&
       String(reserva.usuario_id) !== String(req.reservaUser.id)
     )
       return res.status(403).json({

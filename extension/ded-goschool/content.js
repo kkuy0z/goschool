@@ -4,7 +4,7 @@
 
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Exportar tabela para GoSchool";
+  button.textContent = "Enviar tabela ao GoSchool";
   button.setAttribute("aria-label", "Exportar tabela visível do DED para GoSchool");
   Object.assign(button.style, {
     position: "fixed",
@@ -105,19 +105,25 @@
       registros: records
     };
 
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json;charset=utf-8"
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "goschool-ded-" + new Date().toISOString().slice(0, 10) + ".json";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (!window.confirm("Enviar esta captura (" + records.length + " linhas) para o GoSchool conectado? Ela ficará pendente para sua revisão; nenhuma nota será importada agora.")) return;
 
-    alert("Arquivo exportado. Confira os dados na página Importar do DED do GoSchool antes de confirmar.");
+    chrome.runtime.sendMessage({ type: "GOSCHOOL_DED_CAPTURE", payload }, (response) => {
+      if (chrome.runtime.lastError || !response || !response.sucesso) {
+        const reason = chrome.runtime.lastError?.message || response?.erro || "Extensão não conectada.";
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "goschool-ded-" + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        alert("Não foi possível enviar ao GoSchool (" + reason + "). Um arquivo JSON foi salvo como alternativa; importe-o manualmente.");
+        return;
+      }
+      alert("Captura #" + response.data.captura_id + " recebida pelo GoSchool e aguardando sua revisão. Nenhuma nota ou falta foi importada.");
+    });
   });
 
   (document.body || document.documentElement).append(button);

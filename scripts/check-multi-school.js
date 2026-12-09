@@ -1,0 +1,63 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const migration = read("database/mysql/migration-multi-escolas-v1.sql");
+const bootstrap = read("scripts/test-db-bootstrap.js");
+const users = read("services/users-service/src/server.js");
+const gateway = read("services/gateway/src/server.js");
+
+const requiredTables = [
+  "escolas",
+  "solicitacoes_escolas",
+  "escola_usuarios",
+  "administradores_plataforma",
+  "escola_convites",
+  "escola_configuracoes",
+  "escola_turnos",
+  "escola_espacos",
+  "grade_horarios",
+  "licencas_escola",
+  "escola_auditoria",
+];
+
+for (const table of requiredTables) {
+  assert.match(migration, new RegExp("CREATE TABLE IF NOT EXISTS " + table + "\\b"), "Tabela ausente: " + table);
+}
+
+assert.match(migration, /Escola Estadual Newton Amaral/);
+assert.match(migration, /INSERT INTO escola_usuarios[\s\S]+FROM usuarios/);
+assert.match(migration, /ALTER TABLE turmas[\s\S]+escola_id[\s\S]+fk_turmas_escola/);
+assert.match(migration, /ALTER TABLE academico_avaliacoes[\s\S]+fk_aa_escola/);
+assert.match(migration, /ALTER TABLE reservas[\s\S]+fk_reservas_escola/);
+assert.match(migration, /ALTER TABLE refeicoes[\s\S]+fk_refeicoes_escola/);
+assert.match(migration, /ALTER TABLE estoque_itens[\s\S]+fk_estoque_escola/);
+assert.match(migration, /ALTER TABLE outbox_eventos[\s\S]+fk_outbox_escola/);
+
+assert.match(bootstrap, /migration-multi-escolas-v1\.sql/);
+assert.match(bootstrap, /endsWith\("_test"\)/);
+assert.match(bootstrap, /127\.0\.0\.1.*localhost.*::1/);
+
+for (const route of [
+  "/api/escolas/minhas",
+  "/api/escolas/ativa",
+  "/api/escolas/solicitacoes",
+  "/api/escolas/convites/aceitar",
+  "/api/admin/escolas/convites",
+  "/api/admin/escolas/grade",
+  "/api/admin/plataforma/escolas/solicitacoes",
+]) {
+  assert.ok(users.includes(route), "Rota institucional ausente: " + route);
+}
+
+assert.match(users, /goschool_active_school/);
+assert.match(users, /createHash\("sha256"\)/);
+assert.match(users, /administradores_plataforma/);
+assert.match(gateway, /pathname\.startsWith\("\/api\/escolas\/"\)/);
+assert.match(gateway, /pathname\.startsWith\("\/api\/admin\/escolas\/"\)/);
+
+process.stdout.write("[PASS] Verificações estáticas da fundação multi-escolas concluídas.\n");

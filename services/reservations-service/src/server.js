@@ -106,11 +106,12 @@ async function requireReservaAccess(req, res, next) {
 
     req.auth = claims;
     req.school = { id: Number(user.escola_id), slug: user.slug };
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
     req.reservaUser = {
-      id: Number(user.id),
-      nome: user.nome,
-      tipo: user.tipo,
-      papel: user.papel,
+      id:Number(user.id),
+      nome:user.nome,
+      tipo:roleMap[user.papel] || user.tipo,
+      papel:user.papel,
     };
     return next();
   } catch (error) {

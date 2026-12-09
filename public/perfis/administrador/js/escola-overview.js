@@ -2,7 +2,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const status = $("overview-status");
-  const roleLabels = { admin_escolar: "Administrador escolar", professor: "Professor", aluno: "Aluno", responsavel: "Responsável" };
+  const roleLabels = { admin_escolar: "Administrador escolar", professor: "Professor", aluno: "Aluno", responsavel: "Responsável", servidor: "Servidor" };
 
   function setStatus(message, error = false) {
     status.textContent = message;

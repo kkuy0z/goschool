@@ -16,6 +16,7 @@ const requestPage = read("public/perfis/compartilhado/solicitar-escola.html");
 const loginPage = read("public/perfis/compartilhado/login.html");
 const privacy = read("services/privacy-service/src/server.js");
 const reservations = read("services/reservations-service/src/server.js");
+const notifications = read("services/notifications-service/src/server.js");
 
 const requiredTables = [
   "escolas",
@@ -98,5 +99,14 @@ assert.match(reservations, /INSERT INTO reservas \(escola_id,/);
 assert.match(reservations, /UPDATE reservas SET status='CANCELADA'[\s\S]+AND escola_id=\?/);
 assert.doesNotMatch(reservations, /FROM reservas WHERE recurso_id=\?/,
   "Conflitos de reserva precisam respeitar o escopo da escola.");
+
+assert.match(notifications, /goschool_active_school/);
+assert.match(notifications, /issuer: "goschool-school-context"/);
+assert.match(notifications, /JOIN escola_usuarios eu ON eu.usuario_id=u.id/);
+assert.match(notifications, /eu\.escola_id=\?/);
+assert.match(notifications, /req\.school = \{ id: Number\(user\.escola_id\)/);
+assert.match(notifications, /FROM notificacoes WHERE escola_id=\? AND usuario_id=\?/);
+assert.match(notifications, /UPDATE notificacoes SET lida_em[\s\S]+escola_id=\? AND usuario_id=\?/);
+
 
 process.stdout.write("[PASS] Verificações estáticas da fundação multi-escolas concluídas.\\n");

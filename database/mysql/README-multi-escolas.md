@@ -60,3 +60,10 @@ Mantenha `GOSCHOOL_MULTI_TENANT_MODULES_READY` diferente de `true` até que:
 - a revisão das consultas e dos eventos assíncronos esteja concluída.
 
 A variável de liberação não substitui as verificações de autorização e isolamento implementadas nos serviços. Ela é uma trava adicional de rollout.
+
+
+## Identidade global e consentimento do responsável
+
+`usuarios` continua sendo a identidade global da pessoa. Nome, e-mail e os dados/registro de consentimento do responsável ainda não possuem escopo por escola no esquema atual. Por isso, uma administração escolar não pode substituir o consentimento de uma conta que já tenha vínculo ativo ou suspenso em outra escola: a API retorna HTTP 409 (`CONSENTIMENTO_GLOBAL_PROTEGIDO`). Para adicionar uma identidade já compartilhada, use o fluxo de convite; alterações de consentimento global exigem revisão pela administração da plataforma. O teste E2E verifica que a tentativa é bloqueada e que hash e dados do responsável permanecem inalterados.
+
+Essa proteção é uma contenção segura para o modelo atual, não uma declaração de que o consentimento global atende a todos os cenários jurídicos ou operacionais. Uma evolução futura pode introduzir consentimento por escola com histórico e política de retenção próprios.

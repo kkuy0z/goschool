@@ -260,7 +260,7 @@ app.post("/api/admin/estoque/movimentos", requireAdmin, async (req, res) => {
       req.school.id,
     ]);
     await conn.execute(
-      "INSERT INTO estoque_movimentos(escola_id,item_id,tipo,quantidade,motivo,criado_por,data_movimento,data_movimentacao) VALUES(?,?,?,?,?,?,NOW(),NOW())",
+      "INSERT INTO estoque_movimentos(escola_id,item_id,tipo,quantidade,motivo,criado_por,data_movimentacao) VALUES(?,?,?,?,?,?,NOW())",
       [req.school.id, itemId, type, qty, reason || "Não informado", req.auth.sub],
     );
     await conn.commit();

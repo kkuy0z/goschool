@@ -10,6 +10,7 @@ const migration = read("database/mysql/migration-multi-escolas-v1.sql");
 const bootstrap = read("scripts/test-db-bootstrap.js");
 const preflight = read("scripts/check-multi-school-preflight.js");
 const packageJson = JSON.parse(read("package.json"));
+const qualityWorkflow = read(".github/workflows/quality.yml");
 const e2e = read("scripts/test-e2e.js");
 const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
 const academic = read("services/academic-service/src/server.js");
@@ -120,6 +121,7 @@ assert.match(preflight, /invalidGradeRows/);
 assert.match(preflight, /escola-estadual-newton-amaral/);
 assert.match(preflight, /Nenhum dado foi alterado/);
 assert.equal(packageJson.scripts["check:multi-school:preflight"], "node scripts/check-multi-school-preflight.js --read-only");
+assert.match(qualityWorkflow, /Verify multi-school schema in read-only mode[\s\S]+npm run check:multi-school:preflight/);
 
 for (const route of [
   "/api/escolas/minhas",

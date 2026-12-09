@@ -7,57 +7,41 @@ const pool=createMySqlPool({ connectionLimit: 8 })
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
 app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"privacy-service"});}catch{res.status(503).json({status:"degraded",service:"privacy-service"});}});
-async function requireAdmin(req, res, next) {
+async function requireSessionUser(req,res,next) {
   try {
-    if (!JWT_SECRET) {
-      return res.status(503).json({
-        erro: "Autenticação não configurada.",
-      });
-    }
-
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-
-    const [rows] = await pool.execute(
-      `SELECT id, tipo, ativo
-       FROM usuarios
-       WHERE id = ?
-       LIMIT 1`,
-      [claims.sub],
+    if(!JWT_SECRET)return res.status(503).json({sucesso:false,erro:"Autenticação não configurada."});
+    const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET,{issuer:"goschool-auth"});
+    const schoolClaims=jwt.verify(req.cookies.goschool_active_school||"",JWT_SECRET,{issuer:"goschool-school-context"});
+    if(String(schoolClaims.sub)!==String(claims.sub))return res.status(403).json({sucesso:false,erro:"Selecione uma escola ativa."});
+    const [rows]=await pool.execute(
+      `SELECT u.id,u.nome,u.email,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
+       FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       JOIN escolas e ON e.id=eu.escola_id
+       JOIN licencas_escola l ON l.escola_id=e.id AND l.status IN ('avaliacao','ativa')
+         AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+       WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo' AND e.status='ativa'
+       ORDER BY l.id DESC LIMIT 1`,
+      [claims.sub,Number(schoolClaims.escolaId)],
     );
-
-    const user = rows[0];
-
-    if (!user || !user.ativo) {
-      return res.status(401).json({
-        erro: "Sessão inválida ou conta inativa.",
-      });
-    }
-
-    if (user.tipo !== "adm") {
-      return res.status(403).json({
-        erro: "Apenas a Coordenação pode cadastrar usuários.",
-      });
-    }
-
-    req.auth = claims;
+    const user=rows[0];
+    if(!user||!user.ativo)return res.status(401).json({sucesso:false,erro:"Sessão inválida ou vínculo escolar inativo."});
+    if(user.slug!=="escola-estadual-newton-amaral"&&process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY!=="true")
+      return res.status(503).json({sucesso:false,codigo:"MODULOS_AINDA_NAO_MULTI_TENANT",erro:"O módulo de privacidade desta escola ainda não foi liberado."});
+    req.auth=claims;
+    req.school={id:Number(user.escola_id),slug:user.slug,papel:user.papel};
+    req.sessionUser={id:Number(user.id),nome:user.nome,email:user.email,tipo:user.tipo,papel_escolar:user.papel};
     return next();
-  } catch {
-    return res.status(401).json({
-      erro: "Faça login com uma conta administrativa.",
-    });
+  }catch(error){
+    const invalid=error.name==="JsonWebTokenError"||error.name==="TokenExpiredError";
+    return res.status(invalid?403:503).json({sucesso:false,erro:invalid?"Faça login e selecione uma escola ativa.":"Não foi possível validar o vínculo escolar."});
   }
 }
 
-async function requireSessionUser(req,res,next){
-  try{
-    if(!JWT_SECRET)return res.status(503).json({sucesso:false,erro:"Autenticação não configurada."});
-    const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET,{issuer:"goschool-auth"});
-    const [rows]=await pool.execute("SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",[claims.sub]);
-    if(!rows[0]||!rows[0].ativo)return res.status(401).json({sucesso:false,erro:"Sessão inválida ou conta inativa."});
-    req.sessionUser=rows[0];return next();
-  }catch{return res.status(401).json({sucesso:false,erro:"Faça login para continuar."});}
+async function requireAdmin(req,res,next) {
+  return requireSessionUser(req,res,()=>{
+    if(req.school.papel!=="admin_escolar")return res.status(403).json({sucesso:false,erro:"Apenas a administração desta escola pode gerenciar solicitações de privacidade."});
+    return next();
+  });
 }
 
 app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {

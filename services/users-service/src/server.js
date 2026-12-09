@@ -793,13 +793,7 @@ app.post("/api/escolas/convites/aceitar", requireSession, async (req, res) => {
       await conn.rollback();
       return res.status(403).json({ sucesso: false, erro: "Entre com a conta Google correspondente ao e-mail do convite." });
     }
-    const expectedType = invite.papel === "aluno" ? "aluno" :
-      invite.papel === "professor" ? "professor" :
-      ["admin_escolar","servidor"].includes(invite.papel) ? "adm" : null;
-    if (expectedType && req.currentUser.tipo !== expectedType) {
-      await conn.rollback();
-      return res.status(403).json({ sucesso: false, erro: "O perfil desta conta não corresponde ao papel do convite." });
-    }
+    // O papel é definido por escola; não se compara com usuarios.tipo global.
     await conn.execute(
       "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,identificador_vinculo,validado_em,aprovado_em) " +
       "VALUES(?,?,?,'ativo','convite',?,NOW(),NOW()) " +

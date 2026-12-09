@@ -87,7 +87,12 @@
             button.disabled = false;
             return;
           }
-          window.location.replace(returnUrl);
+          const roleDestinations = {
+            admin_escolar: "/adm.html",
+            professor: "/professor.html",
+            aluno: "/aluno.html",
+          };
+          window.location.replace(roleDestinations[result.escola?.papel] || returnUrl);
         } catch {
           showMessage("Não foi possível conectar ao serviço de escolas.");
           button.disabled = false;

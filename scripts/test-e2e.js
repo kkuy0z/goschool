@@ -886,9 +886,10 @@ async function testNotificationsAndPrivacy() {
     justificativa: "Teste automatizado de anonimização de conta de aluno inativa.",
   });
   expectStatus(anonymized, 200, "Privacidade: anonimizar aluno inativo");
-  const [anonymousUser] = await db.execute("SELECT nome,email,turma_id,ativo FROM usuarios WHERE id=? LIMIT 1", [student.id]);
+  const [anonymousUser] = await db.execute("SELECT nome,email,ativo FROM usuarios WHERE id=? LIMIT 1", [student.id]);
   assert.ok(String(anonymousUser[0].email).includes("@anonimizado.invalid"));
-  assert.equal(anonymousUser[0].turma_id, null);
+  const [remainingClassLinks] = await db.execute("SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=1 AND usuario_id=?",[student.id]);
+  assert.equal(remainingClassLinks.length,0);
   assert.equal(Boolean(anonymousUser[0].ativo), false);
   process.stdout.write("[PASS] Notificações e Privacidade: exportação integrada, solicitações e anonimização auditada\\n");
 }
@@ -898,14 +899,14 @@ async function cleanup() {
     try {
       await db.execute("DELETE FROM reservas WHERE titulo='Reserva CI E2E'");
       await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
-      await db.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [student?.id || 0]);
-      await db.execute("DELETE FROM academico_frequencia WHERE aluno_id=?", [student?.id || 0]);
-      await db.execute("DELETE FROM desempenho_academico WHERE aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_notificacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_frequencia WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM desempenho_academico WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
       if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
-      await db.execute("DELETE FROM academico_avaliacoes WHERE aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
-      await db.execute("DELETE FROM academico_registros WHERE nome_aluno='CI Aluno' AND criado_por=?", [admin?.id || 0]);
+      await db.execute("DELETE FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
+      await db.execute("DELETE FROM academico_registros WHERE escola_id=1 AND (aluno_id=? OR (nome_aluno='CI Aluno' AND criado_por=?))", [student?.id || 0,admin?.id || 0]);
       await db.execute("DELETE FROM ded_importacoes WHERE criado_por=? AND turma LIKE 'CI E2E %'", [admin?.id || 0]);
       await db.execute("DELETE FROM refeicoes WHERE nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%'");
       await db.execute("DELETE FROM cardapio_importacoes WHERE arquivo_nome LIKE 'ci-e2e-cardapio-%'");
@@ -917,9 +918,9 @@ async function cleanup() {
         await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
         await db.execute("DELETE FROM reservas WHERE usuario_id=?", [student.id]);
       }
-      if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE turma_id=?", [turmaId]);
-      if (student?.id) await db.execute("UPDATE usuarios SET turma_id=NULL WHERE id=?", [student.id]);
-      if (turmaId) await db.execute("DELETE FROM turmas WHERE id=?", [turmaId]);
+      if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE escola_id=1 AND turma_id=?", [turmaId]);
+      if (turmaId) await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND turma_id=?", [turmaId]);
+      if (turmaId) await db.execute("DELETE FROM turmas WHERE escola_id=1 AND id=?", [turmaId]);
       await db.execute(
         "DELETE FROM usuarios WHERE id IN (?,?,?)",
         [admin?.id || 0, teacher?.id || 0, student?.id || 0],

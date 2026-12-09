@@ -20,6 +20,6 @@
     "multer": "^2.5.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "web-push": "^3.6.7",
-    "express-rate-limit": "^7.5.0"
+    "express-rate-limit": "^8.7.5"
   }
 }

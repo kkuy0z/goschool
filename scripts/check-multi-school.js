@@ -14,6 +14,7 @@ const academic = read("services/academic-service/src/server.js");
 const academicWorker = read("services/academic-service/src/workers/chamada-consumer.js");
 const academicOutbox = read("services/academic-service/src/infrastructure/messaging/outbox.js");
 const mealsOutbox = read("services/meals-service/src/infrastructure/messaging/outbox.js");
+const eventsOutbox = read("services/events-service/src/outbox.js");
 
 const migrationV3 = read("database/mysql/migration-multi-escolas-v3.sql");
 const users = read("services/users-service/src/server.js");
@@ -219,6 +220,7 @@ assert.match(academicWorker, /const escolaId = Number\(dados\.escolaId\)/);
 assert.match(academicWorker, /eu\.escola_id=\?/);
 assert.match(academicWorker, /academico_notificacoes[\s\S]+escola_id,aluno_id/);
 assert.match(academicOutbox, /INSERT INTO outbox_eventos \(escola_id,chave_evento,tipo_evento,payload\)/);
+assert.match(eventsOutbox, /INSERT INTO outbox_eventos \(escola_id,chave_evento,tipo_evento,payload\)/);
 const eventsWorker = read("services/events-service/src/outbox-worker.js");
 assert.match(eventsWorker, /SELECT id,escola_id,chave_evento/);
 assert.match(eventsWorker, /payload\.escolaId.*escolaId/);

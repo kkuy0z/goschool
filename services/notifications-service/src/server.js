@@ -54,17 +54,65 @@ async function requireSessionUser(req, res, next) {
     const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
       issuer: "goschool-auth",
     });
-    const [rows] = await pool.execute(
-      "SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
+    const schoolClaims = jwt.verify(
+      req.cookies.goschool_active_school || "",
+      JWT_SECRET,
+      { issuer: "goschool-school-context" },
     );
-    if (!rows[0] || !rows[0].ativo) {
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida ou conta inativa." });
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
+      return res.status(403).json({
+        sucesso: false,
+        codigo: "CONTEXTO_ESCOLA_INVALIDO",
+        erro: "Selecione novamente a escola para continuar.",
+      });
     }
-    req.sessionUser = rows[0];
+
+    const [rows] = await pool.execute(
+      `SELECT u.id,u.nome,u.email,u.tipo,u.ativo,e.id AS escola_id,e.slug
+       FROM usuarios u
+       JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       JOIN escolas e ON e.id=eu.escola_id
+       JOIN licencas_escola l ON l.escola_id=e.id
+       WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo'
+         AND e.status='ativa' AND l.status IN ('avaliacao','ativa')
+         AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+       ORDER BY l.id DESC LIMIT 1`,
+      [claims.sub, Number(schoolClaims.escolaId)],
+    );
+    const user = rows[0];
+    if (!user || !user.ativo) {
+      return res.status(401).json({
+        sucesso: false,
+        erro: "Sessão inválida ou vínculo escolar inativo.",
+      });
+    }
+    if (
+      user.slug !== "escola-estadual-newton-amaral" &&
+      process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true"
+    ) {
+      return res.status(503).json({
+        sucesso: false,
+        codigo: "MODULOS_AINDA_NAO_MULTI_TENANT",
+        erro: "As notificações desta escola ainda não foram liberadas.",
+      });
+    }
+    req.sessionUser = {
+      id: Number(user.id),
+      nome: user.nome,
+      email: user.email,
+      tipo: user.tipo,
+    };
+    req.school = { id: Number(user.escola_id), slug: user.slug };
     return next();
-  } catch {
-    return res.status(401).json({ sucesso: false, erro: "Faça login para continuar." });
+  } catch (error) {
+    const invalidToken = error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError";
+    return res.status(invalidToken ? 403 : 503).json({
+      sucesso: false,
+      erro: invalidToken
+        ? "Faça login e selecione uma escola ativa para continuar."
+        : "Não foi possível validar o vínculo escolar.",
+    });
   }
 }
 
@@ -183,8 +231,8 @@ app.post("/api/notificacoes/push/test", requireSessionUser, async (req, res) => 
 app.get("/api/notificacoes", requireSessionUser, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT id,tipo,titulo,mensagem,lida_em,criado_em FROM notificacoes WHERE usuario_id=? ORDER BY criado_em DESC,id DESC LIMIT 100",
-      [req.sessionUser.id],
+      "SELECT id,tipo,titulo,mensagem,lida_em,criado_em FROM notificacoes WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC,id DESC LIMIT 100",
+      [req.school.id, req.sessionUser.id],
     );
     return res.json({
       sucesso: true,
@@ -209,13 +257,13 @@ app.patch("/api/notificacoes/:id/lida", requireSessionUser, async (req, res) => 
   }
   try {
     const [result] = await pool.execute(
-      "UPDATE notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND usuario_id=?",
-      [id, req.sessionUser.id],
+      "UPDATE notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND escola_id=? AND usuario_id=?",
+      [id, req.school.id, req.sessionUser.id],
     );
     if (!result.affectedRows) {
       const [rows] = await pool.execute(
-        "SELECT id FROM notificacoes WHERE id=? AND usuario_id=? LIMIT 1",
-        [id, req.sessionUser.id],
+        "SELECT id FROM notificacoes WHERE id=? AND escola_id=? AND usuario_id=? LIMIT 1",
+        [id, req.school.id, req.sessionUser.id],
       );
       if (!rows.length) {
         return res.status(404).json({

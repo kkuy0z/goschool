@@ -949,7 +949,9 @@ app.post("/api/escolas/convites/aceitar", requireSession, async (req, res) => {
       await conn.rollback();
       return res.status(403).json({ sucesso: false, erro: "Entre com a conta Google correspondente ao e-mail do convite." });
     }
-    const expectedType = invite.papel === "aluno" ? "aluno" : invite.papel === "professor" ? "professor" : null;
+    const expectedType = invite.papel === "aluno" ? "aluno" :
+      invite.papel === "professor" ? "professor" :
+      ["admin_escolar","servidor"].includes(invite.papel) ? "adm" : null;
     if (expectedType && req.currentUser.tipo !== expectedType) {
       await conn.rollback();
       return res.status(403).json({ sucesso: false, erro: "O perfil desta conta não corresponde ao papel do convite." });
@@ -1163,6 +1165,116 @@ app.post("/api/admin/escolas/grade", requireSchoolAdmin, async (req, res) => {
   }
 });
 
+
+
+app.get("/api/admin/plataforma/escolas/solicitacoes", requirePlatformAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,nome_escola,codigo_inep,municipio,uf,nome_solicitante,email_solicitante,telefone,justificativa,status,criado_em " +
+      "FROM solicitacoes_escolas WHERE status='pendente' ORDER BY criado_em ASC",
+    );
+    return res.json({ sucesso: true, solicitacoes: rows });
+  } catch (error) {
+    console.error("[plataforma] listar solicitações:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível consultar as solicitações." });
+  }
+});
+
+app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+    return res.status(400).json({ sucesso: false, erro: "Solicitação inválida." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [requests] = await conn.execute(
+      "SELECT * FROM solicitacoes_escolas WHERE id=? AND status='pendente' FOR UPDATE",
+      [requestId],
+    );
+    const request = requests[0];
+    if (!request) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso: false, erro: "Solicitação não encontrada ou já analisada." });
+    }
+    const slug = slugifySchoolName(request.nome_escola) + "-" + request.id;
+    const [createdSchool] = await conn.execute(
+      "INSERT INTO escolas(nome,slug,codigo_inep,municipio,uf,status,origem,aprovado_por,aprovado_em) VALUES(?,?,?,?,?,'ativa','solicitacao',?,NOW())",
+      [request.nome_escola,slug,request.codigo_inep,request.municipio,request.uf,req.auth.sub],
+    );
+    const schoolId = Number(createdSchool.insertId);
+    await conn.execute(
+      "INSERT INTO licencas_escola(escola_id,plano,status,inicio_em,fim_em,limite_usuarios,recursos) VALUES(?,'avaliacao','avaliacao',CURDATE(),DATE_ADD(CURDATE(),INTERVAL 30 DAY),100,?)",
+      [schoolId,JSON.stringify({academico:true,reservas:true,cardapio:true,estoque:true,grade_horarios:true})],
+    );
+    await conn.execute(
+      "INSERT INTO escola_turnos(escola_id,nome,hora_inicio,hora_fim) VALUES " +
+      "(?,'manha','07:00:00','12:00:00'),(?,'tarde','13:00:00','18:00:00'),(?,'noite','18:30:00','22:30:00'),(?,'integral','07:00:00','17:00:00')",
+      [schoolId,schoolId,schoolId,schoolId],
+    );
+    const [existingUser] = await conn.execute(
+      "SELECT id,tipo FROM usuarios WHERE LOWER(email)=? AND ativo=1 LIMIT 1",
+      [String(request.email_solicitante).toLowerCase()],
+    );
+    let inviteToken = null;
+    if (existingUser[0]?.tipo === "adm") {
+      await conn.execute(
+        "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_por,aprovado_em) VALUES(?,?, 'admin_escolar','ativo','aprovacao_manual',NOW(),?,NOW())",
+        [schoolId,existingUser[0].id,req.auth.sub],
+      );
+    } else {
+      inviteToken = crypto.randomBytes(32).toString("base64url");
+      const tokenHash = crypto.createHash("sha256").update(inviteToken).digest("hex");
+      await conn.execute(
+        "INSERT INTO escola_convites(escola_id,email_destino,papel,token_hash,criado_por,expira_em) VALUES(?,?,'admin_escolar',?,?,DATE_ADD(NOW(),INTERVAL 7 DAY))",
+        [schoolId,request.email_solicitante,tokenHash,req.auth.sub],
+      );
+    }
+    await conn.execute(
+      "UPDATE solicitacoes_escolas SET status='aprovada',analisado_por=?,analisado_em=NOW(),escola_id=? WHERE id=?",
+      [req.auth.sub,schoolId,requestId],
+    );
+    await conn.execute(
+      "INSERT INTO escola_auditoria(escola_id,usuario_id,acao,entidade,entidade_id) VALUES(?,?,?,?,?)",
+      [schoolId,req.auth.sub,"escola.aprovada","escolas",String(schoolId)],
+    );
+    await conn.commit();
+    return res.status(201).json({
+      sucesso: true,
+      escola: { id: schoolId, nome: request.nome_escola, slug },
+      convite_administrador: inviteToken ? { email: request.email_solicitante, token: inviteToken, validade_dias: 7 } : null,
+      mensagem: inviteToken
+        ? "Escola aprovada. Encaminhe o convite de uso único ao responsável por canal institucional seguro."
+        : "Escola aprovada e vinculada à conta administrativa solicitante.",
+    });
+  } catch (error) {
+    await conn.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ sucesso: false, erro: "Código INEP ou identificador institucional já cadastrado." });
+    console.error("[plataforma] aprovar escola:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível aprovar a escola." });
+  } finally {
+    conn.release();
+  }
+});
+
+app.post("/api/admin/plataforma/escolas/solicitacoes/:id/rejeitar", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  const motivo = String(req.body?.motivo || "").trim();
+  if (!Number.isSafeInteger(requestId) || requestId <= 0 || motivo.length < 5 || motivo.length > 1000) {
+    return res.status(400).json({ sucesso: false, erro: "Informe uma solicitação e um motivo de rejeição válido." });
+  }
+  try {
+    const [result] = await pool.execute(
+      "UPDATE solicitacoes_escolas SET status='rejeitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=? AND status='pendente'",
+      [req.auth.sub,motivo,requestId],
+    );
+    if (!result.affectedRows) return res.status(404).json({ sucesso: false, erro: "Solicitação não encontrada ou já analisada." });
+    return res.json({ sucesso: true, mensagem: "Solicitação rejeitada." });
+  } catch (error) {
+    console.error("[plataforma] rejeitar escola:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível rejeitar a solicitação." });
+  }
+});
 
 if (require.main === module) {
   const server = app.listen(PORT, "0.0.0.0", () => console.log(`Users Service listening on :${PORT}`));

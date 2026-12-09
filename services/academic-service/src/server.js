@@ -472,9 +472,10 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       const faltas = faltasHeader ? numero(item.row[faltasHeader]) : null;
       if (faltas !== null && Number.isInteger(faltas) && faltas >= 0) {
         await conn.execute(
-          "INSERT INTO academico_registros (escola_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,?,NULL,?,NULL,?,?)",
+          "INSERT INTO academico_registros (escola_id,aluno_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,?,?,NULL,?,NULL,?,?)",
           [
             req.school.id,
+            aluno.id,
             aluno.nome,
             disciplina,
             "Faltas (DED)",
@@ -774,9 +775,10 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
     if (!studentRows.length) return res.status(400).json({sucesso:false,erro:"O aluno selecionado não existe ou está inativo."});
     const nome = studentRows[0].nome;
     const [r] = await pool.execute(
-      "INSERT INTO academico_registros(escola_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO academico_registros(escola_id,aluno_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       [
         req.school.id,
+        alunoId,
         nome,
         disciplina,
         categoria,
@@ -802,8 +804,8 @@ app.get("/api/academico/meus-dados", requireSessionUser, async (req, res) => {
     const aluno=req.sessionUser;
     if (aluno.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
     const [rows] = await pool.execute(
-      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE escola_id=? AND LOWER(TRIM(nome_aluno))=LOWER(TRIM(?)) ORDER BY data_registro DESC,id DESC",
-      [req.school.id,aluno.nome],
+      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE escola_id=? AND aluno_id=? ORDER BY data_registro DESC,id DESC",
+      [req.school.id,aluno.id],
     );
     res.json({ sucesso: true, registros: rows });
   } catch {

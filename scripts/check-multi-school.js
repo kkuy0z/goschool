@@ -11,6 +11,8 @@ const bootstrap = read("scripts/test-db-bootstrap.js");
 const e2e = read("scripts/test-e2e.js");
 const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
 const academic = read("services/academic-service/src/server.js");
+const cardapioWorker = read("services/meals-service/src/workers/cardapio-worker.js");
+const operationsWorker = read("services/operations-service/src/worker.js");
 const academicWorker = read("services/academic-service/src/workers/chamada-consumer.js");
 const academicOutbox = read("services/academic-service/src/infrastructure/messaging/outbox.js");
 const mealsOutbox = read("services/meals-service/src/infrastructure/messaging/outbox.js");
@@ -234,6 +236,11 @@ assert.doesNotMatch(meals, /u\.tipo='aluno'/,
   "O papel de aluno no cardápio deve vir do vínculo escolar.");
 assert.doesNotMatch(academic, /u\.turma_id|usuarios\.turma_id/,
   "O serviço acadêmico não pode depender da turma global do usuário.");
+
+assert.match(cardapioWorker, /criado_por/);
+assert.match(cardapioWorker, /papel='admin_escolar'/);
+assert.match(operationsWorker, /criado_por/);
+assert.match(operationsWorker, /papel='admin_escolar'/);
 assert.match(academicWorker, /const escolaId = Number\(dados\.escolaId\)/);
 assert.match(academicWorker, /eu\.escola_id=\?/);
 assert.match(academicWorker, /academico_notificacoes[\s\S]+escola_id,aluno_id/);

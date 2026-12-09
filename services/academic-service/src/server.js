@@ -869,30 +869,31 @@ async function requireDashboardUser(req, res, next) {
 app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
   try {
     const [alunosRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM usuarios WHERE tipo='aluno' AND ativo=1",
+      "SELECT COUNT(*) AS total FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.papel='aluno' AND eu.status='ativo' AND u.ativo=1",
+      [req.school.id],
     );
     const [reservasHojeRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM reservas WHERE data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('CANCELADA','REJEITADA','ERRO') AND (?='adm' OR usuario_id=?)",
-      [req.dashboardUser.tipo, req.dashboardUser.id],
+      "SELECT COUNT(*) AS total FROM reservas WHERE escola_id=? AND data_inicio >= CURDATE() AND data_inicio < DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('CANCELADA','REJEITADA','ERRO') AND (?='adm' OR usuario_id=?)",
+      [req.school.id,req.dashboardUser.tipo, req.dashboardUser.id],
     );
     const [pendentesRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM reservas WHERE status='PENDENTE' AND (?='adm' OR usuario_id=?)",
-      [req.dashboardUser.tipo, req.dashboardUser.id],
+      "SELECT COUNT(*) AS total FROM reservas WHERE escola_id=? AND status='PENDENTE' AND (?='adm' OR usuario_id=?)",
+      [req.school.id,req.dashboardUser.tipo, req.dashboardUser.id],
     );
     const [refeicoesRows] = await pool.execute(
-      "SELECT COUNT(*) AS total FROM refeicoes WHERE dia_semana=?",
-      [diaAtualCardapio()],
+      "SELECT COUNT(*) AS total FROM refeicoes WHERE escola_id=? AND dia_semana=?",
+      [req.school.id,diaAtualCardapio()],
     );
     const [reservas] = await pool.execute(
       `SELECT r.id, r.titulo, r.finalidade,
               DATE_FORMAT(r.data_inicio, '%Y-%m-%dT%H:%i:%s') AS data_inicio,
               r.status, rr.nome AS recurso_nome
        FROM reservas r
-       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id
-       WHERE (?='adm' OR r.usuario_id=?)
+       INNER JOIN recursos_reserva rr ON rr.id=r.recurso_id AND rr.escola_id=r.escola_id
+       WHERE r.escola_id=? AND (?='adm' OR r.usuario_id=?)
        ORDER BY r.data_inicio DESC, r.id DESC
        LIMIT 5`,
-      [req.dashboardUser.tipo, req.dashboardUser.id],
+      [req.school.id,req.dashboardUser.tipo, req.dashboardUser.id],
     );
     return res.json({
       sucesso: true,

@@ -339,143 +339,95 @@ app.get("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
 app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const nome = String(req.body?.nome || "").trim();
-  const email = String(req.body?.email || "")
-    .trim()
-    .toLowerCase();
+  const email = String(req.body?.email || "").trim().toLowerCase();
   const tipo = String(req.body?.tipo || "").trim();
   const ativo = req.body?.ativo;
-  const turmaId =
-    req.body?.turma_id === null ||
-    req.body?.turma_id === "" ||
-    req.body?.turma_id === undefined
-      ? null
-      : Number(req.body.turma_id);
+  const turmaId = req.body?.turma_id == null || req.body.turma_id === ""
+    ? null : Number(req.body.turma_id);
+  const papel = tipo === "adm" ? "admin_escolar" : tipo;
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Identificador de usuário inválido.",
-    });
+  if (!Number.isSafeInteger(id) || id <= 0 ||
+      nome.length < 2 || nome.length > 160 ||
+      email.length > 254 ||
+      !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/i.test(email) ||
+      !["aluno","professor","adm"].includes(tipo) ||
+      typeof ativo !== "boolean" ||
+      (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) ||
+      (["aluno","professor"].includes(tipo) && turmaId === null)) {
+    return res.status(400).json({ sucesso:false, erro:"Confira nome, e-mail institucional, perfil, status e turma." });
+  }
+  if (String(id) === String(req.auth.sub) && papel !== "admin_escolar") {
+    return res.status(403).json({ sucesso:false, erro:"Não é permitido remover o próprio perfil administrativo desta escola." });
   }
 
-  if (nome.length < 2 || nome.length > 160) {
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Informe um nome entre 2 e 160 caracteres.",
-    });
-  }
-
-  if (
-    email.length > 254 ||
-    !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/i.test(email)
-  ) {
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Use um e-mail institucional @aluno.mg.gov.br ou @educacao.mg.gov.br.",
-    });
-  }
-
-  if (!["aluno", "professor", "adm"].includes(tipo)) {
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Selecione um perfil válido.",
-    });
-  }
-
-  if (String(id) === String(req.auth.sub) && tipo !== "adm") {
-    return res.status(403).json({
-      sucesso: false,
-      erro: "Não é permitido remover o próprio perfil de administrador.",
-    });
-  }
-
-  if (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0))
-    return res
-      .status(400)
-      .json({ sucesso: false, erro: "Selecione uma turma válida." });
-  if (tipo === "aluno" && turmaId === null)
-    return res
-      .status(400)
-      .json({ sucesso: false, erro: "Selecione uma turma para o aluno." });
-  if (typeof ativo !== "boolean") {
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Informe se a conta está ativa.",
-    });
-  }
-
+  const conn = await pool.getConnection();
   try {
-    if (tipo === "aluno" && turmaId !== null) {
-      const [turmasAtivas] = await pool.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
-        [turmaId],
-      );
-      if (!turmasAtivas.length)
-        return res
-          .status(400)
-          .json({ sucesso: false, erro: "Selecione uma turma ativa." });
+    await conn.beginTransaction();
+    const [members] = await conn.execute(
+      "SELECT eu.usuario_id FROM escola_usuarios eu WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE",
+      [req.school.id,id],
+    );
+    if (!members.length) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso:false, erro:"Usuário não encontrado nesta escola." });
     }
-
-    if (tipo === "aluno" && ativo === true) {
-      const [consentRows] = await pool.execute(
+    if (turmaId !== null) {
+      const [classes] = await conn.execute(
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 FOR UPDATE",
+        [turmaId,req.school.id],
+      );
+      if (!classes.length) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso:false, erro:"Selecione uma turma ativa desta escola." });
+      }
+    }
+    if (tipo === "aluno" && ativo) {
+      const [consentRows] = await conn.execute(
         "SELECT consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
         [id],
       );
-      const consentRecord = consentRows[0];
-      if (
-        !consentRecord ||
-        (consentRecord.consentimento_responsavel !== 1 &&
-          consentRecord.consentimento_responsavel !== true) ||
-        !consentRecord.consentimento_hash ||
-        !consentRecord.responsavel_nome ||
-        !consentRecord.responsavel_vinculo
-      ) {
-        return res.status(400).json({
-          sucesso: false,
-          erro: "Não é possível ativar um aluno sem o consentimento registrado do responsável legal.",
-        });
+      const consent = consentRows[0];
+      if (!consent || !consent.consentimento_responsavel || !consent.consentimento_hash ||
+          !consent.responsavel_nome || !consent.responsavel_vinculo) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso:false, erro:"Não é possível ativar um aluno sem o consentimento registrado do responsável legal." });
       }
     }
 
-    const [result] = await pool.execute(
-      `UPDATE usuarios
-       SET nome = ?, email = ?, tipo = ?, ativo = ?, turma_id = ?
-       WHERE id = ?`,
-      [nome, email, tipo, ativo, tipo === "aluno" ? turmaId : null, id],
+    await conn.execute("UPDATE usuarios SET nome=?,email=? WHERE id=?", [nome,email,id]);
+    await conn.execute(
+      "UPDATE escola_usuarios SET papel=?,status=?,atualizado_em=CURRENT_TIMESTAMP WHERE escola_id=? AND usuario_id=?",
+      [papel,ativo ? "ativo" : "suspenso",req.school.id,id],
     );
-
-    if (result.affectedRows === 0) {
-      const [rows] = await pool.execute(
-        "SELECT id FROM usuarios WHERE id = ? LIMIT 1",
-        [id],
+    await conn.execute(
+      "DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?",
+      [req.school.id,id],
+    );
+    await conn.execute(
+      "DELETE FROM academico_turma_professores WHERE escola_id=? AND professor_id=?",
+      [req.school.id,id],
+    );
+    if (turmaId !== null) {
+      await conn.execute(
+        "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
+        [req.school.id,id,turmaId],
       );
-
-      if (rows.length === 0) {
-        return res.status(404).json({
-          sucesso: false,
-          erro: "Usuário não encontrado.",
-        });
+      if (tipo === "professor") {
+        await conn.execute(
+          "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
+          [req.school.id,turmaId,id],
+        );
       }
     }
-
-    return res.json({
-      sucesso: true,
-      mensagem: "Usuário atualizado com sucesso.",
-    });
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Vínculo do usuário atualizado nesta escola." });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({
-        sucesso: false,
-        erro: "Já existe um usuário cadastrado com esse e-mail.",
-      });
-    }
-
-    console.error("[auth] Failed to update user:", error.message);
-
-    return res.status(500).json({
-      sucesso: false,
-      erro: "Não foi possível atualizar o usuário.",
-    });
+    await conn.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ sucesso:false, erro:"Já existe um usuário cadastrado com esse e-mail." });
+    console.error("[admin/usuarios] update:",error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível atualizar o vínculo do usuário." });
+  } finally {
+    conn.release();
   }
 });
 

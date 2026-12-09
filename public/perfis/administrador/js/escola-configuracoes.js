@@ -227,7 +227,17 @@
   });
 
   async function initialize() {
-    if (!window.Auth || !(await window.Auth.init({ requireAuth: true, allowedRoles: ["adm"] }))) return;
+    if (!window.Auth) {
+      message("O módulo de autenticação não foi carregado. Atualize a página.", true);
+      return;
+    }
+    const user = await window.Auth.getCurrentUser();
+    if (!user) {
+      window.location.href = "/perfis/compartilhado/login.html?return=" + encodeURIComponent("/escola-configuracoes.html");
+      return;
+    }
+    // A autorização é por papel na escola ativa, não pelo tipo global da conta.
+    if (!(await window.Auth.init({ requireAuth: false }))) return;
     await loadData();
   }
 

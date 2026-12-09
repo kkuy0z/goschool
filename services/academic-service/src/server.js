@@ -908,6 +908,7 @@ app.get("/api/usuario/alergias", requireSessionUser, async (req, res) => {
 
 /* Reservas de ambientes e recursos escolares. */
 async function requireSessionUser(req, res, next) {
+  let validatingSchoolContext = false;
   try {
     if (!JWT_SECRET) return res.status(503).json({ sucesso:false, erro:"Autenticação não configurada." });
     const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer:"goschool-auth" });
@@ -918,6 +919,7 @@ async function requireSessionUser(req, res, next) {
     const user = users[0];
     if (!user || !user.ativo) return res.status(401).json({ sucesso:false, erro:"Sessão inválida ou conta inativa." });
 
+    validatingSchoolContext = true;
     const schoolClaims = jwt.verify(req.cookies.goschool_active_school || "", JWT_SECRET, { issuer:"goschool-school-context" });
     if (String(schoolClaims.sub) !== String(claims.sub)) {
       return res.status(403).json({ sucesso:false, codigo:"CONTEXTO_ESCOLA_INVALIDO", erro:"Selecione novamente a escola ativa." });
@@ -953,7 +955,8 @@ async function requireSessionUser(req, res, next) {
     };
     return next();
   } catch (error) {
-    const missingSchool = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    const invalidToken = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    const missingSchool = validatingSchoolContext && invalidToken;
     return res.status(missingSchool ? 403 : 401).json({
       sucesso:false,
       codigo:missingSchool ? "ESCOLA_NAO_SELECIONADA" : undefined,

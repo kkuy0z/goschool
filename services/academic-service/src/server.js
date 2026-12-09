@@ -80,6 +80,14 @@ async function requireDedAccess(req, res, next) {
     return next();
   });
 }
+
+async function dedTeacherHasClass(db, req, turmaId) {
+  const [links] = await db.execute(
+    "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+    [req.school.id,turmaId,req.dedUser.id],
+  );
+  return links.length > 0;
+}
 app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
   try {
     const turma = String(req.query.turma || "").trim();
@@ -92,6 +100,7 @@ app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
       [req.school.id,turma, ano, ano],
     );
     if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada." });
+    if (!(await dedTeacherHasClass(pool,req,Number(turmas[0].id)))) return res.status(403).json({sucesso:false,erro:"Esta turma não está vinculada ao seu perfil de professor."});
     const [alunos] = await pool.execute(
       "SELECT u.id,u.nome,u.email FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",
       [req.school.id,turmas[0].id],
@@ -129,6 +138,7 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
     [req.school.id,turma, ano, ano],
   );
   if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada para o ano informado." });
+  if (!(await dedTeacherHasClass(pool,req,Number(turmas[0].id)))) return res.status(403).json({sucesso:false,erro:"Esta turma não está vinculada ao seu perfil de professor."});
   const [alunos] = await pool.execute(
     "SELECT u.id,u.nome,u.email FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
     [req.school.id,turmas[0].id],
@@ -346,6 +356,10 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       });
     }
     const turmaId = Number(turmas[0].id);
+    if (!(await dedTeacherHasClass(conn,req,turmaId))) {
+      await conn.rollback();
+      return res.status(403).json({sucesso:false,erro:"Esta turma não está vinculada ao seu perfil de professor."});
+    }
     const anoLetivo = Number(ano || turmas[0].ano_letivo);
     if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
       await conn.rollback();

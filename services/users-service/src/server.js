@@ -776,6 +776,10 @@ async function loadActiveSchool(req) {
     [req.auth.sub, Number(claims.escolaId)],
   );
   if (!rows[0] || !rows[0].licenca_status) throw new Error("SCHOOL_ACCESS_DENIED");
+  if (rows[0].slug !== "escola-estadual-newton-amaral" &&
+      process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+    throw new Error("MULTI_TENANT_ROLLOUT_PENDING");
+  }
   return rows[0];
 }
 
@@ -906,6 +910,14 @@ app.post("/api/escolas/ativa", requireSession, async (req, res) => {
       [req.auth.sub, escolaId],
     );
     if (!rows.length) return res.status(403).json({ sucesso: false, erro: "Sua conta não possui vínculo ativo e licença válida nesta escola." });
+    if (rows[0].slug !== "escola-estadual-newton-amaral" &&
+        process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+      return res.status(503).json({
+        sucesso: false,
+        codigo: "MODULOS_AINDA_NAO_MULTI_TENANT",
+        erro: "A escola foi cadastrada, mas a liberação operacional depende da conclusão dos filtros de isolamento dos módulos.",
+      });
+    }
     res.cookie(ACTIVE_SCHOOL_COOKIE, signActiveSchool(req.auth.sub, escolaId), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

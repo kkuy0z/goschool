@@ -235,7 +235,7 @@ app.delete("/api/ded/extensao/capturas/:id",requireDedAccess,async(req,res)=>{
   if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({sucesso:false,erro:"Identificador de captura inválido."});
   try{
     const [result]=await pool.execute(
-      "UPDATE ded_extension_captures SET status='descartada',dados=JSON_OBJECT() WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
+      "UPDATE ded_extension_captures SET status='descartada',dados=JSON_OBJECT(),fingerprint=SHA2(CONCAT(fingerprint,':discarded:',id,':',UTC_TIMESTAMP(6)),256) WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
       [id,req.school.id,req.sessionUser.id],
     );
     if(!result.affectedRows)return res.status(404).json({sucesso:false,erro:"Captura pendente não encontrada."});

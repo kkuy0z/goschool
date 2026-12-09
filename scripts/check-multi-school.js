@@ -15,6 +15,7 @@ const gateway = read("services/gateway/src/server.js");
 const requestPage = read("public/perfis/compartilhado/solicitar-escola.html");
 const loginPage = read("public/perfis/compartilhado/login.html");
 const privacy = read("services/privacy-service/src/server.js");
+const reservations = read("services/reservations-service/src/server.js");
 
 const requiredTables = [
   "escolas",
@@ -84,5 +85,18 @@ assert.doesNotMatch(privacy, /turma_id/,
   "O serviço de privacidade não pode depender da coluna global usuarios.turma_id.");
 assert.match(privacy, /escola_usuario_turmas eut[\\s\\S]+eut.escola_id=a.escola_id/);
 assert.match(privacy, /UPDATE escola_usuarios SET status='encerrado'/);
+
+assert.match(reservations, /goschool_active_school/);
+assert.match(reservations, /issuer: "goschool-school-context"/);
+assert.match(reservations, /JOIN escola_usuarios eu ON eu.usuario_id=u.id/);
+assert.match(reservations, /eu\.escola_id=\?/);
+assert.match(reservations, /req\.school = \{ id: Number\(user\.escola_id\)/);
+assert.match(reservations, /recursos_reserva WHERE escola_id=\?/);
+assert.match(reservations, /WHERE r\.escola_id=\?/);
+assert.match(reservations, /reservas WHERE escola_id=\?/);
+assert.match(reservations, /INSERT INTO reservas \(escola_id,/);
+assert.match(reservations, /UPDATE reservas SET status='CANCELADA'[\s\S]+AND escola_id=\?/);
+assert.doesNotMatch(reservations, /FROM reservas WHERE recurso_id=\?/,
+  "Conflitos de reserva precisam respeitar o escopo da escola.");
 
 process.stdout.write("[PASS] Verificações estáticas da fundação multi-escolas concluídas.\\n");

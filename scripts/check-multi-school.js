@@ -156,6 +156,16 @@ assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,tur
 assert.match(users, /O acesso do aluno depende do consentimento/);
 assert.match(users, /convite de aluno só pode ser aceito/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
+assert.match(users, /IDENTIDADE_GLOBAL_PROTEGIDA/);
+assert.match(users, /SELECT eu\.usuario_id,eu\.papel,u\.nome,u\.email FROM escola_usuarios eu JOIN usuarios u/);
+assert.doesNotMatch(users, /UPDATE usuarios SET nome=\\?,email=\\? WHERE id=\\?/,
+  "A administração escolar não pode alterar a identidade global.");
+assert.match(e2e, /escola não pode alterar identidade global compartilhada/);
+assert.match(e2e, /teacherIdentityAfter\[0\]\.email/);
+const schoolUsersPage = read("public/perfis/administrador/usuarios.html");
+assert.match(schoolUsersPage, /edicaoUsuarioNome[^>]+readonly/);
+assert.match(schoolUsersPage, /edicaoUsuarioEmail[\s\S]+readonly/);
+assert.match(schoolUsersPage, /Nome e e-mail identificam a conta global/);
 assert.match(users, /UPDATE escola_usuarios SET status='encerrado'/);
 assert.doesNotMatch(users, /usuarios\.turma_id|UPDATE usuarios SET turma_id/,
   "O serviço de usuários não pode depender de usuarios.turma_id.");

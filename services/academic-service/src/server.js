@@ -487,7 +487,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
           );
         } else {
           await conn.execute(
-            "INSERT INTO academico_avaliacoes (escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?,?,?, ?,1,?,?,NULL)",
+            "INSERT INTO academico_avaliacoes (escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?,?,?,1,?,?,NULL)",
             [req.school.id,aluno.id, req.dedUser.id, disciplina, descricao, nota, notaMaxima, periodoInformado, anoLetivo],
           );
         }
@@ -498,7 +498,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       const faltas = faltasHeader ? numero(item.row[faltasHeader]) : null;
       if (faltas !== null && Number.isInteger(faltas) && faltas >= 0) {
         await conn.execute(
-          "INSERT INTO academico_registros (escola_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,?,?,NULL,?,NULL,?,?)",
+          "INSERT INTO academico_registros (escola_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,?,NULL,?,NULL,?,?)",
           [
             req.school.id,
             aluno.nome,

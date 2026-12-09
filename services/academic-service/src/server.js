@@ -1103,7 +1103,7 @@ async function recomputeStudentSubject(conn, escolaId, alunoId, disciplina, anoL
   const [annualAttendance] = await conn.execute(
     `SELECT COUNT(*) AS total,COALESCE(SUM(presente=1),0) AS presencas
      FROM academico_frequencia
-     WHERE aluno_id=? AND disciplina=? AND ano_letivo=?`,
+     WHERE escola_id=? AND aluno_id=? AND disciplina=? AND ano_letivo=?`,
     [escolaId,alunoId, disciplina, anoLetivo],
   );
   const annualClasses = Number(annualAttendance[0]?.total || 0);
@@ -1113,7 +1113,7 @@ async function recomputeStudentSubject(conn, escolaId, alunoId, disciplina, anoL
     `SELECT nota,nota_maxima FROM academico_recuperacoes
      WHERE escola_id=? AND aluno_id=? AND disciplina=? AND tipo='final' AND ano_letivo=?
      ORDER BY criado_em DESC,id DESC LIMIT 1`,
-    [alunoId, disciplina, anoLetivo],
+    [escolaId,alunoId, disciplina, anoLetivo],
   );
   const notaRecuperacaoFinal = finalRows[0]
     ? Number((Number(finalRows[0].nota) / Number(finalRows[0].nota_maxima) * 10).toFixed(2))

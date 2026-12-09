@@ -43,56 +43,23 @@ app.get("/health", async (_req, res) => {
 });
 
 async function requireAdmin(req, res, next) {
-  try {
-    if (!JWT_SECRET) {
-      return res.status(503).json({
-        erro: "Autenticação não configurada.",
-      });
-    }
-
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-
-    const [rows] = await pool.execute(
-      `SELECT id, tipo, ativo
-       FROM usuarios
-       WHERE id = ?
-       LIMIT 1`,
-      [claims.sub],
-    );
-
-    const user = rows[0];
-
-    if (!user || !user.ativo) {
-      return res.status(401).json({
-        erro: "Sessão inválida ou conta inativa.",
-      });
-    }
-
-    if (user.tipo !== "adm") {
-      return res.status(403).json({
-        erro: "Apenas a Coordenação pode cadastrar usuários.",
-      });
-    }
-
-    req.auth = claims;
-    return next();
-  } catch {
-    return res.status(401).json({
-      erro: "Faça login com uma conta administrativa.",
-    });
-  }
+  // Compatibilidade das rotas antigas: administração é sempre vinculada
+  // à escola ativa, nunca ao perfil global armazenado em usuarios.tipo.
+  return requireSchoolAdmin(req, res, next);
 }
 
-app.get("/api/admin/turmas", requireAdmin, async (_req, res) => {
+app.get("/api/admin/turmas", requireAdmin, async (req, res) => {
   try {
     const [rows] = await pool.execute(`
       SELECT t.id, t.nome, t.ano_letivo, t.turno, t.ativa,
-             (SELECT COUNT(*) FROM usuarios u WHERE u.turma_id = t.id AND u.tipo = 'aluno') AS total_alunos
+             (SELECT COUNT(*) FROM escola_usuario_turmas eut
+              JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id
+              WHERE eut.escola_id=t.escola_id AND eut.turma_id=t.id
+                AND eu.status='ativo' AND eu.papel='aluno') AS total_alunos
       FROM turmas t
+      WHERE t.escola_id=?
       ORDER BY t.ano_letivo DESC, t.nome ASC
-    `);
+    `, [req.school.id]);
     return res.json({
       sucesso: true,
       turmas: rows.map((t) => ({
@@ -128,8 +95,8 @@ app.post("/api/admin/turmas", requireAdmin, async (req, res) => {
       .json({ sucesso: false, erro: "Selecione um turno válido." });
   try {
     const [result] = await pool.execute(
-      "INSERT INTO turmas (nome, ano_letivo, turno) VALUES (?, ?, ?)",
-      [nome, ano, turno],
+      "INSERT INTO turmas (escola_id,nome, ano_letivo, turno) VALUES (?, ?, ?, ?)",
+      [req.school.id, nome, ano, turno],
     );
     return res.status(201).json({
       sucesso: true,
@@ -162,13 +129,13 @@ app.patch("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
       .json({ sucesso: false, erro: "Informe um status válido." });
   try {
     const [result] = await pool.execute(
-      "UPDATE turmas SET ativa = ? WHERE id = ?",
-      [ativa, id],
+      "UPDATE turmas SET ativa = ? WHERE id = ? AND escola_id = ?",
+      [ativa, id, req.school.id],
     );
     if (!result.affectedRows) {
       const [rows] = await pool.execute(
-        "SELECT id FROM turmas WHERE id = ? LIMIT 1",
-        [id],
+        "SELECT id FROM turmas WHERE id = ? AND escola_id = ? LIMIT 1",
+        [id, req.school.id],
       );
       if (!rows.length)
         return res
@@ -270,20 +237,28 @@ app.delete("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
 });
 
 
-app.get("/api/admin/usuarios", requireAdmin, async (_req, res) => {
+app.get("/api/admin/usuarios", requireAdmin, async (req, res) => {
   try {
     const [rows] = await pool.execute(
       `SELECT
          id,
          nome,
          email,
-         tipo AS role,
-         ativo,
-         turma_id,
-         (SELECT nome FROM turmas WHERE id=usuarios.turma_id) AS turma,
-         ultimo_acesso
-       FROM usuarios
-       ORDER BY nome ASC`,
+         eu.papel AS role,
+         u.ativo,
+         (SELECT eut.turma_id FROM escola_usuario_turmas eut
+          WHERE eut.escola_id=eu.escola_id AND eut.usuario_id=u.id
+          ORDER BY eut.turma_id LIMIT 1) AS turma_id,
+         (SELECT t.nome FROM escola_usuario_turmas eut
+          JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id
+          WHERE eut.escola_id=eu.escola_id AND eut.usuario_id=u.id
+          ORDER BY eut.turma_id LIMIT 1) AS turma,
+         u.ultimo_acesso
+       FROM escola_usuarios eu
+       JOIN usuarios u ON u.id=eu.usuario_id
+       WHERE eu.escola_id=? AND eu.status IN ('ativo','suspenso')
+       ORDER BY u.nome ASC`,
+      [req.school.id],
     );
 
     return res.json({
@@ -321,11 +296,14 @@ app.get("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
 
   try {
     const [rows] = await pool.execute(
-      `SELECT id, nome, email, tipo, ativo, turma_id
-       FROM usuarios
-       WHERE id = ?
+      `SELECT u.id,u.nome,u.email,eu.papel AS tipo,u.ativo,
+         (SELECT eut.turma_id FROM escola_usuario_turmas eut
+          WHERE eut.escola_id=eu.escola_id AND eut.usuario_id=u.id
+          ORDER BY eut.turma_id LIMIT 1) AS turma_id
+       FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso')
        LIMIT 1`,
-      [id],
+      [id, req.school.id],
     );
 
     if (rows.length === 0) {

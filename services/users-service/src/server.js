@@ -1224,8 +1224,8 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatfo
       [schoolId,JSON.stringify({academico:true,reservas:true,cardapio:true,estoque:true,grade_horarios:true})],
     );
     await conn.execute(
-      "INSERT INTO escola_turnos(escola_id,nome,hora_inicio,hora_fim) VALUES " +
-      "(?,'manha','07:00:00','12:00:00'),(?,'tarde','13:00:00','18:00:00'),(?,'noite','18:30:00','22:30:00'),(?,'integral','07:00:00','17:00:00')",
+      "INSERT INTO escola_turnos(escola_id,nome) VALUES " +
+      "(?,'manha'),(?,'tarde'),(?,'noite'),(?,'integral')",
       [schoolId,schoolId,schoolId,schoolId],
     );
     const [existingUser] = await conn.execute(

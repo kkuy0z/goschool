@@ -340,6 +340,13 @@ async function testAuthAndUsers() {
   assert.ok(!school1Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
   assert.ok(school2Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
   assert.ok(!school2Classes.data.turmas.some(item=>Number(item.id)===turmaId));
+  const teacherSchool1Profile=await api("GET","/api/me",teacher);
+  const teacherSchool2Profile=await api("GET","/api/me",teacher,undefined,escola2Id);
+  expectStatus(teacherSchool1Profile,200,"Multi-escolas: resolver papel de professor na escola 1");
+  expectStatus(teacherSchool2Profile,200,"Multi-escolas: resolver papel de administrador na escola 2");
+  assert.equal(teacherSchool1Profile.data.usuario.tipo,"professor");
+  assert.equal(teacherSchool2Profile.data.usuario.tipo,"adm");
+  assert.equal(teacherSchool2Profile.data.usuario.papel_escolar,"admin_escolar");
   const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,teacher,undefined,escola2Id);
   expectStatus(crossSchoolClass,404,"Multi-escolas: bloquear acesso à turma de outra escola");
 

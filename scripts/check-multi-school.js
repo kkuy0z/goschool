@@ -21,6 +21,7 @@ const mealsOutbox = read("services/meals-service/src/infrastructure/messaging/ou
 const eventsOutbox = read("services/events-service/src/outbox.js");
 
 const migrationV3 = read("database/mysql/migration-multi-escolas-v3.sql");
+const migrationV4 = read("database/mysql/migration-multi-escolas-v4.sql");
 const migrationV1 = read("database/mysql/migration-multi-escolas-v1.sql");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
@@ -72,6 +73,11 @@ assert.match(migration, /ALTER TABLE outbox_eventos[\s\S]+fk_outbox_escola/);
 assert.match(bootstrap, /migration-multi-escolas-v1\.sql/);
 assert.match(bootstrap, /migration-multi-escolas-v2\.sql/);
 assert.match(bootstrap, /migration-multi-escolas-v3\.sql/);
+assert.match(bootstrap, /migration-multi-escolas-v4\.sql/);
+assert.match(migrationV4, /FOREIGN KEY \(escola_id,turma_id\) REFERENCES turmas\(escola_id,id\)/);
+assert.match(migrationV4, /FOREIGN KEY \(escola_id,professor_id\) REFERENCES escola_usuarios\(escola_id,usuario_id\)/);
+assert.match(migrationV4, /FOREIGN KEY \(escola_id,espaco_id\) REFERENCES escola_espacos\(escola_id,id\)/);
+assert.match(migrationV4, /FOREIGN KEY \(escola_id,criado_por\) REFERENCES escola_usuarios\(escola_id,usuario_id\)/);
 assert.match(e2e, /GOSCHOOL_MULTI_TENANT_MODULES_READY: "true"/);
 assert.match(e2e, /INSERT INTO escolas\(nome,slug,status,origem,aprovado_em\)/);
 assert.match(e2e, /school2Classes/);
@@ -107,6 +113,8 @@ assert.match(preflight, /connection\.commit\(\)/);
 assert.match(preflight, /information_schema\.KEY_COLUMN_USAGE/);
 assert.match(preflight, /LEFT JOIN escolas e ON e\.id=t\.escola_id/);
 assert.match(preflight, /escola_usuario_turmas eut LEFT JOIN escola_usuarios/);
+assert.match(preflight, /fk_grade_escola_professor/);
+assert.match(preflight, /invalidGradeRows/);
 assert.match(preflight, /escola-estadual-newton-amaral/);
 assert.match(preflight, /Nenhum dado foi alterado/);
 assert.equal(packageJson.scripts["check:multi-school:preflight"], "node scripts/check-multi-school-preflight.js --read-only");
@@ -127,6 +135,7 @@ assert.match(users, /goschool_active_school/);
 assert.match(users, /INSERT INTO turmas \(escola_id,/);
 assert.match(users, /INSERT INTO recursos_reserva\(escola_id,/);
 assert.match(users, /INSERT INTO escola_configuracoes\(escola_id,modulo,configuracao\)/);
+assert.match(users, /JOIN turmas t ON t\.id=g\.turma_id AND t\.escola_id=g\.escola_id JOIN escola_usuarios eu ON eu\.escola_id=g\.escola_id/);
 
 assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,turma_id\)/);
 assert.match(users, /O acesso do aluno depende do consentimento/);

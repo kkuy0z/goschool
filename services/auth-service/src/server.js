@@ -331,7 +331,7 @@ app.get("/api/me", async (req, res) => {
     });
 
     const [rows] = await pool.execute(
-      `SELECT id, nome, email, tipo, ativo, turma_id
+      `SELECT id, nome, email, tipo, ativo
        FROM usuarios
        WHERE id = ?
        LIMIT 1`,
@@ -422,6 +422,13 @@ app.post("/api/logout", (_req, res) => {
   });
 
   res.clearCookie(CSRF_COOKIE_NAME, {
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+
+  res.clearCookie("goschool_active_school", {
+    httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",

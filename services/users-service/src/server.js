@@ -789,10 +789,14 @@ async function requireActiveSchool(req, res, next) {
       req.school = await loadActiveSchool(req);
       return next();
     } catch (error) {
-      return res.status(403).json({
+      const rolloutPending = error.message === "MULTI_TENANT_ROLLOUT_PENDING";
+      return res.status(rolloutPending ? 503 : 403).json({
         sucesso: false,
-        codigo: error.message === "SCHOOL_CONTEXT_INVALID" ? "CONTEXTO_ESCOLA_INVALIDO" : "ESCOLA_NAO_SELECIONADA_OU_SEM_ACESSO",
-        erro: "Selecione uma escola ativa à qual sua conta esteja vinculada.",
+        codigo: rolloutPending ? "MODULOS_AINDA_NAO_MULTI_TENANT" :
+          error.message === "SCHOOL_CONTEXT_INVALID" ? "CONTEXTO_ESCOLA_INVALIDO" : "ESCOLA_NAO_SELECIONADA_OU_SEM_ACESSO",
+        erro: rolloutPending
+          ? "A liberação operacional desta escola depende da conclusão dos filtros de isolamento dos módulos."
+          : "Selecione uma escola ativa à qual sua conta esteja vinculada.",
       });
     }
   });

@@ -331,31 +331,32 @@ const dedManifest = JSON.parse(read("extension/ded-goschool/manifest.json"));
 const dedContent = read("extension/ded-goschool/content.js");
 const dedWorker = read("extension/ded-goschool/service-worker.js");
 const dedPopup = read("extension/ded-goschool/popup.js");
-assert.match(bootstrap, /migration-ded-extension-pairing\\.sql/);
+assert.ok(bootstrap.includes("migration-ded-extension-pairing.sql"));
 for (const table of ["ded_extension_pairings", "ded_extension_tokens", "ded_extension_captures"]) {
-  assert.match(dedMigration, new RegExp("CREATE TABLE IF NOT EXISTS " + table + "\\\\b"));
+  assert.ok(dedMigration.includes("CREATE TABLE IF NOT EXISTS " + table), "Tabela DED ausente: " + table);
 }
-assert.match(dedMigration, /token_hash CHAR\\(64\\)/);
-assert.match(dedMigration, /consumido_em DATETIME NULL/);
-assert.match(dedMigration, /revogado_em DATETIME NULL/);
-assert.match(academic, /app\\.post\\("\\/api\\/ded\\/extensao\\/parear"/);
-assert.match(academic, /app\\.post\\("\\/api\\/ded\\/extensao\\/trocar"/);
-assert.match(academic, /app\\.post\\("\\/api\\/ded\\/extensao\\/capturas"/);
-assert.match(academic, /app\\.delete\\("\\/api\\/ded\\/extensao\\/capturas\\/:id"/);
-assert.match(academic, /app\\.post\\("\\/api\\/ded\\/extensao\\/revogar"/);
-const csrfBearerGuard = academic.split("\\n").find((line) => line.includes("const extensionBearer"));
-assert.ok(csrfBearerGuard && csrfBearerGuard.includes(String.raw`/^Bearer\\s+\\S+$/i`),
+assert.ok(dedMigration.includes("token_hash CHAR(64)"));
+assert.ok(dedMigration.includes("consumido_em DATETIME NULL"));
+assert.ok(dedMigration.includes("revogado_em DATETIME NULL"));
+for (const route of [
+  'app.post("/api/ded/extensao/parear"',
+  'app.post("/api/ded/extensao/trocar"',
+  'app.post("/api/ded/extensao/capturas"',
+  'app.get("/api/ded/extensao/capturas"',
+  'app.delete("/api/ded/extensao/capturas/:id"',
+  'app.post("/api/ded/extensao/revogar"',
+]) assert.ok(academic.includes(route), "Rota DED ausente: " + route);
+const csrfBearerGuard = academic.split("\n").find((line) => line.includes("const extensionBearer"));
+assert.ok(csrfBearerGuard && csrfBearerGuard.includes("/^Bearer\\s+\\S+$/i"),
   "A exceção CSRF da extensão deve reconhecer um cabeçalho Bearer válido.");
-assert.match(academic, /match\\(\\/\\^Bearer\\\\s\\+\\(\\[A-Za-z0-9_\\-\\]\\{40,60\\}\\)\\$\\/i\\)/);
-assert.match(academic, /SELECT id,dados FROM ded_extension_captures[\\s\\S]+FOR UPDATE/);
-assert.match(academic, /UPDATE ded_extension_captures SET status='importada'[\\s\\S]+await conn\\.commit\\(\\)/);
-assert.match(academic, /fingerprint:capture|fingerprint=SHA2/);
+assert.ok(academic.includes("match(/^Bearer\\s+([A-Za-z0-9_-]{40,60})$/i)"));
+assert.ok(academic.includes("SELECT id,dados FROM ded_extension_captures") && academic.includes("FOR UPDATE"));
+assert.ok(academic.includes("UPDATE ded_extension_captures SET status='importada'") && academic.includes("await conn.commit()"));
+assert.ok(academic.includes("fingerprint=SHA2"));
 assert.ok(dedManifest.manifest_version === 3 && dedManifest.background?.service_worker === "service-worker.js");
 assert.ok(dedManifest.content_scripts?.some((item) => item.matches?.includes("https://dedmais.educacao.mg.gov.br/*")));
-assert.match(dedContent, /window\\.confirm/);
-assert.match(dedContent, /GOSCHOOL_DED_CAPTURE/);
-assert.match(dedWorker, /Authorization:"Bearer "\\+saved\\.token/);
-assert.match(dedWorker, /allowedDedPage/);
-assert.match(dedPopup, /api\\/ded\\/extensao\\/trocar/);
+assert.ok(dedContent.includes("window.confirm") && dedContent.includes("GOSCHOOL_DED_CAPTURE"));
+assert.ok(dedWorker.includes('Authorization:"Bearer "+saved.token') && dedWorker.includes("allowedDedPage"));
+assert.ok(dedPopup.includes("/api/ded/extensao/trocar"));
 
 process.stdout.write("[PASS] Verificações estáticas da fundação multi-escolas concluídas.\\n");

@@ -241,10 +241,21 @@ tbody tr:hover{background:var(--rv-soft)}
    data.capturas.forEach(item=>{
     const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--rv-border)";
     const info=document.createElement("span");info.textContent="#"+item.id+" · "+item.total_registros+" linhas · "+item.status+" · "+new Date(item.criado_em).toLocaleString("pt-BR");
+    const actions=document.createElement("span");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
     const open=document.createElement("button");open.type="button";open.textContent="Revisar captura";open.addEventListener("click",()=>abrirCapturaExtensao(item.id));
-    row.append(info,open);box.append(row);
+    const discard=document.createElement("button");discard.type="button";discard.textContent="Descartar";discard.className="btn-secondary";discard.addEventListener("click",()=>descartarCapturaExtensao(item.id));
+    actions.append(open,discard);row.append(info,actions);box.append(row);
    });
   }catch(error){box.textContent=error.message;}
+ }
+ async function descartarCapturaExtensao(id){
+  if(!window.confirm("Descartar esta captura? Os dados recebidos serão removidos e ela não poderá ser importada."))return;
+  try{
+   const response=await Auth.apiCall("/api/ded/extensao/capturas/"+encodeURIComponent(id),{method:"DELETE"});
+   const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível descartar a captura.");
+   if(activeCaptureId===id){activeCaptureId=null;payload=null;$("importar").disabled=true;$("resumo").textContent="Captura descartada.";}
+   await carregarCapturasExtensao();$("dedPairStatus").textContent="Captura #"+id+" descartada.";
+  }catch(error){$("dedPairStatus").textContent=error.message;}
  }
  async function abrirCapturaExtensao(id){
   try{

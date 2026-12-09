@@ -278,6 +278,8 @@ const Auth = (function () {
           aluno: "Aluno",
           professor: "Professor",
           adm: "Administrador",
+          servidor: "Servidor",
+          responsavel: "Responsável",
         };
         el.textContent = roleLabels[currentUser.tipo] || currentUser.tipo;
       }

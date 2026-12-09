@@ -39,6 +39,10 @@ const authService = read("services/auth-service/src/server.js");
 const authFrontend = read("public/assets/js/auth.js");
 const schoolSelector = read("public/assets/js/school-selector.js");
 const schoolPickerPage = read("public/perfis/compartilhado/escolher-escola.html");
+const sharedHome = read("public/perfis/compartilhado/inicio.html");
+const schoolOverview = read("public/perfis/administrador/js/escola-overview.js");
+const enrollmentPage = read("public/perfis/compartilhado/cadastro.html");
+const enrollmentFrontend = read("public/assets/js/cadastro.js");
 const serviceWorker = read("public/sw.js");
 
 const requiredTables = [
@@ -161,6 +165,19 @@ assert.match(e2e, /escola não pode substituir consentimento global de aluno com
 assert.match(e2e, /studentConsentAfterRows/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /IDENTIDADE_GLOBAL_PROTEGIDA/);
+
+// A navegação deve respeitar o papel do vínculo escolar, inclusive servidor.
+assert.match(authFrontend, /servidor:\s*"Servidor"/);
+assert.match(authFrontend, /responsavel:\s*"Responsável"/);
+assert.match(schoolSelector, /servidor:\s*"Servidor"/);
+assert.match(schoolSelector, /servidor:\s*"\/escola\.html"/);
+assert.match(auth, /servidor:"\/escola\.html"/);
+assert.ok(auth.includes('responsavel:"/perfis/compartilhado/inicio.html"'));
+assert.ok(sharedHome.includes('servidor: "/escola.html"'));
+assert.ok(schoolOverview.includes('servidor: "Servidor"'));
+assert.ok(enrollmentPage.includes('<option value="servidor">Servidor</option>'));
+assert.ok(enrollmentFrontend.includes("const needsClass = isStudent || role.value === 'professor'"));
+assert.ok(users.includes('!["aluno","professor","adm","servidor"].includes(tipo)'));
 assert.match(users, /SELECT eu\.usuario_id,eu\.papel,u\.nome,u\.email FROM escola_usuarios eu JOIN usuarios u/);
 assert.doesNotMatch(users, /UPDATE usuarios SET nome=\?,email=\? WHERE id=\?/,
   "A administração escolar não pode alterar a identidade global.");

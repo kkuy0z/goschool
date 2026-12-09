@@ -476,7 +476,7 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
   if (nome.length < 2 || nome.length > 160 ||
       email.length > 254 ||
       !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/i.test(email) ||
-      !["aluno","professor","adm"].includes(tipo) ||
+      !["aluno","professor","adm","servidor"].includes(tipo) ||
       (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) ||
       (["aluno","professor"].includes(tipo) && turmaId === null)) {
     return res.status(400).json({ sucesso:false, erro:"Confira nome, e-mail institucional, perfil e turma." });

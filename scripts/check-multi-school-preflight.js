@@ -226,10 +226,10 @@ async function main() {
     for (const message of blockers) report("BLOCKER", message);
 
     if (blockers.length) {
-      report("BLOCKER", "Pré-verificação reprovada. Não aplique as migrações até corrigir os bloqueios.");
+      report("BLOCKER", "Validação do esquema multi-escolas reprovada. Não habilite o rollout até corrigir os bloqueios.");
       process.exitCode = 1;
     } else {
-      report("PASS", "Pré-verificação estrutural concluída sem bloqueios.");
+      report("PASS", "Validação estrutural do esquema multi-escolas concluída sem bloqueios.");
       report("WARN", "Este resultado não substitui backup, revisão de índices/constraints, teste de restauração ou validação funcional. Nenhum dado foi alterado.");
     }
 

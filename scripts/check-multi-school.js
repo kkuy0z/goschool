@@ -102,7 +102,7 @@ assert.match(preflight, /migratedColumnCount !== REQUIRED_SCHOOL_TABLES.length/)
 assert.match(preflight, /Migração parcial detectada/);
 assert.match(preflight, /A PK legada de usuario_restricoes/);
 assert.match(preflight, /Não habilite o rollout/);
-assert.match(preflight, /ROLLBACK/);
+assert.match(preflight, /connection\.rollback\(\)/);
 assert.match(preflight, /connection\.commit\(\)/);
 assert.match(preflight, /information_schema\.KEY_COLUMN_USAGE/);
 assert.match(preflight, /LEFT JOIN escolas e ON e\.id=t\.escola_id/);

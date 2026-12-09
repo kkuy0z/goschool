@@ -132,6 +132,7 @@ const Auth = (function () {
       showUnauthorized();
       return false;
     }
+    if (!(await ensureActiveSchool())) return false;
     return true;
   }
 
@@ -202,12 +203,14 @@ const Auth = (function () {
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
       });
       currentUser = null;
+      currentSchool = null;
       csrfToken = null;
       window.location.href = LOGIN_URL;
     }
   }
 
   async function ensureActiveSchool() {
+    if (currentSchool) return true;
     try {
       const response = await fetch(`${API_BASE}/api/escolas/ativa`, {
         credentials: "include",

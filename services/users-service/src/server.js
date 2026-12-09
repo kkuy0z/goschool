@@ -338,12 +338,23 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   try {
     await conn.beginTransaction();
     const [members] = await conn.execute(
-      "SELECT eu.usuario_id,eu.papel FROM escola_usuarios eu WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE",
+      "SELECT eu.usuario_id,eu.papel,u.nome,u.email FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE",
       [req.school.id,id],
     );
     if (!members.length) {
       await conn.rollback();
       return res.status(404).json({ sucesso:false, erro:"Usuário não encontrado nesta escola." });
+    }
+    // Nome e e-mail pertencem à identidade global. Um administrador escolar
+    // não pode alterar credenciais que também identificam o usuário em outras escolas.
+    if (nome !== String(members[0].nome || "").trim() ||
+        email !== String(members[0].email || "").trim().toLowerCase()) {
+      await conn.rollback();
+      return res.status(403).json({
+        sucesso:false,
+        codigo:"IDENTIDADE_GLOBAL_PROTEGIDA",
+        erro:"Nome e e-mail pertencem à conta global e não podem ser alterados pela administração de uma escola. Atualize apenas o perfil e o vínculo escolar.",
+      });
     }
     if (turmaId !== null) {
       const [classes] = await conn.execute(
@@ -368,7 +379,6 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
       }
     }
 
-    await conn.execute("UPDATE usuarios SET nome=?,email=? WHERE id=?", [nome,email,id]);
     await conn.execute(
       "UPDATE escola_usuarios SET papel=?,status=?,atualizado_em=CURRENT_TIMESTAMP WHERE escola_id=? AND usuario_id=?",
       [papel,ativo ? "ativo" : "suspenso",req.school.id,id],

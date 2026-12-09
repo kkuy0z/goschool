@@ -67,6 +67,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Apply real migrations to isolated MySQL database
         run: npm run test:db:bootstrap
+      - name: Verify multi-school schema in read-only mode
+        run: npm run check:multi-school:preflight
       - name: Test MySQL and RabbitMQ integration
         run: npm run test:infrastructure
       - name: Test microservice health and authorization

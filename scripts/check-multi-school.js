@@ -17,6 +17,8 @@ const loginPage = read("public/perfis/compartilhado/login.html");
 const privacy = read("services/privacy-service/src/server.js");
 const reservations = read("services/reservations-service/src/server.js");
 const notifications = read("services/notifications-service/src/server.js");
+const operations = read("services/operations-service/src/server.js");
+const operationsWorker = read("services/operations-service/src/worker.js");
 
 const requiredTables = [
   "escolas",
@@ -107,6 +109,22 @@ assert.match(notifications, /eu\.escola_id=\?/);
 assert.match(notifications, /req\.school = \{ id: Number\(user\.escola_id\)/);
 assert.match(notifications, /FROM notificacoes WHERE escola_id=\? AND usuario_id=\?/);
 assert.match(notifications, /UPDATE notificacoes SET lida_em[\s\S]+escola_id=\? AND usuario_id=\?/);
+
+assert.match(operations, /goschool_active_school/);
+assert.match(operations, /issuer: "goschool-school-context"/);
+assert.match(operations, /JOIN escola_usuarios eu ON eu.usuario_id=u.id/);
+assert.match(operations, /req\.school = \{ id: Number\(user\.escola_id\)/);
+assert.match(operations, /estoque_itens WHERE escola_id=\?/);
+assert.match(operations, /estoque_movimentos m JOIN estoque_itens i ON i\.id=m\.item_id AND i\.escola_id=m\.escola_id WHERE m\.escola_id=\?/);
+assert.match(operations, /desperdicio_registros WHERE escola_id=\?/);
+assert.match(operations, /operacoes_importacoes\(escola_id,/);
+assert.match(operations, /escolaId: Number\(escolaId\)/);
+assert.match(operationsWorker, /SELECT id,escola_id,tipo,status,payload_json FROM operacoes_importacoes/);
+assert.match(operationsWorker, /message\.escolaId != null && Number\(message\.escolaId\) !== escolaId/);
+assert.match(operationsWorker, /desperdicio_registros\(escola_id,/);
+assert.match(operationsWorker, /estoque_itens WHERE escola_id=\?/);
+assert.match(operationsWorker, /estoque_movimentos\(escola_id,/);
+
 
 
 process.stdout.write("[PASS] Verificações estáticas da fundação multi-escolas concluídas.\\n");

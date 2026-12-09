@@ -723,8 +723,9 @@ app.post(
     let connection, channel, importacaoId;
     try {
       const [created] = await pool.execute(
-        "INSERT INTO cardapio_importacoes(arquivo_nome,status,total_linhas,criado_por) VALUES(?,'recebida',?,?)",
+        "INSERT INTO cardapio_importacoes(escola_id,arquivo_nome,status,total_linhas,criado_por) VALUES(?,?,'recebida',?,?)",
         [
+          req.school.id,
           req.file.originalname.slice(0, 255),
           parsed.length,
           req.cardapioUser.id,
@@ -739,6 +740,7 @@ app.post(
       const payload = Buffer.from(
         JSON.stringify({
           importacaoId,
+          escolaId: req.school.id,
           usuarioId: req.cardapioUser.id,
           rows: parsed,
         }),
@@ -759,12 +761,13 @@ app.post(
       if (importacaoId) {
         await pool
           .execute(
-            "UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",
+            "UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=? AND escola_id=?",
             [
               JSON.stringify([
                 { erro: "Não foi possível encaminhar a tarefa à fila." },
               ]),
               importacaoId,
+              req.school.id,
             ],
           )
           .catch(() => {});
@@ -788,7 +791,8 @@ app.get(
   async (_req, res) => {
     try {
       const [rows] = await pool.execute(
-        "SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes ORDER BY id DESC LIMIT 100",
+        "SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes WHERE escola_id=? ORDER BY id DESC LIMIT 100",
+        [req.school.id],
       );
       return res.json({
         sucesso: true,

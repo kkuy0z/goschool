@@ -13,7 +13,7 @@ async function claimNextEvent(pool) {
     await conn.beginTransaction();
 
     const [rows] = await conn.execute(
-      `SELECT id,chave_evento,tipo_evento,payload,criado_em,tentativas
+      `SELECT id,escola_id,chave_evento,tipo_evento,payload,criado_em,tentativas
        FROM outbox_eventos
        WHERE (
          (status IN ('pendente','falha') AND disponivel_em <= NOW() AND tentativas < ?)
@@ -52,11 +52,18 @@ async function publishConfirmed(channel, event) {
     typeof event.payload === "string"
       ? JSON.parse(event.payload)
       : event.payload;
+  const escolaId = Number(event.escola_id);
+  if (!Number.isSafeInteger(escolaId) || escolaId <= 0) {
+    throw new Error("Evento Outbox sem escola_id válido.");
+  }
+  if (payload?.escolaId != null && Number(payload.escolaId) !== escolaId) {
+    throw new Error("O escolaId do payload diverge do escopo do Outbox.");
+  }
   const message = {
     eventId: event.chave_evento,
     eventType: event.tipo_evento,
     occurredAt: event.criado_em,
-    data: payload,
+    data: { ...payload, escolaId },
   };
 
   await new Promise((resolve, reject) => {

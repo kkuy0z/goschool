@@ -131,12 +131,6 @@ app.post("/api/ded/extensao/trocar",dedExtensionPairLimiter,async(req,res)=>{
       "INSERT INTO ded_extension_tokens (token_hash,usuario_id,escola_id,expira_em) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 90 DAY))",
       [hashDedSecret(token),pairing.usuario_id,pairing.escola_id],
     );
-    if (capturaId !== null) {
-      await conn.execute(
-        "UPDATE ded_extension_captures SET status='importada' WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
-        [capturaId,req.school.id,req.dedUser.id],
-      );
-    }
     await conn.commit();
     return res.status(201).json({sucesso:true,token,expira_em_dias:90});
   }catch(error){
@@ -656,6 +650,12 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       }
     }
 
+    if (capturaId !== null) {
+      await conn.execute(
+        "UPDATE ded_extension_captures SET status='importada' WHERE id=? AND escola_id=? AND usuario_id=? AND status='pendente'",
+        [capturaId,req.school.id,req.dedUser.id],
+      );
+    }
     await conn.commit();
     return res.status(201).json({
       sucesso: true,

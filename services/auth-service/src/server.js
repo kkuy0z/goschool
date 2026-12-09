@@ -265,7 +265,7 @@ app.post("/auth/google/callback", async (req, res) => {
     const effectiveRole = selectedMembership
       ? schoolRoleMap[selectedMembership.papel]
       : (membershipSchemaAvailable ? null : user.tipo);
-    if (membershipSchemaAvailable && !effectiveRole) {
+    if (selectedMembership && !effectiveRole) {
       return res.status(403).json({erro:"O vínculo escolar possui um papel não reconhecido."});
     }
     if (!membershipSchemaAvailable && !["aluno","professor","adm"].includes(user.tipo)) {

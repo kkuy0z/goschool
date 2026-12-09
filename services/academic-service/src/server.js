@@ -1720,24 +1720,24 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
   } finally { conn.release(); }
 });
 
-app.get("/api/academico/painel-aluno", async (req, res) => {
+app.get("/api/academico/painel-aluno", requireSessionUser, async (req, res) => {
   const conn=await pool.getConnection();
   try {
-    const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET||"",{issuer:"goschool-auth"});
-    const [users]=await conn.execute(
-      "SELECT u.id,u.tipo,u.ativo,u.turma_id,t.ano_letivo FROM usuarios u LEFT JOIN turmas t ON t.id=u.turma_id WHERE u.id=? LIMIT 1",
-      [claims.sub],
-    );
-    const aluno=users[0];
-    if(!aluno||!aluno.ativo||aluno.tipo!=="aluno")
+    const aluno=req.sessionUser;
+    if(aluno.tipo!=="aluno")
       return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
-    const anoLetivo=Number(aluno.ano_letivo||new Date().getFullYear());
-    const config=await loadAcademicConfig(conn, req.school.id, Number(aluno.turma_id), anoLetivo);
+    const [classes]=await conn.execute(
+      "SELECT t.id AS turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND t.ativa=1 ORDER BY t.ano_letivo DESC,t.id LIMIT 1",
+      [req.school.id,aluno.id],
+    );
+    const turmaId=classes[0] ? Number(classes[0].turma_id) : null;
+    const anoLetivo=Number(classes[0]?.ano_letivo||new Date().getFullYear());
+    const config=await loadAcademicConfig(conn,req.school.id,turmaId,anoLetivo);
     const [subjects]=await conn.execute(
-      `SELECT disciplina FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=?
-       UNION SELECT disciplina FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=?
-       UNION SELECT disciplina FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY disciplina`,
-      [aluno.id,anoLetivo,aluno.id,anoLetivo,aluno.id,anoLetivo],
+      `SELECT disciplina FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=?
+       UNION SELECT disciplina FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND ano_letivo=?
+       UNION SELECT disciplina FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? ORDER BY disciplina`,
+      [req.school.id,aluno.id,anoLetivo,req.school.id,aluno.id,anoLetivo,req.school.id,aluno.id,anoLetivo],
     );
     const desempenho=[];
     for(const row of subjects){
@@ -1759,28 +1759,28 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
       });
     }
     const [avaliacoes]=await conn.execute(
-      "SELECT disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY data_avaliacao DESC,id DESC",
-      [aluno.id,anoLetivo],
+      "SELECT disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,data_avaliacao FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? ORDER BY data_avaliacao DESC,id DESC",
+      [req.school.id,aluno.id,anoLetivo],
     );
     const [frequencias]=await conn.execute(
-      "SELECT disciplina,periodo_letivo,COUNT(*) aulas,SUM(presente=1) presencas,ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo,disciplina",
-      [aluno.id,anoLetivo],
+      "SELECT disciplina,periodo_letivo,COUNT(*) aulas,SUM(presente=1) presencas,ROUND(100*SUM(presente=1)/COUNT(*),2) percentual FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND ano_letivo=? GROUP BY disciplina,periodo_letivo ORDER BY periodo_letivo,disciplina",
+      [req.school.id,aluno.id,anoLetivo],
     );
     const [recuperacoes]=await conn.execute(
-      "SELECT disciplina,tipo,periodo_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? ORDER BY criado_em DESC,id DESC",
-      [aluno.id,anoLetivo],
+      "SELECT disciplina,tipo,periodo_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? ORDER BY criado_em DESC,id DESC",
+      [req.school.id,aluno.id,anoLetivo],
     );
     const [avisos]=await conn.execute(
       `SELECT n.id,n.tipo,n.disciplina,n.titulo,n.mensagem,n.lida_em,n.criado_em,
         u.nome AS professor,
-        (SELECT a.id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) AS aviso_id,
+        (SELECT a.id FROM academico_avisos a WHERE a.escola_id=n.escola_id AND CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1) AS aviso_id,
         (SELECT JSON_ARRAYAGG(JSON_OBJECT('id',an.id,'nome',an.nome_arquivo,'mimeType',an.mime_type,'tamanho',an.tamanho_bytes))
          FROM academico_aviso_anexos an
-         WHERE an.aviso_id=(SELECT a2.id FROM academico_avisos a2 WHERE CONCAT('aviso:',a2.id)=n.chave_evento LIMIT 1)) AS anexos
+         WHERE an.aviso_id=(SELECT a2.id FROM academico_avisos a2 WHERE a2.escola_id=n.escola_id AND CONCAT('aviso:',a2.id)=n.chave_evento LIMIT 1)) AS anexos
        FROM academico_notificacoes n
        LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1)
-       WHERE n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100`,
-      [aluno.id],
+       WHERE n.escola_id=? AND n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100`,
+      [req.school.id,aluno.id],
     );
     return res.json({
       sucesso:true,anoLetivo,configuracao:{mediaMinima:config.mediaMinima,frequenciaMinima:config.frequenciaMinima,periodicidade:config.periodicidade},

@@ -7,7 +7,7 @@
 
 SET @schema_name = DATABASE();
 
--- A v1 cria escola_id. Falhar explicitamente se a base estiver em estado parcial.
+-- escola_id pertence à fundação v1. Não criar tenant_id artificial em uma base parcial.
 SET @has_escola_id = (
   SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=@schema_name
@@ -17,7 +17,7 @@ SET @has_escola_id = (
 SET @ddl = IF(
   @has_escola_id=1,
   'SELECT 1',
-  'ALTER TABLE academico_registros ADD COLUMN escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1'
+  'ALTER TABLE academico_registros MODIFY escola_id BIGINT UNSIGNED NOT NULL'
 );
 PREPARE goschool_stmt FROM @ddl;
 EXECUTE goschool_stmt;
@@ -107,8 +107,7 @@ WHERE ar.aluno_id IS NULL
 
 SET @goschool_v3_vinculos_nome = ROW_COUNT();
 
--- Índice: se já existir com definição divergente, a tentativa de criação falha
--- de forma segura em vez de aceitar silenciosamente um índice incorreto.
+-- Índice: exige a definição e a ordem exatas das três colunas.
 SET @has_index = (
   SELECT COUNT(*) FROM information_schema.STATISTICS
   WHERE TABLE_SCHEMA=@schema_name
@@ -127,8 +126,14 @@ SET @valid_index = (
       (SEQ_IN_INDEX=3 AND COLUMN_NAME='data_registro')
     )
 );
+SET @index_parts = (
+  SELECT COUNT(*) FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA=@schema_name
+    AND TABLE_NAME='academico_registros'
+    AND INDEX_NAME='idx_acad_registros_escola_aluno'
+);
 SET @ddl = IF(
-  @has_index=0 OR @valid_index<>3,
+  @has_index=0 OR @valid_index<>3 OR @index_parts<>3,
   'ALTER TABLE academico_registros ADD KEY idx_acad_registros_escola_aluno (escola_id,aluno_id,data_registro)',
   'SELECT 1'
 );
@@ -158,8 +163,15 @@ SET @valid_fk = (
       (ORDINAL_POSITION=2 AND COLUMN_NAME='aluno_id' AND REFERENCED_COLUMN_NAME='usuario_id')
     )
 );
+SET @fk_parts = (
+  SELECT COUNT(*)
+  FROM information_schema.KEY_COLUMN_USAGE
+  WHERE TABLE_SCHEMA=@schema_name
+    AND TABLE_NAME='academico_registros'
+    AND CONSTRAINT_NAME='fk_acad_registros_escola_aluno'
+);
 SET @ddl = IF(
-  @has_fk=0 OR @valid_fk<>2,
+  @has_fk=0 OR @valid_fk<>2 OR @fk_parts<>2,
   'ALTER TABLE academico_registros ADD CONSTRAINT fk_acad_registros_escola_aluno FOREIGN KEY (escola_id,aluno_id) REFERENCES escola_usuarios(escola_id,usuario_id) ON DELETE RESTRICT ON UPDATE RESTRICT',
   'SELECT 1'
 );

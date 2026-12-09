@@ -1324,10 +1324,18 @@ app.put(
         "DELETE FROM academico_turma_professores WHERE escola_id=? AND turma_id=?",
         [req.school.id,turmaId],
       );
+      await conn.execute(
+        "DELETE eut FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.papel='professor'",
+        [req.school.id,turmaId],
+      );
       for (const professorId of ids) {
         await conn.execute(
           "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
           [req.school.id,turmaId, professorId],
+        );
+        await conn.execute(
+          "INSERT IGNORE INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
+          [req.school.id,professorId,turmaId],
         );
       }
       await conn.commit();

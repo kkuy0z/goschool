@@ -213,8 +213,8 @@ async function connectDatabase() {
 
 async function createFixtureUser(name, email, role) {
   await db.execute(
-    "INSERT INTO usuarios (nome,email,tipo,ativo,consentimento_responsavel) VALUES (?,?,?,1,1) ON DUPLICATE KEY UPDATE nome=VALUES(nome),tipo=VALUES(tipo),ativo=1,consentimento_responsavel=1",
-    [name, email, role],
+    "INSERT INTO usuarios (nome,email,tipo,ativo,consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo,consentimento_em) VALUES (?,?,?,1,1,SHA2(?,256),'Responsável E2E','Responsável legal',NOW()) ON DUPLICATE KEY UPDATE nome=VALUES(nome),tipo=VALUES(tipo),ativo=1,consentimento_responsavel=1,consentimento_hash=VALUES(consentimento_hash),responsavel_nome=VALUES(responsavel_nome),responsavel_vinculo=VALUES(responsavel_vinculo),consentimento_em=VALUES(consentimento_em)",
+    [name, email, role, email + ":consent-e2e"],
   );
   const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=? LIMIT 1", [email]);
   const userId = Number(rows[0].id);

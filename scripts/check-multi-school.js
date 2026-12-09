@@ -40,6 +40,8 @@ const authFrontend = read("public/assets/js/auth.js");
 const schoolSelector = read("public/assets/js/school-selector.js");
 const schoolPickerPage = read("public/perfis/compartilhado/escolher-escola.html");
 const sharedHome = read("public/perfis/compartilhado/inicio.html");
+const enrollmentPage = read("public/perfis/compartilhado/cadastro.html");
+const enrollmentFrontend = read("public/assets/js/cadastro.js");
 const serviceWorker = read("public/sw.js");
 
 const requiredTables = [
@@ -171,6 +173,9 @@ assert.match(schoolSelector, /servidor:\s*"\/escola\.html"/);
 assert.match(auth, /servidor:"\/escola\.html"/);
 assert.match(auth, /responsavel:"\\/perfis\\/compartilhado\\/inicio\\.html"/);
 assert.match(sharedHome, /servidor:\s*"\\/escola\\.html"/);
+assert.ok(enrollmentPage.includes('<option value="servidor">Servidor</option>'));
+assert.ok(enrollmentFrontend.includes("const needsClass = isStudent || role.value === 'professor'"));
+assert.ok(users.includes('!["aluno","professor","adm","servidor"].includes(tipo)'));
 assert.match(users, /SELECT eu\.usuario_id,eu\.papel,u\.nome,u\.email FROM escola_usuarios eu JOIN usuarios u/);
 assert.doesNotMatch(users, /UPDATE usuarios SET nome=\?,email=\? WHERE id=\?/,
   "A administração escolar não pode alterar a identidade global.");

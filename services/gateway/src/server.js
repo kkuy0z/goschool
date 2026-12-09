@@ -288,6 +288,7 @@ const pageAliases = new Map([
   ["/cadastro.html", "/perfis/compartilhado/cadastro.html"],
   ["/login", "/perfis/compartilhado/login.html"],
   ["/login.html", "/perfis/compartilhado/login.html"],
+  ["/solicitar-escola.html", "/perfis/compartilhado/solicitar-escola.html"],
   ["/inicio.html", "/perfis/compartilhado/inicio.html"],
   ["/privacy-policy.html", "/perfis/compartilhado/privacy-policy.html"],
 ]);

@@ -765,6 +765,17 @@ app.post("/api/escolas/ativa", requireSession, async (req, res) => {
       [req.auth.sub, escolaId],
     );
     if (!rows.length) return res.status(403).json({ sucesso: false, erro: "Sua conta não possui vínculo ativo e licença válida nesta escola." });
+    if (rows[0].papel === "aluno") {
+      const [consentRows] = await pool.execute(
+        "SELECT consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+        [req.auth.sub],
+      );
+      const consent = consentRows[0];
+      if (!consent || !consent.consentimento_responsavel || !consent.consentimento_hash ||
+          !consent.responsavel_nome || !consent.responsavel_vinculo) {
+        return res.status(403).json({sucesso:false,erro:"O acesso do aluno depende do consentimento registrado do responsável legal."});
+      }
+    }
     if (rows[0].slug !== "escola-estadual-newton-amaral" &&
         process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
       return res.status(503).json({

@@ -119,3 +119,16 @@ A lista final de tabelas que receberão `escola_id` deverá ser confirmada após
 - Confirmar os requisitos institucionais e de contratação aplicáveis à SEE-MG.
 - Confirmar os mecanismos de integração DED+ permitidos para gravação de notas; não presumir que a extensão atual autoriza escrita.
 - Definir retenção, consentimento e comunicação por e-mail considerando estudantes menores de idade e LGPD.
+
+
+## Evidências adicionais da auditoria de serviços
+
+- `users-service`: middleware administrativo consulta apenas `usuarios.tipo='adm'`; listagem e CRUD de turmas não recebem contexto institucional; consultas de usuários percorrem a tabela global.
+- `reservations-service`: listagem de recursos e reservas não filtra por escola; o middleware autentica usuário, mas não resolve vínculo institucional.
+- `meals-service`: refeições, restrições e alertas são consultados em escopo global; a autenticação verifica o perfil global do usuário.
+- `operations-service`: estoque e desperdício são consultados por tabelas globais; rotas administrativas usam o papel global `adm`.
+- `academic-service`: notas, frequência, avisos, importações DED e vínculo professor-turma dependem de `turma_id` e de relações globais; precisam receber escopo institucional explícito.
+- `notifications-service`: a central atual é por usuário e Web Push; o envio de e-mail deverá aproveitar a Outbox/RabbitMQ sem misturar destinatários entre escolas.
+- `scripts/test-db-bootstrap.js`: há uma lista explícita de migrações SQL executadas no CI. Toda migração nova deverá ser adicionada a essa lista para ser exercitada automaticamente.
+
+Esses pontos confirmam que a mudança não pode ser resolvida apenas por novas tabelas ou por um seletor no frontend. O contexto institucional precisa ser propagado e validado em cada serviço, worker e consulta SQL. A primeira implementação funcional deve começar pelo middleware/contexto institucional e pelos cadastros de escola/vínculo, acompanhados de testes com duas escolas isoladas, antes de migrar os módulos restantes.

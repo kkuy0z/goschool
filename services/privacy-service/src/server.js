@@ -64,7 +64,7 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
   try {
     const userId = Number(req.sessionUser.id);
     const [users] = await pool.execute(
-      `SELECT id,nome,email,tipo,ativo,turma_id,consentimento_responsavel,
+      `SELECT id,nome,email,tipo,ativo,consentimento_responsavel,
               consentimento_em,responsavel_nome,responsavel_vinculo,criado_em,atualizado_em
        FROM usuarios WHERE id=? LIMIT 1`,
       [userId],
@@ -108,7 +108,7 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor
          FROM academico_avisos a
          LEFT JOIN usuarios u ON u.id=a.professor_id
-         WHERE a.aluno_id=? OR a.turma_id=(SELECT turma_id FROM usuarios WHERE id=?)
+         WHERE a.aluno_id=? OR EXISTS (SELECT 1 FROM escola_usuario_turmas eut WHERE eut.usuario_id=? AND eut.escola_id=a.escola_id AND eut.turma_id=a.turma_id)
          ORDER BY a.publicado_em DESC LIMIT 1000`,
         [userId, userId],
       );
@@ -274,6 +274,8 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
     const [notifications] = await conn.execute("DELETE FROM notificacoes WHERE usuario_id=?", [userId]);
     const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [userId]);
     const [push] = await conn.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=?", [userId]);
+    const [classLinks] = await conn.execute("DELETE FROM escola_usuario_turmas WHERE usuario_id=?", [userId]);
+    const [schoolLinks] = await conn.execute("UPDATE escola_usuarios SET status='encerrado' WHERE usuario_id=?", [userId]);
 
     const [legacyRows] = await conn.execute(
       "SELECT COUNT(*) total FROM academico_registros WHERE nome_aluno=?",
@@ -288,13 +290,15 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
       notificacoes_removidas: Number(notifications.affectedRows),
       notificacoes_academicas_removidas: Number(academicNotifications.affectedRows),
       dispositivos_push_removidos: Number(push.affectedRows),
+      vinculos_turma_encerrados: Number(classLinks.affectedRows),
+      vinculos_escolares_encerrados: Number(schoolLinks.affectedRows),
     };
     await conn.execute(
       "INSERT INTO privacidade_expurgos(usuario_id,executado_por,justificativa,registros) VALUES(?,?,?,?)",
       [userId, req.auth.sub, justificativa, JSON.stringify(counts)],
     );
     await conn.execute(
-      "UPDATE usuarios SET nome=?,email=?,turma_id=NULL,responsavel_nome=NULL,responsavel_vinculo=NULL,consentimento_hash=NULL,consentimento_responsavel=0,consentimento_em=NULL WHERE id=?",
+      "UPDATE usuarios SET nome=?,email=?,responsavel_nome=NULL,responsavel_vinculo=NULL,consentimento_hash=NULL,consentimento_responsavel=0,consentimento_em=NULL WHERE id=?",
       ["Aluno anonimizado #" + userId, "anonimizado+" + userId + "@anonimizado.invalid", userId],
     );
     await conn.commit();

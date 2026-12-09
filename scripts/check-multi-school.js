@@ -29,7 +29,7 @@ const privacy = read("services/privacy-service/src/server.js");
 const reservations = read("services/reservations-service/src/server.js");
 const notifications = read("services/notifications-service/src/server.js");
 const operations = read("services/operations-service/src/server.js");
-const operationsWorker = read("services/operations-service/src/worker.js");
+
 const meals = read("services/meals-service/src/server.js");
 const mealsWorker = read("services/meals-service/src/workers/cardapio-worker.js");
 const authService = read("services/auth-service/src/server.js");
@@ -172,7 +172,7 @@ assert.match(operations, /estoque_movimentos m JOIN estoque_itens i ON i\.id=m\.
 assert.match(operations, /desperdicio_registros WHERE escola_id=\?/);
 assert.match(operations, /operacoes_importacoes\(escola_id,/);
 assert.match(operations, /escolaId: Number\(escolaId\)/);
-assert.match(operationsWorker, /SELECT id,escola_id,tipo,status,payload_json FROM operacoes_importacoes/);
+assert.match(operationsWorker, /SELECT id,escola_id,tipo,status,payload_json,criado_por FROM operacoes_importacoes/);
 assert.match(operationsWorker, /message\.escolaId != null && Number\(message\.escolaId\) !== escolaId/);
 assert.match(operationsWorker, /desperdicio_registros\(escola_id,/);
 assert.match(operationsWorker, /estoque_itens WHERE escola_id=\?/);
@@ -196,7 +196,7 @@ assert.doesNotMatch(meals, /FROM refeicoes f WHERE f\.id=\? LIMIT 1/);
 assert.doesNotMatch(meals, /FROM ingredientes WHERE id=\? FOR UPDATE/);
 
 assert.match(meals, /cardapio_importacoes\(escola_id,/);
-assert.match(mealsWorker, /SELECT escola_id,status FROM cardapio_importacoes/);
+assert.match(mealsWorker, /SELECT escola_id,status,criado_por FROM cardapio_importacoes/);
 assert.match(mealsWorker, /INSERT INTO refeicoes\(escola_id,/);
 assert.match(mealsWorker, /WHERE id=\? AND escola_id=\?/);
 

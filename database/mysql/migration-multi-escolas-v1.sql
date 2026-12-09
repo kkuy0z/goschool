@@ -250,6 +250,30 @@ ALTER TABLE turmas ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE turmas SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
 ALTER TABLE turmas MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_turmas_escola (escola_id), ADD CONSTRAINT fk_turmas_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE turmas DROP INDEX uq_turma_nome_ano_turno, ADD UNIQUE KEY uq_turma_escola_nome_ano_turno (escola_id, nome, ano_letivo, turno);
+ALTER TABLE turmas ADD UNIQUE KEY uq_turmas_escola_id (escola_id, id);
+
+-- Relação institucional explícita entre usuário e turma. A associação é
+-- vinculada à mesma escola tanto no usuário quanto na turma.
+CREATE TABLE IF NOT EXISTS escola_usuario_turmas (
+  escola_id BIGINT UNSIGNED NOT NULL,
+  usuario_id BIGINT UNSIGNED NOT NULL,
+  turma_id BIGINT UNSIGNED NOT NULL,
+  criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (escola_id, usuario_id, turma_id),
+  KEY idx_eut_escola_turma (escola_id, turma_id),
+  CONSTRAINT fk_eut_escola_usuario FOREIGN KEY (escola_id, usuario_id)
+    REFERENCES escola_usuarios(escola_id, usuario_id) ON DELETE CASCADE,
+  CONSTRAINT fk_eut_escola_turma FOREIGN KEY (escola_id, turma_id)
+    REFERENCES turmas(escola_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Migra os vínculos legados enquanto usuarios.turma_id ainda existe.
+INSERT IGNORE INTO escola_usuario_turmas (escola_id, usuario_id, turma_id)
+SELECT @escola_legada_id, u.id, u.turma_id
+FROM usuarios u
+JOIN turmas t ON t.id = u.turma_id AND t.escola_id = @escola_legada_id
+JOIN escola_usuarios eu ON eu.escola_id = @escola_legada_id AND eu.usuario_id = u.id
+WHERE u.turma_id IS NOT NULL;
 
 ALTER TABLE academico_avaliacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_avaliacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;

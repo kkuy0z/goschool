@@ -356,7 +356,7 @@ assert.ok(academic.includes("fingerprint=SHA2"));
 assert.ok(dedManifest.manifest_version === 3 && dedManifest.background?.service_worker === "service-worker.js");
 assert.ok(dedManifest.content_scripts?.some((item) => item.matches?.includes("https://dedmais.educacao.mg.gov.br/*")));
 assert.ok(dedContent.includes("window.confirm") && dedContent.includes("GOSCHOOL_DED_CAPTURE"));
-assert.ok(dedWorker.includes('Authorization:"Bearer "+saved.token') && dedWorker.includes("allowedDedPage"));
+assert.ok(dedWorker.includes('"Authorization":"Bearer "+saved.token') && dedWorker.includes("allowedDedPage"));
 assert.ok(dedPopup.includes("/api/ded/extensao/trocar"));
 
 process.stdout.write("[PASS] Verificações estáticas da fundação multi-escolas concluídas.\\n");

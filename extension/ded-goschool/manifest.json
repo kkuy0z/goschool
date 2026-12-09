@@ -6,7 +6,6 @@
   "permissions": ["storage"],
   "host_permissions": [
     "https://goschool-7jgf.onrender.com/*",
-    "https://goschool-core.onrender.com/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
   ],

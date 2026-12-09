@@ -47,7 +47,7 @@ const heavyWriteLimiter=rateLimit({windowMs:60*1000,max:15,standardHeaders:true,
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
 app.use("/api/",generalLimiter);
 app.use("/api/ded/importacoes",heavyWriteLimiter);
-app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
+app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const extensionBearer=req.path==="/api/ded/extensao/capturas"&&/^Bearer\\s+\\S+$/i.test(req.get("Authorization")||"");if(req.path==="/api/ded/extensao/trocar"||extensionBearer)return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"academic-service"});}catch{res.status(503).json({status:"degraded",service:"academic-service"});}});
 
 // Mantém o indicador de refeições do painel alinhado ao calendário de São Paulo.
@@ -88,6 +88,136 @@ async function dedTeacherHasClass(db, req, turmaId) {
   );
   return links.length > 0;
 }
+
+const dedExtensionPairLimiter=rateLimit({windowMs:15*60*1000,max:10,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Muitas tentativas de pareamento. Aguarde e tente novamente."}});
+const dedExtensionTokenLimiter=rateLimit({windowMs:60*1000,max:30,standardHeaders:true,legacyHeaders:false,message:{sucesso:false,erro:"Limite de envios da extensão atingido."}});
+const hashDedSecret=(value)=>crypto.createHash("sha256").update(String(value)).digest("hex");
+const allowedDedHosts=new Set(["dedmais.educacao.mg.gov.br","www.diarioescolardigital.educacao.mg.gov.br"]);
+function dedOriginAllowed(value){
+  try { const url=new URL(value); return url.protocol==="https:"&&allowedDedHosts.has(url.hostname); }
+  catch { return false; }
+}
+app.post("/api/ded/extensao/parear",dedExtensionPairLimiter,requireDedAccess,async(req,res)=>{
+  const code=crypto.randomBytes(24).toString("base64url");
+  try {
+    await pool.execute(
+      "INSERT INTO ded_extension_pairings (code_hash,usuario_id,escola_id,expira_em) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))",
+      [hashDedSecret(code),req.sessionUser.id,req.school.id],
+    );
+    return res.status(201).json({sucesso:true,codigo:code,expira_em_segundos:300,orientacao:"Informe este código uma única vez na extensão GoSchool. Não compartilhe o código."});
+  } catch(error) {
+    console.error("[DED extension] criar pareamento:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível iniciar o pareamento da extensão."});
+  }
+});
+app.post("/api/ded/extensao/trocar",dedExtensionPairLimiter,async(req,res)=>{
+  const code=String(req.body?.codigo||"").trim();
+  if(!/^[A-Za-z0-9_-]{30,40}$/.test(code))return res.status(400).json({sucesso:false,erro:"Código de pareamento inválido ou expirado."});
+  const conn=await pool.getConnection();
+  try{
+    await conn.beginTransaction();
+    const [rows]=await conn.execute(
+      "SELECT p.id,p.usuario_id,p.escola_id,u.ativo,u.tipo,eu.papel,eu.status AS vinculo_status FROM ded_extension_pairings p JOIN usuarios u ON u.id=p.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=p.usuario_id AND eu.escola_id=p.escola_id WHERE p.code_hash=? AND p.consumido_em IS NULL AND p.expira_em>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE",
+      [hashDedSecret(code)],
+    );
+    const pairing=rows[0];
+    if(!pairing||!pairing.ativo||pairing.tipo!=="professor"||pairing.papel!=="professor"||pairing.vinculo_status!=="ativo"){
+      await conn.rollback();
+      return res.status(401).json({sucesso:false,erro:"Código inválido, expirado ou sem permissão de professor."});
+    }
+    const token=crypto.randomBytes(32).toString("base64url");
+    await conn.execute("UPDATE ded_extension_pairings SET consumido_em=UTC_TIMESTAMP() WHERE id=?",[pairing.id]);
+    await conn.execute(
+      "INSERT INTO ded_extension_tokens (token_hash,usuario_id,escola_id,expira_em) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 90 DAY))",
+      [hashDedSecret(token),pairing.usuario_id,pairing.escola_id],
+    );
+    await conn.commit();
+    return res.status(201).json({sucesso:true,token,expira_em_dias:90});
+  }catch(error){
+    await conn.rollback();
+    console.error("[DED extension] trocar pareamento:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível concluir o pareamento."});
+  }finally{conn.release();}
+});
+async function requireDedExtensionToken(req,res,next){
+  const match=String(req.get("Authorization")||"").match(/^Bearer\\s+([A-Za-z0-9_-]{40,60})$/i);
+  if(!match)return res.status(401).json({sucesso:false,erro:"Token da extensão ausente."});
+  try{
+    const [rows]=await pool.execute(
+      "SELECT t.id,t.usuario_id,t.escola_id,u.nome,u.ativo,u.tipo,eu.papel,eu.status AS vinculo_status,e.status AS escola_status,l.status AS licenca_status FROM ded_extension_tokens t JOIN usuarios u ON u.id=t.usuario_id JOIN escola_usuarios eu ON eu.usuario_id=t.usuario_id AND eu.escola_id=t.escola_id JOIN escolas e ON e.id=t.escola_id JOIN licencas_escola l ON l.escola_id=t.escola_id AND l.status IN ('avaliacao','ativa') AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) WHERE t.token_hash=? AND t.revogado_em IS NULL AND t.expira_em>UTC_TIMESTAMP() ORDER BY l.id DESC LIMIT 1",
+      [hashDedSecret(match[1])],
+    );
+    const token=rows[0];
+    if(!token||!token.ativo||token.tipo!=="professor"||token.papel!=="professor"||token.vinculo_status!=="ativo"||token.escola_status!=="ativa"){
+      return res.status(401).json({sucesso:false,erro:"Token expirado, revogado ou sem permissão ativa."});
+    }
+    req.dedExtension={id:Number(token.id),usuarioId:Number(token.usuario_id),escolaId:Number(token.escola_id),nome:token.nome};
+    await pool.execute("UPDATE ded_extension_tokens SET ultimo_uso_em=UTC_TIMESTAMP() WHERE id=?",[token.id]);
+    return next();
+  }catch(error){
+    console.error("[DED extension] validar token:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível validar a extensão."});
+  }
+}
+app.post("/api/ded/extensao/capturas",dedExtensionTokenLimiter,requireDedExtensionToken,async(req,res)=>{
+  const body=req.body||{};
+  const headers=Array.isArray(body.cabecalhos)?body.cabecalhos.map(v=>String(v||"").trim()):[];
+  const records=Array.isArray(body.registros)?body.registros:[];
+  if(body.schema!=="goschool-ded-v1"||!dedOriginAllowed(body.origem)||!headers.length||headers.length>100||headers.some(h=>!h||h.length>160)||new Set(headers).size!==headers.length||!records.length||records.length>3000){
+    return res.status(400).json({sucesso:false,erro:"Captura inválida. Confira a origem, os cabeçalhos e a quantidade de linhas."});
+  }
+  for(const row of records){
+    if(!row||typeof row!=="object"||Array.isArray(row)||headers.some(h=>!["string","number","boolean"].includes(typeof(row[h]??""))||String(row[h]??"").length>2000)){
+      return res.status(400).json({sucesso:false,erro:"A captura contém uma linha ou valor inválido."});
+    }
+  }
+  const capture={
+    schema:body.schema,origem:body.origem,extraido_em:typeof body.extraido_em==="string"?body.extraido_em.slice(0,80):"",
+    titulo_pagina:typeof body.titulo_pagina==="string"?body.titulo_pagina.slice(0,240):"",
+    sistema_origem:typeof body.sistema_origem==="string"?body.sistema_origem.slice(0,20):"DED",
+    cabecalhos:headers,registros:records,
+  };
+  const serialized=JSON.stringify(capture);
+  if(Buffer.byteLength(serialized,"utf8")>2*1024*1024)return res.status(413).json({sucesso:false,erro:"A captura excede o limite de 2 MB."});
+  const fingerprint=hashDedSecret(JSON.stringify({escola_id:req.dedExtension.escolaId,usuario_id:req.dedExtension.usuarioId,capture}));
+  try{
+    const [result]=await pool.execute(
+      "INSERT INTO ded_extension_captures (escola_id,usuario_id,token_id,fingerprint,dados,total_registros,status) VALUES (?,?,?,?,?,?,'pendente') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
+      [req.dedExtension.escolaId,req.dedExtension.usuarioId,req.dedExtension.id,fingerprint,serialized,records.length],
+    );
+    const [rows]=await pool.execute("SELECT id,status,criado_em FROM ded_extension_captures WHERE id=? AND escola_id=? LIMIT 1",[result.insertId,req.dedExtension.escolaId]);
+    return res.status(201).json({sucesso:true,captura_id:Number(result.insertId),status:rows[0]?.status||"pendente",duplicada:result.affectedRows===0,total_registros:records.length,orientacao:"Captura recebida para revisão. Nenhuma nota ou falta foi importada."});
+  }catch(error){
+    console.error("[DED extension] receber captura:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível receber a captura."});
+  }
+});
+app.get("/api/ded/extensao/capturas",requireDedAccess,async(req,res)=>{
+  try{
+    const [rows]=await pool.execute(
+      "SELECT id,total_registros,status,criado_em FROM ded_extension_captures WHERE escola_id=? AND usuario_id=? ORDER BY id DESC LIMIT 50",
+      [req.school.id,req.sessionUser.id],
+    );
+    return res.json({sucesso:true,capturas:rows});
+  }catch(error){
+    console.error("[DED extension] listar capturas:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível listar as capturas pendentes."});
+  }
+});
+app.post("/api/ded/extensao/revogar",requireDedAccess,async(req,res)=>{
+  const id=Number(req.body?.token_id);
+  try{
+    const [result]=await pool.execute(
+      "UPDATE ded_extension_tokens SET revogado_em=UTC_TIMESTAMP() WHERE usuario_id=? AND escola_id=? AND revogado_em IS NULL AND (?=0 OR id=?)",
+      [req.sessionUser.id,req.school.id,Number.isSafeInteger(id)&&id>0?id:0,Number.isSafeInteger(id)&&id>0?id:0],
+    );
+    return res.json({sucesso:true,revogados:result.affectedRows});
+  }catch(error){
+    console.error("[DED extension] revogar token:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível revogar o acesso da extensão."});
+  }
+});
+
 app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
   try {
     const turma = String(req.query.turma || "").trim();

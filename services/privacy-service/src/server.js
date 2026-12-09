@@ -66,51 +66,51 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
       [userId],
     );
     const [reservations] = await pool.execute(
-      "SELECT id,titulo,finalidade,data_inicio,data_fim,status,criado_em FROM reservas WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
-      [userId],
+      "SELECT id,titulo,finalidade,data_inicio,data_fim,status,criado_em FROM reservas WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
+      [req.school.id,userId],
     );
     const [notifications] = await pool.execute(
-      "SELECT id,tipo,titulo,mensagem,chave_evento,lida_em,criado_em FROM notificacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
+      "SELECT id,tipo,titulo,mensagem,chave_evento,lida_em,criado_em FROM notificacoes WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC LIMIT 1000",
       [userId],
     );
     const [privacyRequests] = await pool.execute(
-      "SELECT id,tipo,descricao,status,resposta,analisado_em,criado_em,atualizado_em FROM privacidade_solicitacoes WHERE usuario_id=? ORDER BY criado_em DESC LIMIT 500",
-      [userId],
+      "SELECT id,tipo,descricao,status,resposta,analisado_em,criado_em,atualizado_em FROM privacidade_solicitacoes WHERE escola_id=? AND usuario_id=? ORDER BY criado_em DESC LIMIT 500",
+      [req.school.id,userId],
     );
 
     const academic = {};
     if (req.sessionUser.tipo === "aluno") {
       const [grades] = await pool.execute(
-        "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
+        "SELECT disciplina,descricao,nota,nota_maxima,periodo_letivo,data_avaliacao,criado_em FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? ORDER BY data_avaliacao DESC,id DESC",
         [userId],
       );
       const [attendance] = await pool.execute(
-        "SELECT disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE aluno_id=? ORDER BY data_aula DESC",
+        "SELECT disciplina,periodo_letivo,data_aula,presente,criado_em FROM academico_frequencia WHERE escola_id=? AND aluno_id=? ORDER BY data_aula DESC",
         [userId],
       );
       const [performance] = await pool.execute(
-        "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
+        "SELECT disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,atualizado_em FROM desempenho_academico WHERE escola_id=? AND aluno_id=? ORDER BY periodo_letivo DESC,disciplina",
         [userId],
       );
       const [academicNotifications] = await pool.execute(
-        "SELECT tipo,disciplina,titulo,mensagem,lida_em,criado_em FROM academico_notificacoes WHERE aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
+        "SELECT tipo,disciplina,titulo,mensagem,lida_em,criado_em FROM academico_notificacoes WHERE escola_id=? AND aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
         [userId],
       );
       const [recoveries] = await pool.execute(
-        "SELECT disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
+        "SELECT disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
         [userId],
       );
       const [academicRecords] = await pool.execute(
-        "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE aluno_id=? ORDER BY data_registro DESC,id DESC LIMIT 1000",
+        "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE escola_id=? AND aluno_id=? ORDER BY data_registro DESC,id DESC LIMIT 1000",
         [userId],
       );
       const [notices] = await pool.execute(
         `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor
          FROM academico_avisos a
          LEFT JOIN usuarios u ON u.id=a.professor_id
-         WHERE a.aluno_id=? OR EXISTS (SELECT 1 FROM escola_usuario_turmas eut WHERE eut.usuario_id=? AND eut.escola_id=a.escola_id AND eut.turma_id=a.turma_id)
+         WHERE (a.aluno_id=? AND a.escola_id=?) OR EXISTS (SELECT 1 FROM escola_usuario_turmas eut WHERE eut.usuario_id=? AND eut.escola_id=a.escola_id AND eut.turma_id=a.turma_id)
          ORDER BY a.publicado_em DESC LIMIT 1000`,
-        [userId, userId],
+        [userId,req.school.id,userId],
       );
       Object.assign(academic, {
         avaliacoes: grades,
@@ -123,8 +123,8 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
       });
     } else if (req.sessionUser.tipo === "professor") {
       const [notices] = await pool.execute(
-        "SELECT disciplina,titulo,mensagem,publicado_em FROM academico_avisos WHERE professor_id=? ORDER BY publicado_em DESC LIMIT 1000",
-        [userId],
+        "SELECT disciplina,titulo,mensagem,publicado_em FROM academico_avisos WHERE escola_id=? AND professor_id=? ORDER BY publicado_em DESC LIMIT 1000",
+        [req.school.id,userId],
       );
       Object.assign(academic, { avisos_publicados: notices });
     }
@@ -210,18 +210,18 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
     const user = users[0];
     if (!user) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
     if (user.papel_escolar !== "aluno" || user.ativo) return res.status(409).json({ sucesso: false, erro: "A anonimização está disponível somente para contas de aluno inativas nesta escola." });
-    const count = async (sql) => {
-      const [rows] = await pool.execute(sql, [userId]);
+    const count = async (sql, params = [userId]) => {
+      const [rows] = await pool.execute(sql, params);
       return Number(rows[0]?.total || 0);
     };
     const registros = {
       configuracoes: await count("SELECT COUNT(*) total FROM configuracoes_usuario WHERE usuario_id=?"),
-      reservas: await count("SELECT COUNT(*) total FROM reservas WHERE usuario_id=?"),
-      notificacoes: await count("SELECT COUNT(*) total FROM notificacoes WHERE usuario_id=?"),
-      notificacoes_academicas: await count("SELECT COUNT(*) total FROM academico_notificacoes WHERE aluno_id=?"),
+      reservas: await count("SELECT COUNT(*) total FROM reservas WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]),
+      notificacoes: await count("SELECT COUNT(*) total FROM notificacoes WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]),
+      notificacoes_academicas: await count("SELECT COUNT(*) total FROM academico_notificacoes WHERE escola_id=? AND aluno_id=?", [req.school.id,userId]),
       dispositivos_push: await count("SELECT COUNT(*) total FROM notificacoes_push_dispositivos WHERE usuario_id=?"),
-      solicitacoes_privacidade: await count("SELECT COUNT(*) total FROM privacidade_solicitacoes WHERE usuario_id=?"),
-      avisos_individuais: await count("SELECT COUNT(*) total FROM academico_avisos WHERE aluno_id=?"),
+      solicitacoes_privacidade: await count("SELECT COUNT(*) total FROM privacidade_solicitacoes WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]),
+      avisos_individuais: await count("SELECT COUNT(*) total FROM academico_avisos WHERE escola_id=? AND aluno_id=?", [req.school.id,userId]),
     };
     const [legacyRows] = await pool.execute(
       "SELECT COUNT(*) total FROM academico_registros WHERE escola_id=? AND (aluno_id=? OR (aluno_id IS NULL AND nome_aluno=?))",
@@ -229,7 +229,7 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
     );
     registros.registros_academicos_legados_por_nome = Number(legacyRows[0]?.total || 0);
     const [otherSchools] = await pool.execute("SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>?", [userId,req.school.id]);
-    const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE usuario_id=? ORDER BY id DESC LIMIT 1", [userId]);
+    const [previous] = await pool.execute("SELECT id,criado_em FROM privacidade_expurgos WHERE escola_id=? AND usuario_id=? ORDER BY id DESC LIMIT 1", [req.school.id,userId]);
     return res.json({
       sucesso: true,
       usuario: { id: Number(user.id), nome: user.nome, email: user.email, ativo: Boolean(user.ativo) },
@@ -270,18 +270,18 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
       await conn.rollback();
       return res.status(409).json({sucesso:false,erro:"Este usuário possui vínculos em outras escolas. O expurgo global exige análise da plataforma para preservar os registros das demais instituições."});
     }
-    const [previous] = await conn.execute("SELECT id FROM privacidade_expurgos WHERE usuario_id=? LIMIT 1", [userId]);
+    const [previous] = await conn.execute("SELECT id FROM privacidade_expurgos WHERE escola_id=? AND usuario_id=? LIMIT 1", [req.school.id,userId]);
     if (previous.length) {
       await conn.rollback();
       return res.status(409).json({ sucesso: false, erro: "Esta conta já possui um expurgo registrado." });
     }
 
     const [config] = await conn.execute("UPDATE configuracoes_usuario SET preferencias=JSON_OBJECT(),alergias=JSON_ARRAY() WHERE usuario_id=?", [userId]);
-    const [reservations] = await conn.execute("UPDATE reservas SET titulo='Reserva anonimizada',finalidade=NULL WHERE usuario_id=?", [userId]);
-    const [notices] = await conn.execute("UPDATE academico_avisos SET aluno_id=NULL WHERE aluno_id=?", [userId]);
+    const [reservations] = await conn.execute("UPDATE reservas SET titulo='Reserva anonimizada',finalidade=NULL WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
+    const [notices] = await conn.execute("UPDATE academico_avisos SET aluno_id=NULL WHERE escola_id=? AND aluno_id=?", [req.school.id,userId]);
     const [requests] = await conn.execute("UPDATE privacidade_solicitacoes SET descricao='Solicitação anonimizada conforme procedimento de expurgo.',resposta=NULL WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
-    const [notifications] = await conn.execute("DELETE FROM notificacoes WHERE usuario_id=?", [userId]);
-    const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE aluno_id=?", [userId]);
+    const [notifications] = await conn.execute("DELETE FROM notificacoes WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
+    const [academicNotifications] = await conn.execute("DELETE FROM academico_notificacoes WHERE escola_id=? AND aluno_id=?", [req.school.id,userId]);
     const [push] = await conn.execute("DELETE FROM notificacoes_push_dispositivos WHERE usuario_id=?", [userId]);
     const [classLinks] = await conn.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
     const [schoolLinks] = await conn.execute("UPDATE escola_usuarios SET status='encerrado' WHERE escola_id=? AND usuario_id=?", [req.school.id,userId]);
@@ -307,8 +307,8 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
       vinculos_escolares_encerrados: Number(schoolLinks.affectedRows),
     };
     await conn.execute(
-      "INSERT INTO privacidade_expurgos(usuario_id,executado_por,justificativa,registros) VALUES(?,?,?,?)",
-      [userId, req.auth.sub, justificativa, JSON.stringify(counts)],
+      "INSERT INTO privacidade_expurgos(escola_id,usuario_id,executado_por,justificativa,registros) VALUES(?,?,?,?,?)",
+      [req.school.id,userId, req.auth.sub, justificativa, JSON.stringify(counts)],
     );
     await conn.execute(
       "UPDATE usuarios SET nome=?,email=?,responsavel_nome=NULL,responsavel_vinculo=NULL,consentimento_hash=NULL,consentimento_responsavel=0,consentimento_em=NULL WHERE id=?",

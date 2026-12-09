@@ -27,6 +27,25 @@ npm run check:multi-school
 
 O bootstrap de testes exige um banco de teste cujo nome termine em `_test`. Os testes E2E criam duas escolas e verificam o isolamento de turmas, cardápio, recursos de reserva e estoque.
 
+
+## Auditoria somente leitura do banco
+
+Antes de planejar a janela de migração, configure as variáveis `MYSQL_*` para o banco que será auditado e execute:
+
+```bash
+npm run check:multi-school:preflight
+```
+
+O comando abre uma transação explicitamente somente leitura e identifica três situações:
+
+- **Esquema legado:** verifica a presença das tabelas e dos índices antigos que a v1 substitui.
+- **Migração completa:** verifica colunas `escola_id`, FKs para `escolas`, vínculos de usuário/turma, registros órfãos e ambiguidades no vínculo acadêmico por nome.
+- **Migração parcial:** interrompe a validação e lista bloqueios; não tenta completar nem corrigir automaticamente o banco.
+
+O verificador não executa DDL, INSERT, UPDATE ou DELETE. Ele não substitui backup restaurável nem teste de migração em uma cópia do banco.
+
+**Atenção:** a v1 contém operações `ALTER TABLE` que não são idempotentes. Se uma execução anterior falhou depois de aplicar parte do DDL, não execute a v1 novamente às cegas. Faça primeiro a auditoria somente leitura e reconcilie o estado de cada coluna, índice e constraint com o arquivo de migração.
+
 ## Liberação operacional
 
 Mantenha `GOSCHOOL_MULTI_TENANT_MODULES_READY` diferente de `true` até que:

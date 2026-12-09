@@ -248,124 +248,124 @@ CREATE TABLE IF NOT EXISTS escola_auditoria (
 -- Escopo institucional explícito nas tabelas pertencentes a uma escola.
 ALTER TABLE turmas ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE turmas SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE turmas MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_turmas_escola (escola_id), ADD CONSTRAINT fk_turmas_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE turmas MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_turmas_escola (escola_id), ADD CONSTRAINT fk_turmas_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE turmas DROP INDEX uq_turma_nome_ano_turno, ADD UNIQUE KEY uq_turma_escola_nome_ano_turno (escola_id, nome, ano_letivo, turno);
 
 ALTER TABLE academico_avaliacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_avaliacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_avaliacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_aa_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_aa_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_avaliacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_aa_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_aa_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE academico_avisos ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_avisos SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_avisos MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_avisos_escola_turma_data (escola_id, turma_id, publicado_em), ADD CONSTRAINT fk_avisos_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_avisos MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_avisos_escola_turma_data (escola_id, turma_id, publicado_em), ADD CONSTRAINT fk_avisos_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE academico_frequencia ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_frequencia SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_frequencia MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_af_escola_aluno_data (escola_id, aluno_id, data_aula), ADD CONSTRAINT fk_af_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_frequencia MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_af_escola_aluno_data (escola_id, aluno_id, data_aula), ADD CONSTRAINT fk_af_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE academico_frequencia DROP INDEX uq_af_aluno_disciplina_data, ADD UNIQUE KEY uq_af_escola_aluno_disciplina_data (escola_id, aluno_id, disciplina, data_aula);
 
 ALTER TABLE academico_notificacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_notificacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_notificacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_an_escola_aluno_data (escola_id, aluno_id, criado_em), ADD CONSTRAINT fk_an_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_notificacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_an_escola_aluno_data (escola_id, aluno_id, criado_em), ADD CONSTRAINT fk_an_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE academico_notificacoes DROP INDEX uq_acad_notif_aluno_evento, ADD UNIQUE KEY uq_an_escola_aluno_evento (escola_id, aluno_id, chave_evento);
 
 ALTER TABLE academico_recuperacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_recuperacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_recuperacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_ar_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_ar_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_recuperacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_ar_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_ar_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE academico_registros ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_registros SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_registros MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_acad_registros_escola (escola_id, data_registro), ADD CONSTRAINT fk_acad_registros_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_registros MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_acad_registros_escola (escola_id, data_registro), ADD CONSTRAINT fk_acad_registros_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE academico_turma_professores ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_turma_professores SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE academico_turma_professores MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_atp_escola_professor (escola_id, professor_id), ADD CONSTRAINT fk_atp_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_turma_professores MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_atp_escola_professor (escola_id, professor_id), ADD CONSTRAINT fk_atp_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE desempenho_academico ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE desempenho_academico SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE desempenho_academico MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_da_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_da_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE desempenho_academico MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_da_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_da_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE desempenho_academico DROP INDEX uq_da_aluno_disciplina_periodo_ano, ADD UNIQUE KEY uq_da_escola_aluno_disciplina_periodo_ano (escola_id, aluno_id, disciplina, periodo_letivo, ano_letivo);
 
 ALTER TABLE academico_config_turmas ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE academico_config_turmas act JOIN turmas t ON t.id = act.turma_id SET act.escola_id = t.escola_id WHERE act.escola_id IS NULL;
-ALTER TABLE academico_config_turmas MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_act_escola_ano (escola_id, ano_letivo), ADD CONSTRAINT fk_act_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE academico_config_turmas MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_act_escola_ano (escola_id, ano_letivo), ADD CONSTRAINT fk_act_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE ded_importacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE ded_importacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE ded_importacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_ded_escola_criado (escola_id, criado_em), ADD CONSTRAINT fk_ded_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE ded_importacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_ded_escola_criado (escola_id, criado_em), ADD CONSTRAINT fk_ded_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE cardapio_importacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE cardapio_importacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE cardapio_importacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_cardapio_import_escola (escola_id, status, criado_em), ADD CONSTRAINT fk_cardapio_import_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE cardapio_importacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_cardapio_import_escola (escola_id, status, criado_em), ADD CONSTRAINT fk_cardapio_import_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE refeicoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE refeicoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE refeicoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_refeicoes_escola_dia (escola_id, dia_semana, categoria), ADD CONSTRAINT fk_refeicoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE refeicoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_refeicoes_escola_dia (escola_id, dia_semana, categoria), ADD CONSTRAINT fk_refeicoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE ingredientes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE ingredientes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE ingredientes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_ingredientes_escola (escola_id, nome), ADD CONSTRAINT fk_ingredientes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE ingredientes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_ingredientes_escola (escola_id, nome), ADD CONSTRAINT fk_ingredientes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE ingredientes DROP INDEX uq_ingredientes_nome, ADD UNIQUE KEY uq_ingredientes_escola_nome (escola_id, nome);
 
 ALTER TABLE restricoes_alimentares ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE restricoes_alimentares SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE restricoes_alimentares MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_restricoes_escola (escola_id, nome), ADD CONSTRAINT fk_restricoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE restricoes_alimentares MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_restricoes_escola (escola_id, nome), ADD CONSTRAINT fk_restricoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE restricoes_alimentares DROP INDEX uq_restricoes_nome, ADD UNIQUE KEY uq_restricoes_escola_nome (escola_id, nome);
 
 ALTER TABLE ingrediente_restricoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE ingrediente_restricoes ir JOIN ingredientes i ON i.id = ir.ingrediente_id SET ir.escola_id = i.escola_id WHERE ir.escola_id IS NULL;
-ALTER TABLE ingrediente_restricoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_ir_escola (escola_id), ADD CONSTRAINT fk_ir_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE ingrediente_restricoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_ir_escola (escola_id), ADD CONSTRAINT fk_ir_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE refeicao_ingredientes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE refeicao_ingredientes ri JOIN refeicoes r ON r.id = ri.refeicao_id SET ri.escola_id = r.escola_id WHERE ri.escola_id IS NULL;
-ALTER TABLE refeicao_ingredientes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_ri_escola (escola_id), ADD CONSTRAINT fk_ri_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE refeicao_ingredientes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_ri_escola (escola_id), ADD CONSTRAINT fk_ri_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE usuario_restricoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE usuario_restricoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE usuario_restricoes DROP PRIMARY KEY, MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD PRIMARY KEY (escola_id, usuario_id, restricao_id), ADD KEY idx_ur_usuario_escola (usuario_id, escola_id), ADD CONSTRAINT fk_ur_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE usuario_restricoes DROP PRIMARY KEY, MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD PRIMARY KEY (escola_id, usuario_id, restricao_id), ADD KEY idx_ur_usuario_escola (usuario_id, escola_id), ADD CONSTRAINT fk_ur_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE recursos_reserva ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE recursos_reserva SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE recursos_reserva MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_recursos_escola_ativo (escola_id, ativo), ADD CONSTRAINT fk_recursos_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE recursos_reserva MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_recursos_escola_ativo (escola_id, ativo), ADD CONSTRAINT fk_recursos_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE recursos_reserva DROP INDEX uq_recursos_reserva_nome, ADD UNIQUE KEY uq_recursos_escola_nome (escola_id, nome);
 
 ALTER TABLE reservas ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE reservas SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE reservas MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_reservas_escola_periodo (escola_id, recurso_id, data_inicio, data_fim), ADD CONSTRAINT fk_reservas_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE reservas MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_reservas_escola_periodo (escola_id, recurso_id, data_inicio, data_fim), ADD CONSTRAINT fk_reservas_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE estoque_itens ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE estoque_itens SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE estoque_itens MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_estoque_escola_nome (escola_id, nome), ADD CONSTRAINT fk_estoque_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE estoque_itens MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_estoque_escola_nome (escola_id, nome), ADD CONSTRAINT fk_estoque_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE estoque_itens DROP INDEX uq_estoque_nome, ADD UNIQUE KEY uq_estoque_escola_nome (escola_id, nome);
 
 ALTER TABLE estoque_movimentos ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE estoque_movimentos em JOIN estoque_itens ei ON ei.id = em.item_id SET em.escola_id = ei.escola_id WHERE em.escola_id IS NULL;
-ALTER TABLE estoque_movimentos MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_estoque_mov_escola_data (escola_id, data_movimentacao), ADD CONSTRAINT fk_estoque_mov_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE estoque_movimentos MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_estoque_mov_escola_data (escola_id, data_movimentacao), ADD CONSTRAINT fk_estoque_mov_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE desperdicio_registros ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE desperdicio_registros SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE desperdicio_registros MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_desperdicio_escola_data (escola_id, data_ref), ADD CONSTRAINT fk_desperdicio_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE desperdicio_registros MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_desperdicio_escola_data (escola_id, data_ref), ADD CONSTRAINT fk_desperdicio_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE operacoes_importacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE operacoes_importacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE operacoes_importacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_operacoes_escola_status (escola_id, status, tipo), ADD CONSTRAINT fk_operacoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE operacoes_importacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_operacoes_escola_status (escola_id, status, tipo), ADD CONSTRAINT fk_operacoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE notificacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE notificacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE notificacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_notificacoes_escola_usuario (escola_id, usuario_id, criado_em), ADD CONSTRAINT fk_notificacoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE notificacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_notificacoes_escola_usuario (escola_id, usuario_id, criado_em), ADD CONSTRAINT fk_notificacoes_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 ALTER TABLE notificacoes DROP INDEX uq_notificacoes_usuario_evento, ADD UNIQUE KEY uq_notificacoes_escola_usuario_evento (escola_id, usuario_id, chave_evento);
 
 ALTER TABLE privacidade_solicitacoes ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE privacidade_solicitacoes SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE privacidade_solicitacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_priv_solic_escola_status (escola_id, status, criado_em), ADD CONSTRAINT fk_priv_solic_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE privacidade_solicitacoes MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_priv_solic_escola_status (escola_id, status, criado_em), ADD CONSTRAINT fk_priv_solic_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE privacidade_expurgos ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE privacidade_expurgos SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE privacidade_expurgos MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_priv_exp_escola_data (escola_id, criado_em), ADD CONSTRAINT fk_priv_exp_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE privacidade_expurgos MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_priv_exp_escola_data (escola_id, criado_em), ADD CONSTRAINT fk_priv_exp_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 ALTER TABLE outbox_eventos ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE outbox_eventos SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
-ALTER TABLE outbox_eventos MODIFY escola_id BIGINT UNSIGNED NOT NULL, ADD KEY idx_outbox_escola_status (escola_id, status, disponivel_em), ADD CONSTRAINT fk_outbox_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+ALTER TABLE outbox_eventos MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_outbox_escola_status (escola_id, status, disponivel_em), ADD CONSTRAINT fk_outbox_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
 
 -- Importações e configurações do cardápio/academia/desperdício da instalação antiga
 -- passam a ter cópias no namespace da escola inicial para a leitura gradual pelos serviços.

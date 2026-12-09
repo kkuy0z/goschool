@@ -497,8 +497,8 @@ async function enqueueOperationsImport(tipo, rows, usuarioId, escolaId) {
     return importacaoId;
   } catch (error) {
     await pool.execute(
-      "UPDATE operacoes_importacoes SET status='falhou',erros=?,concluido_em=NOW() WHERE id=?",
-      [JSON.stringify([{ erro: "Não foi possível confirmar o envio ao RabbitMQ." }]), importacaoId],
+      "UPDATE operacoes_importacoes SET status='falhou',erros=?,concluido_em=NOW() WHERE id=? AND escola_id=?",
+      [JSON.stringify([{ erro: "Não foi possível confirmar o envio ao RabbitMQ." }]), importacaoId, escolaId],
     );
     throw error;
   } finally {

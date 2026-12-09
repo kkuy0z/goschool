@@ -523,6 +523,18 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
         return res.status(409).json({ sucesso:false, erro:"Este usuário já possui vínculo cadastrado nesta escola." });
       }
       if (tipo === "aluno" && consentHash) {
+        const [otherMemberships] = await conn.execute(
+          "SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>? AND status IN ('ativo','suspenso') LIMIT 1 FOR UPDATE",
+          [userId,req.school.id],
+        );
+        if (otherMemberships.length) {
+          await conn.rollback();
+          return res.status(409).json({
+            sucesso:false,
+            codigo:"CONSENTIMENTO_GLOBAL_PROTEGIDO",
+            erro:"Esta conta já possui vínculo com outra escola. O consentimento e os dados do responsável são globais nesta versão e não podem ser substituídos por uma escola. Envie um convite para o usuário ou solicite revisão da plataforma.",
+          });
+        }
         await conn.execute(
           "UPDATE usuarios SET consentimento_responsavel=1,consentimento_em=NOW(),responsavel_nome=?,responsavel_vinculo=?,consentimento_hash=? WHERE id=?",
           [guardianName,guardianRelation,consentHash,userId],

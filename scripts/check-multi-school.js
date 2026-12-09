@@ -17,6 +17,7 @@ const mealsOutbox = read("services/meals-service/src/infrastructure/messaging/ou
 const eventsOutbox = read("services/events-service/src/outbox.js");
 
 const migrationV3 = read("database/mysql/migration-multi-escolas-v3.sql");
+const migrationV1 = read("database/mysql/migration-multi-escolas-v1.sql");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
 const gateway = read("services/gateway/src/server.js");
@@ -82,6 +83,7 @@ assert.match(e2e, /consultar estoque da segunda escola/);
 assert.match(migrationV3, /academico_registros ADD COLUMN aluno_id/);
 assert.match(migrationV3, /REFERENCES escola_usuarios\(escola_id,usuario_id\)/);
 assert.match(migrationV3, /HAVING COUNT\(\*\)=1/);
+assert.match(migrationV1, /information_schema\.COLUMNS[\s\S]+COLUMN_NAME=\x27turma_id\x27/);
 
 assert.match(migrationV2, /information_schema\.columns[\s\S]+column_name = 'turma_id'/);
 assert.match(migrationV2, /CREATE TABLE IF NOT EXISTS escola_usuario_turmas/);

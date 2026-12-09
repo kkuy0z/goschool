@@ -756,12 +756,13 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
   )
     return res.status(400).json({ sucesso: false, erro: "Valor inválido." });
   try {
-    const [studentRows] = await pool.execute("SELECT nome FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",[alunoId]);
+    const [studentRows] = await pool.execute("SELECT u.nome FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.papel='aluno' AND eu.status='ativo' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId]);
     if (!studentRows.length) return res.status(400).json({sucesso:false,erro:"O aluno selecionado não existe ou está inativo."});
     const nome = studentRows[0].nome;
     const [r] = await pool.execute(
-      "INSERT INTO academico_registros(nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO academico_registros(escola_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
       [
+        req.school.id,
         nome,
         disciplina,
         categoria,

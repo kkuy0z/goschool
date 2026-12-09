@@ -254,7 +254,8 @@ async function autenticarCardapio(req, res, next) {
         process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
       return res.status(503).json({ sucesso: false, codigo: "MODULOS_AINDA_NAO_MULTI_TENANT", erro: "O cardápio desta escola ainda não foi liberado." });
     }
-    req.cardapioUser = { id: Number(user.id), tipo: user.tipo, papel: user.papel };
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
+    req.cardapioUser = { id:Number(user.id), tipo:roleMap[user.papel] || user.tipo, papel:user.papel };
     req.school = { id: Number(user.escola_id), slug: user.slug };
     return next();
   } catch (error) {

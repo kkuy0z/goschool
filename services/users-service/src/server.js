@@ -723,6 +723,446 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
   }
 });
 
+
+const ACTIVE_SCHOOL_COOKIE = "goschool_active_school";
+
+function slugifySchoolName(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 90);
+}
+
+function signActiveSchool(userId, schoolId) {
+  return jwt.sign(
+    { sub: String(userId), escolaId: Number(schoolId) },
+    JWT_SECRET,
+    { expiresIn: "8h", issuer: "goschool-school-context" },
+  );
+}
+
+async function requireSession(req, res, next) {
+  try {
+    if (!JWT_SECRET) return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer: "goschool-auth" });
+    const [rows] = await pool.execute(
+      "SELECT id, nome, email, tipo, ativo, turma_id FROM usuarios WHERE id=? LIMIT 1",
+      [claims.sub],
+    );
+    if (!rows[0] || !rows[0].ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
+    req.auth = claims;
+    req.currentUser = rows[0];
+    return next();
+  } catch {
+    return res.status(401).json({ sucesso: false, erro: "Faça login novamente." });
+  }
+}
+
+async function loadActiveSchool(req) {
+  const token = req.cookies[ACTIVE_SCHOOL_COOKIE] || "";
+  const claims = jwt.verify(token, JWT_SECRET, { issuer: "goschool-school-context" });
+  if (String(claims.sub) !== String(req.auth.sub)) throw new Error("SCHOOL_CONTEXT_INVALID");
+  const [rows] = await pool.execute(
+    "SELECT e.id, e.nome, e.slug, e.status AS escola_status, eu.papel, eu.status AS vinculo_status, " +
+    "l.status AS licenca_status, l.fim_em " +
+    "FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+    "LEFT JOIN licencas_escola l ON l.escola_id=e.id AND l.status IN ('avaliacao','ativa') " +
+    "AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) " +
+    "WHERE eu.usuario_id=? AND eu.escola_id=? AND eu.status='ativo' AND e.status='ativa' " +
+    "ORDER BY l.id DESC LIMIT 1",
+    [req.auth.sub, Number(claims.escolaId)],
+  );
+  if (!rows[0] || !rows[0].licenca_status) throw new Error("SCHOOL_ACCESS_DENIED");
+  return rows[0];
+}
+
+async function requireActiveSchool(req, res, next) {
+  try {
+    req.school = await loadActiveSchool(req);
+    return next();
+  } catch (error) {
+    const status = error.message === "SCHOOL_CONTEXT_INVALID" ? 403 : 403;
+    return res.status(status).json({
+      sucesso: false,
+      codigo: error.message === "SCHOOL_CONTEXT_INVALID" ? "CONTEXTO_ESCOLA_INVALIDO" : "ESCOLA_NAO_SELECIONADA_OU_SEM_ACESSO",
+      erro: "Selecione uma escola ativa à qual sua conta esteja vinculada.",
+    });
+  }
+}
+
+async function requireSchoolAdmin(req, res, next) {
+  return requireActiveSchool(req, res, async () => {
+    if (!["admin_escolar"].includes(req.school.papel)) {
+      return res.status(403).json({ sucesso: false, erro: "Apenas a administração desta escola pode executar esta ação." });
+    }
+    return next();
+  });
+}
+
+async function requirePlatformAdmin(req, res, next) {
+  return requireSession(req, res, async () => {
+    try {
+      const [rows] = await pool.execute(
+        "SELECT 1 FROM administradores_plataforma WHERE usuario_id=? AND ativo=1 LIMIT 1",
+        [req.auth.sub],
+      );
+      if (!rows.length) return res.status(403).json({ sucesso: false, erro: "Ação exclusiva da administração geral da plataforma." });
+      return next();
+    } catch (error) {
+      console.error("[plataforma] autorização:", error.message);
+      return res.status(503).json({ sucesso: false, erro: "Estrutura institucional ainda não foi migrada." });
+    }
+  });
+}
+
+app.get("/api/escolas/csrf", (_req, res) => {
+  const token = crypto.randomBytes(32).toString("hex");
+  res.cookie("goschool_csrf", token, {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 8 * 60 * 60 * 1000,
+  });
+  return res.json({ sucesso: true, csrfToken: token });
+});
+
+app.post("/api/escolas/solicitacoes", async (req, res) => {
+  const nomeEscola = String(req.body?.nome_escola || "").trim();
+  const municipio = String(req.body?.municipio || "").trim();
+  const uf = String(req.body?.uf || "").trim().toUpperCase();
+  const nomeSolicitante = String(req.body?.nome_solicitante || "").trim();
+  const email = String(req.body?.email_solicitante || "").trim().toLowerCase();
+  const codigoInep = String(req.body?.codigo_inep || "").trim() || null;
+  const telefone = String(req.body?.telefone || "").trim() || null;
+  const justificativa = String(req.body?.justificativa || "").trim() || null;
+  if (nomeEscola.length < 3 || nomeEscola.length > 180 ||
+      municipio.length < 2 || municipio.length > 120 ||
+      !/^[A-Z]{2}$/.test(uf) ||
+      nomeSolicitante.length < 2 || nomeSolicitante.length > 160 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      (codigoInep && !/^\d{8}$/.test(codigoInep)) ||
+      (telefone && telefone.length > 30) ||
+      (justificativa && justificativa.length > 1000)) {
+    return res.status(400).json({ sucesso: false, erro: "Confira os dados da escola e do responsável pelo pedido." });
+  }
+  try {
+    const [existing] = await pool.execute(
+      "SELECT id FROM solicitacoes_escolas WHERE LOWER(email_solicitante)=? AND status='pendente' LIMIT 1",
+      [email],
+    );
+    if (existing.length) return res.status(409).json({ sucesso: false, erro: "Já existe uma solicitação pendente para este e-mail." });
+    const [created] = await pool.execute(
+      "INSERT INTO solicitacoes_escolas(nome_escola,codigo_inep,municipio,uf,nome_solicitante,email_solicitante,telefone,justificativa) VALUES(?,?,?,?,?,?,?,?)",
+      [nomeEscola,codigoInep,municipio,uf,nomeSolicitante,email,telefone,justificativa],
+    );
+    return res.status(201).json({
+      sucesso: true,
+      solicitacao_id: Number(created.insertId),
+      mensagem: "Solicitação recebida. A ativação depende da análise da administração da plataforma.",
+    });
+  } catch (error) {
+    console.error("[escolas] solicitação:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível registrar a solicitação." });
+  }
+});
+
+app.get("/api/escolas/minhas", requireSession, async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT e.id,e.nome,e.slug,e.status,eu.papel,eu.status AS vinculo_status," +
+      "EXISTS(SELECT 1 FROM licencas_escola l WHERE l.escola_id=e.id AND l.status IN ('avaliacao','ativa') AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())) AS licenca_valida " +
+      "FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+      "WHERE eu.usuario_id=? AND eu.status='ativo' ORDER BY e.nome",
+      [req.auth.sub],
+    );
+    return res.json({
+      sucesso: true,
+      escolas: rows.map((row) => ({ ...row, id: Number(row.id), licenca_valida: Boolean(row.licenca_valida) })),
+    });
+  } catch (error) {
+    console.error("[escolas] vínculos:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Estrutura multi-escolas indisponível. Aplique a migração institucional no banco de testes." });
+  }
+});
+
+app.post("/api/escolas/ativa", requireSession, async (req, res) => {
+  const escolaId = Number(req.body?.escola_id);
+  if (!Number.isSafeInteger(escolaId) || escolaId <= 0) {
+    return res.status(400).json({ sucesso: false, erro: "Selecione uma escola válida." });
+  }
+  try {
+    const [rows] = await pool.execute(
+      "SELECT e.id,e.nome,e.slug,eu.papel,l.status AS licenca_status " +
+      "FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+      "JOIN licencas_escola l ON l.escola_id=e.id " +
+      "WHERE eu.usuario_id=? AND eu.escola_id=? AND eu.status='ativo' AND e.status='ativa' " +
+      "AND l.status IN ('avaliacao','ativa') AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) " +
+      "ORDER BY l.id DESC LIMIT 1",
+      [req.auth.sub, escolaId],
+    );
+    if (!rows.length) return res.status(403).json({ sucesso: false, erro: "Sua conta não possui vínculo ativo e licença válida nesta escola." });
+    res.cookie(ACTIVE_SCHOOL_COOKIE, signActiveSchool(req.auth.sub, escolaId), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 8 * 60 * 60 * 1000,
+    });
+    return res.json({ sucesso: true, escola: { id: Number(rows[0].id), nome: rows[0].nome, slug: rows[0].slug, papel: rows[0].papel } });
+  } catch (error) {
+    console.error("[escolas] seleção:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível selecionar a escola. Verifique a migração institucional." });
+  }
+});
+
+app.get("/api/escolas/ativa", requireSession, async (req, res) => {
+  try {
+    const school = await loadActiveSchool(req);
+    return res.json({ sucesso: true, escola: { id: Number(school.id), nome: school.nome, slug: school.slug, papel: school.papel } });
+  } catch {
+    return res.status(404).json({ sucesso: false, escola: null, mensagem: "Nenhuma escola ativa selecionada." });
+  }
+});
+
+app.post("/api/escolas/convites/aceitar", requireSession, async (req, res) => {
+  const token = String(req.body?.token || "").trim();
+  if (token.length < 32 || token.length > 256) return res.status(400).json({ sucesso: false, erro: "Convite inválido." });
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [invites] = await conn.execute(
+      "SELECT id,escola_id,email_destino,papel,identificador_vinculo,status,expira_em FROM escola_convites WHERE token_hash=? FOR UPDATE",
+      [tokenHash],
+    );
+    const invite = invites[0];
+    if (!invite || invite.status !== "pendente" || new Date(invite.expira_em).getTime() <= Date.now()) {
+      await conn.rollback();
+      return res.status(410).json({ sucesso: false, erro: "Este convite é inválido, expirou ou já foi utilizado." });
+    }
+    if (String(invite.email_destino).toLowerCase() !== String(req.currentUser.email).toLowerCase()) {
+      await conn.rollback();
+      return res.status(403).json({ sucesso: false, erro: "Entre com a conta Google correspondente ao e-mail do convite." });
+    }
+    const expectedType = invite.papel === "aluno" ? "aluno" : invite.papel === "professor" ? "professor" : null;
+    if (expectedType && req.currentUser.tipo !== expectedType) {
+      await conn.rollback();
+      return res.status(403).json({ sucesso: false, erro: "O perfil desta conta não corresponde ao papel do convite." });
+    }
+    await conn.execute(
+      "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,identificador_vinculo,validado_em,aprovado_em) " +
+      "VALUES(?,?,?,'ativo','convite',?,NOW(),NOW()) " +
+      "ON DUPLICATE KEY UPDATE papel=VALUES(papel),status='ativo',origem='convite',identificador_vinculo=VALUES(identificador_vinculo),validado_em=NOW()",
+      [invite.escola_id,req.currentUser.id,invite.papel,invite.identificador_vinculo],
+    );
+    await conn.execute("UPDATE escola_convites SET status='aceito',aceito_por=?,aceito_em=NOW() WHERE id=?", [req.currentUser.id,invite.id]);
+    await conn.commit();
+    return res.json({ sucesso: true, escola_id: Number(invite.escola_id), papel: invite.papel, mensagem: "Vínculo institucional ativado." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[escolas] aceitar convite:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível aceitar o convite." });
+  } finally {
+    conn.release();
+  }
+});
+
+app.post("/api/admin/escolas/convites", requireSchoolAdmin, async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const papel = String(req.body?.papel || "").trim();
+  const identificador = String(req.body?.identificador_vinculo || "").trim() || null;
+  const validadeDias = Number(req.body?.validade_dias || 7);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      !["professor","aluno","servidor"].includes(papel) ||
+      (identificador && identificador.length > 80) ||
+      !Number.isInteger(validadeDias) || validadeDias < 1 || validadeDias > 30) {
+    return res.status(400).json({ sucesso: false, erro: "Informe e-mail, papel e validade do convite corretamente." });
+  }
+  try {
+    const [users] = await pool.execute("SELECT id FROM usuarios WHERE LOWER(email)=? AND ativo=1 LIMIT 1", [email]);
+    if (!users.length) return res.status(404).json({ sucesso: false, erro: "Cadastre ou importe o usuário antes de enviar o convite. A matrícula não substitui a validação da identidade." });
+    const token = crypto.randomBytes(32).toString("base64url");
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    await pool.execute(
+      "INSERT INTO escola_convites(escola_id,email_destino,papel,identificador_vinculo,token_hash,criado_por,expira_em) VALUES(?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? DAY))",
+      [req.school.id,email,papel,identificador,tokenHash,req.auth.sub,validadeDias],
+    );
+    return res.status(201).json({
+      sucesso: true,
+      convite: { email, papel, validade_dias: validadeDias, token },
+      mensagem: "Convite criado. O token é exibido uma única vez; encaminhe-o ao destinatário por canal institucional seguro.",
+    });
+  } catch (error) {
+    console.error("[escolas] criar convite:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível criar o convite." });
+  }
+});
+
+app.get("/api/admin/escolas/turnos", requireActiveSchool, async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,nome,hora_inicio,hora_fim,ativo FROM escola_turnos WHERE escola_id=? ORDER BY FIELD(nome,'manha','tarde','noite','integral')",
+      [req.school.id],
+    );
+    return res.json({ sucesso: true, turnos: rows });
+  } catch (error) {
+    console.error("[escolas] turnos:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível consultar os turnos." });
+  }
+});
+
+app.put("/api/admin/escolas/turnos/:nome", requireSchoolAdmin, async (req, res) => {
+  const nome = String(req.params.nome || "");
+  const inicio = String(req.body?.hora_inicio || "");
+  const fim = String(req.body?.hora_fim || "");
+  if (!["manha","tarde","noite","integral"].includes(nome) ||
+      !/^\d{2}:\d{2}(:\d{2})?$/.test(inicio) ||
+      !/^\d{2}:\d{2}(:\d{2})?$/.test(fim) || inicio >= fim) {
+    return res.status(400).json({ sucesso: false, erro: "Informe um turno e horários válidos." });
+  }
+  try {
+    const [result] = await pool.execute(
+      "UPDATE escola_turnos SET hora_inicio=?,hora_fim=? WHERE escola_id=? AND nome=?",
+      [inicio.length === 5 ? inicio + ":00" : inicio,fim.length === 5 ? fim + ":00" : fim,req.school.id,nome],
+    );
+    if (!result.affectedRows) return res.status(404).json({ sucesso: false, erro: "Turno não encontrado." });
+    return res.json({ sucesso: true, mensagem: "Horário do turno atualizado." });
+  } catch (error) {
+    console.error("[escolas] atualizar turno:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível atualizar o turno." });
+  }
+});
+
+app.get("/api/admin/escolas/espacos", requireActiveSchool, async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT id,nome,tipo,localizacao,capacidade,ativo FROM escola_espacos WHERE escola_id=? ORDER BY nome",
+      [req.school.id],
+    );
+    return res.json({ sucesso: true, espacos: rows });
+  } catch (error) {
+    console.error("[escolas] espaços:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível consultar os espaços." });
+  }
+});
+
+app.post("/api/admin/escolas/espacos", requireSchoolAdmin, async (req, res) => {
+  const nome = String(req.body?.nome || "").trim();
+  const tipo = String(req.body?.tipo || "sala").trim();
+  const localizacao = String(req.body?.localizacao || "").trim() || null;
+  const capacidade = req.body?.capacidade == null || req.body.capacidade === "" ? null : Number(req.body.capacidade);
+  if (nome.length < 2 || nome.length > 160 || tipo.length < 2 || tipo.length > 80 ||
+      (localizacao && localizacao.length > 180) ||
+      (capacidade !== null && (!Number.isInteger(capacidade) || capacidade < 1 || capacidade > 10000))) {
+    return res.status(400).json({ sucesso: false, erro: "Informe os dados do espaço corretamente." });
+  }
+  try {
+    const [created] = await pool.execute(
+      "INSERT INTO escola_espacos(escola_id,nome,tipo,localizacao,capacidade,criado_por) VALUES(?,?,?,?,?,?)",
+      [req.school.id,nome,tipo,localizacao,capacidade,req.auth.sub],
+    );
+    return res.status(201).json({ sucesso: true, id: Number(created.insertId), mensagem: "Espaço cadastrado." });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ sucesso: false, erro: "Já existe um espaço com esse nome nesta escola." });
+    console.error("[escolas] cadastrar espaço:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível cadastrar o espaço." });
+  }
+});
+
+app.get("/api/escolas/grade", requireActiveSchool, async (req, res) => {
+  try {
+    let sql = "SELECT g.id,g.turma_id,t.nome AS turma,g.professor_id,u.nome AS professor,g.espaco_id,e.nome AS espaco,g.disciplina,g.dia_semana,g.horario_inicio,g.horario_fim,g.vigencia_inicio,g.vigencia_fim FROM grade_horarios g JOIN turmas t ON t.id=g.turma_id JOIN usuarios u ON u.id=g.professor_id LEFT JOIN escola_espacos e ON e.id=g.espaco_id AND e.escola_id=g.escola_id WHERE g.escola_id=? AND g.ativo=1";
+    const params = [req.school.id];
+    if (req.school.papel === "professor") {
+      sql += " AND g.professor_id=?";
+      params.push(req.auth.sub);
+    } else if (req.school.papel === "aluno" && req.currentUser.turma_id) {
+      sql += " AND g.turma_id=?";
+      params.push(req.currentUser.turma_id);
+    }
+    sql += " ORDER BY FIELD(g.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'),g.horario_inicio";
+    const [rows] = await pool.execute(sql, params);
+    return res.json({ sucesso: true, grade: rows });
+  } catch (error) {
+    console.error("[escolas] grade:", error.message);
+    return res.status(503).json({ sucesso: false, erro: "Não foi possível consultar a grade horária." });
+  }
+});
+
+app.post("/api/admin/escolas/grade", requireSchoolAdmin, async (req, res) => {
+  const turmaId = Number(req.body?.turma_id);
+  const professorId = Number(req.body?.professor_id);
+  const espacoId = req.body?.espaco_id == null || req.body.espaco_id === "" ? null : Number(req.body.espaco_id);
+  const disciplina = String(req.body?.disciplina || "").trim();
+  const dia = String(req.body?.dia_semana || "");
+  const inicio = String(req.body?.horario_inicio || "");
+  const fim = String(req.body?.horario_fim || "");
+  const vigenciaInicio = String(req.body?.vigencia_inicio || new Date().toISOString().slice(0,10));
+  const vigenciaFim = req.body?.vigencia_fim ? String(req.body.vigencia_fim) : null;
+  if (!Number.isSafeInteger(turmaId) || turmaId <= 0 ||
+      !Number.isSafeInteger(professorId) || professorId <= 0 ||
+      (espacoId !== null && (!Number.isSafeInteger(espacoId) || espacoId <= 0)) ||
+      disciplina.length < 2 || disciplina.length > 100 ||
+      !["segunda","terca","quarta","quinta","sexta","sabado"].includes(dia) ||
+      !/^\d{2}:\d{2}(:\d{2})?$/.test(inicio) || !/^\d{2}:\d{2}(:\d{2})?$/.test(fim) || inicio >= fim ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(vigenciaInicio) ||
+      (vigenciaFim && (!/^\d{4}-\d{2}-\d{2}$/.test(vigenciaFim) || vigenciaFim < vigenciaInicio))) {
+    return res.status(400).json({ sucesso: false, erro: "Confira turma, professor, disciplina, dia, horário e vigência." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [classes] = await conn.execute("SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 FOR UPDATE", [turmaId,req.school.id]);
+    const [teachers] = await conn.execute(
+      "SELECT eu.usuario_id FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.papel='professor' AND eu.status='ativo' AND u.ativo=1 FOR UPDATE",
+      [req.school.id,professorId],
+    );
+    if (!classes.length || !teachers.length) {
+      await conn.rollback();
+      return res.status(400).json({ sucesso: false, erro: "A turma ou o professor não pertence a esta escola." });
+    }
+    if (espacoId !== null) {
+      const [spaces] = await conn.execute("SELECT id FROM escola_espacos WHERE id=? AND escola_id=? AND ativo=1 FOR UPDATE", [espacoId,req.school.id]);
+      if (!spaces.length) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso: false, erro: "O espaço não pertence a esta escola ou está inativo." });
+      }
+    }
+    const [conflicts] = await conn.execute(
+      "SELECT id FROM grade_horarios WHERE escola_id=? AND ativo=1 AND dia_semana=? " +
+      "AND (vigencia_fim IS NULL OR vigencia_fim>=?) AND (? IS NULL OR vigencia_inicio<=?) " +
+      "AND horario_inicio<? AND horario_fim>? " +
+      "AND (turma_id=? OR professor_id=? OR (? IS NOT NULL AND espaco_id=?)) LIMIT 1 FOR UPDATE",
+      [req.school.id,dia,vigenciaInicio,vigenciaFim,vigenciaFim,fim,inicio,turmaId,professorId,espacoId,espacoId],
+    );
+    if (conflicts.length) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso: false, erro: "Conflito de horário: turma, professor ou espaço já possui aula nesse intervalo." });
+    }
+    const [created] = await conn.execute(
+      "INSERT INTO grade_horarios(escola_id,turma_id,professor_id,espaco_id,disciplina,dia_semana,horario_inicio,horario_fim,vigencia_inicio,vigencia_fim,criado_por) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+      [req.school.id,turmaId,professorId,espacoId,disciplina,dia,inicio.length===5?inicio+":00":inicio,fim.length===5?fim+":00":fim,vigenciaInicio,vigenciaFim,req.auth.sub],
+    );
+    await conn.execute(
+      "INSERT INTO escola_auditoria(escola_id,usuario_id,acao,entidade,entidade_id) VALUES(?,?,?,?,?)",
+      [req.school.id,req.auth.sub,"grade.criada","grade_horarios",String(created.insertId)],
+    );
+    await conn.commit();
+    return res.status(201).json({ sucesso: true, id: Number(created.insertId), mensagem: "Aula adicionada à grade." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[escolas] cadastrar grade:", error.message);
+    return res.status(500).json({ sucesso: false, erro: "Não foi possível cadastrar a aula." });
+  } finally {
+    conn.release();
+  }
+});
+
+
 if (require.main === module) {
   const server = app.listen(PORT, "0.0.0.0", () => console.log(`Users Service listening on :${PORT}`));
   async function shutdown() { server.close(async () => { await pool.end(); process.exit(0); }); }

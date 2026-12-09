@@ -364,6 +364,65 @@ async function testAuthAndUsers() {
     "A grade deve rejeitar professor sem vínculo na escola ativa.",
   );
 
+  // Integridade referencial no banco: uma escola não pode referenciar aluno,
+  // recurso, ingrediente ou item de estoque pertencente a outro tenant.
+  const [school2Resource] = await db.execute(
+    "SELECT id FROM recursos_reserva WHERE escola_id=? AND nome='Informática' LIMIT 1",
+    [escola2Id],
+  );
+  assert.equal(school2Resource.length,1,"Fixture deve ter recurso de reserva na escola 2");
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO reservas(escola_id,recurso_id,usuario_id,titulo,data_inicio,data_fim,status) VALUES(?,?,?,?,DATE_ADD(NOW(),INTERVAL 3 DAY),DATE_ADD(NOW(),INTERVAL 3 DAY) + INTERVAL 1 HOUR,'CONFIRMADA')",
+      [escola2Id,school2Resource[0].id,student.id,"Reserva cross-tenant E2E"],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Reservas devem rejeitar usuário sem vínculo na escola da reserva.",
+  );
+
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO academico_avaliacoes(escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo) VALUES(?,?,?,'Teste','Cross tenant',8,10,1,'1º Bimestre',?)",
+      [escola2Id,student.id,teacher.id,new Date().getFullYear()],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Avaliações devem rejeitar aluno sem vínculo na escola ativa.",
+  );
+
+  const crossToken = "ci-e2e-cross-" + Date.now();
+  const [crossIngredient] = await db.execute(
+    "INSERT INTO ingredientes(escola_id,nome) VALUES(1,?)",
+    [crossToken],
+  );
+  const [crossMeal] = await db.execute(
+    "INSERT INTO refeicoes(escola_id,nome,categoria,criado_por) VALUES(?,?,'almoco',?)",
+    [escola2Id,crossToken,teacher.id],
+  );
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO refeicao_ingredientes(escola_id,refeicao_id,ingrediente_id) VALUES(?,?,?)",
+      [escola2Id,crossMeal.insertId,crossIngredient.insertId],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Receitas devem rejeitar ingredientes pertencentes a outra escola.",
+  );
+  await db.execute("DELETE FROM refeicoes WHERE escola_id=? AND id=?",[escola2Id,crossMeal.insertId]);
+  await db.execute("DELETE FROM ingredientes WHERE escola_id=1 AND id=?",[crossIngredient.insertId]);
+
+  const [crossStockItem] = await db.execute(
+    "INSERT INTO estoque_itens(escola_id,nome,categoria) VALUES(1,?,'outros')",
+    [crossToken],
+  );
+  await assert.rejects(
+    db.execute(
+      "INSERT INTO estoque_movimentos(escola_id,item_id,tipo,quantidade,criado_por,data_movimentacao) VALUES(?,?,'entrada',1,?,NOW())",
+      [escola2Id,crossStockItem.insertId,teacher.id],
+    ),
+    (error) => error.code === "ER_NO_REFERENCED_ROW_2",
+    "Movimentos de estoque devem rejeitar item pertencente a outra escola.",
+  );
+  await db.execute("DELETE FROM estoque_itens WHERE escola_id=1 AND id=?",[crossStockItem.insertId]);
+
   const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,teacher,undefined,escola2Id);
   expectStatus(crossSchoolClass,404,"Multi-escolas: bloquear acesso à turma de outra escola");
 

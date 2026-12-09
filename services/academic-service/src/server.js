@@ -840,24 +840,13 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
       .json({ sucesso: false, erro: "Falha ao registrar informação." });
   }
 });
-app.get("/api/academico/meus-dados", async (req, res) => {
+app.get("/api/academico/meus-dados", requireSessionUser, async (req, res) => {
   try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
-    const [u] = await pool.execute(
-      "SELECT nome,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    if (!u[0] || !u[0].ativo || u[0].tipo !== "aluno")
-      return res
-        .status(403)
-        .json({ sucesso: false, erro: "Área exclusiva do aluno." });
+    const aluno=req.sessionUser;
+    if (aluno.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
     const [rows] = await pool.execute(
-      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE LOWER(TRIM(nome_aluno))=LOWER(TRIM(?)) ORDER BY data_registro DESC,id DESC",
-      [u[0].nome],
+      "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE escola_id=? AND LOWER(TRIM(nome_aluno))=LOWER(TRIM(?)) ORDER BY data_registro DESC,id DESC",
+      [req.school.id,aluno.nome],
     );
     res.json({ sucesso: true, registros: rows });
   } catch {
@@ -870,33 +859,11 @@ app.get("/api/academico/meus-dados", async (req, res) => {
 /* Gerenciamento de turmas */
 /* Dados do painel do professor: consultas reais do banco, sem depender de rotas antigas de reservas de refeição. */
 async function requireDashboardUser(req, res, next) {
-  try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [rows] = await pool.execute(
-      "SELECT id, tipo, ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const user = rows[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (!["professor", "adm"].includes(user.tipo))
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Acesso exclusivo de professor e administração.",
-      });
-    req.dashboardUser = user;
+  return requireSessionUser(req,res,() => {
+    if (!["professor","adm"].includes(req.sessionUser.tipo)) return res.status(403).json({sucesso:false,erro:"Acesso exclusivo de professor e administração escolar."});
+    req.dashboardUser=req.sessionUser;
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login para acessar o painel." });
-  }
+  });
 }
 
 app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
@@ -951,34 +918,17 @@ app.get("/api/professor/dashboard", requireDashboardUser, async (req, res) => {
 });
 
 /* Restrições alimentares cadastradas pelo próprio aluno. */
-app.get("/api/usuario/alergias", async (req, res) => {
+app.get("/api/usuario/alergias", requireSessionUser, async (req, res) => {
   try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [users] = await pool.execute(
-      "SELECT id, tipo, ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const user = users[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (user.tipo !== "aluno")
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Consulta disponível apenas para alunos.",
-      });
+    const user=req.sessionUser;
+    if (user.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Consulta disponível apenas para alunos."});
     const [rows] = await pool.execute(
       `SELECT r.nome, ur.observacao
        FROM usuario_restricoes ur
-       INNER JOIN restricoes_alimentares r ON r.id=ur.restricao_id
-       WHERE ur.usuario_id=? AND r.ativo=1
+       INNER JOIN restricoes_alimentares r ON r.id=ur.restricao_id AND r.escola_id=ur.escola_id
+       WHERE ur.escola_id=? AND ur.usuario_id=? AND r.ativo=1
        ORDER BY r.nome`,
-      [user.id],
+      [req.school.id,user.id],
     );
     return res.json({
       sucesso: true,

@@ -107,6 +107,7 @@ assert.match(users, /INSERT INTO escola_configuracoes\(escola_id,modulo,configur
 
 assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,turma_id\)/);
 assert.match(users, /O acesso do aluno depende do consentimento/);
+assert.match(users, /convite de aluno só pode ser aceito/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /UPDATE escola_usuarios SET status='encerrado'/);
 assert.doesNotMatch(users, /usuarios\.turma_id|UPDATE usuarios SET turma_id/,

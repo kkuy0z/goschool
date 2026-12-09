@@ -95,6 +95,9 @@ for (const route of [
 
 assert.match(users, /goschool_active_school/);
 assert.match(users, /INSERT INTO turmas \(escola_id,/);
+assert.match(users, /INSERT INTO recursos_reserva\(escola_id,/);
+assert.match(users, /INSERT INTO escola_configuracoes\(escola_id,modulo,configuracao\)/);
+
 assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,turma_id\)/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /UPDATE escola_usuarios SET status='encerrado'/);

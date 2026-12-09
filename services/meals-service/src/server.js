@@ -840,10 +840,12 @@ app.get(
         peixes: ["peixe", "peixes"],
       };
       const [ingredientsToRepair] = await pool.execute(
-        "SELECT id,nome FROM ingredientes WHERE ativo=1",
+        "SELECT id,nome FROM ingredientes WHERE escola_id=? AND ativo=1",
+        [req.school.id],
       );
       const [activeRestrictions] = await pool.execute(
-        "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+        "SELECT id,nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1",
+        [req.school.id],
       );
       for (const ingredient of ingredientsToRepair) {
         const ingredientName = normalizarIngrediente(ingredient.nome);
@@ -856,15 +858,16 @@ app.get(
           });
           if (matchingRestriction) {
             await pool.execute(
-              "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-              [ingredient.id, matchingRestriction.id],
+              "INSERT IGNORE INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+              [req.school.id, ingredient.id, matchingRestriction.id],
             );
           }
         }
       }
 
       const [rows] = await pool.execute(
-        "SELECT i.id,i.nome,i.ativo,ra.id AS restricao_id,ra.nome AS restricao_nome FROM ingredientes i LEFT JOIN ingrediente_restricoes ir ON ir.ingrediente_id=i.id LEFT JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 ORDER BY i.nome,ra.nome",
+        "SELECT i.id,i.nome,i.ativo,ra.id AS restricao_id,ra.nome AS restricao_nome FROM ingredientes i LEFT JOIN ingrediente_restricoes ir ON ir.ingrediente_id=i.id AND ir.escola_id=i.escola_id LEFT JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.escola_id=ir.escola_id AND ra.ativo=1 WHERE i.escola_id=? ORDER BY i.nome,ra.nome",
+        [req.school.id],
       );
       const grouped = new Map();
       for (const row of rows) {
@@ -941,13 +944,14 @@ app.post(
     try {
       await conn.beginTransaction();
       const [insert] = await conn.execute(
-        "INSERT INTO ingredientes(nome) VALUES(?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
-        [nome],
+        "INSERT INTO ingredientes(escola_id,nome) VALUES(?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
+        [req.school.id, nome],
       );
 
       // Consulta o cadastro real, incluindo todas as restrições personalizadas.
       const [restricoesCadastradas] = await conn.execute(
-        "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+        "SELECT id,nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1",
+        [req.school.id],
       );
       const associadas = new Map();
 
@@ -969,8 +973,8 @@ app.post(
 
         if (correspondenciaDireta || correspondenciaPorAlias) {
           await conn.execute(
-            "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-            [insert.insertId, restricao.id],
+            "INSERT IGNORE INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+            [req.school.id, insert.insertId, restricao.id],
           );
           associadas.set(Number(restricao.id), restricao.nome);
         }
@@ -993,12 +997,12 @@ app.post(
 
         const nomeRestricao = nomesPadrao[categoria];
         const [created] = await conn.execute(
-          "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
-          [nomeRestricao, "Alergênico identificado automaticamente no cadastro do ingrediente."],
+          "INSERT INTO restricoes_alimentares(escola_id,nome,descricao) VALUES(?,?,?)",
+          [req.school.id, nomeRestricao, "Alergênico identificado automaticamente no cadastro do ingrediente."],
         );
         await conn.execute(
-          "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-          [insert.insertId, created.insertId],
+          "INSERT IGNORE INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+          [req.school.id, insert.insertId, created.insertId],
         );
         associadas.set(Number(created.insertId), nomeRestricao);
       }

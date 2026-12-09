@@ -232,12 +232,29 @@ async function main() {
       "fk_grade_escola_espaco",
       "fk_grade_escola_criador",
     ];
+    const requiredTenantConstraints = [
+      "fk_aa_escola_aluno","fk_aa_escola_professor",
+      "fk_af_escola_aluno","fk_af_escola_professor",
+      "fk_avisos_escola_professor","fk_avisos_escola_turma","fk_avisos_escola_aluno",
+      "fk_an_escola_aluno","fk_ar_escola_aluno","fk_ar_escola_professor",
+      "fk_atp_escola_turma","fk_atp_escola_professor",
+      "fk_da_escola_aluno","fk_da_escola_professor","fk_act_escola_turma",
+      "fk_reservas_escola_recurso","fk_reservas_escola_usuario",
+      "fk_ir_escola_ingrediente","fk_ir_escola_restricao",
+      "fk_ri_escola_refeicao","fk_ri_escola_ingrediente",
+      "fk_ur_escola_usuario","fk_ur_escola_restricao",
+      "fk_em_escola_item","fk_notificacoes_escola_usuario",
+      "fk_acad_registros_escola_aluno",
+    ];
     const [gradeConstraints] = await connection.execute(
       "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='grade_horarios'",
     );
     const gradeConstraintNames = new Set(gradeConstraints.map((row) => row.CONSTRAINT_NAME));
     for (const constraint of requiredGradeConstraints) {
       if (!gradeConstraintNames.has(constraint)) blockers.push("Constraint multi-escolas ausente: " + constraint + ".");
+    }
+    for (const constraint of requiredTenantConstraints) {
+      if (!gradeConstraintNames.has(constraint)) blockers.push("Constraint composta multi-escolas ausente: " + constraint + ".");
     }
 
     const [[invalidGradeRows]] = await connection.query(

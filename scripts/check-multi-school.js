@@ -95,6 +95,8 @@ assert.match(bootstrap, /endsWith\("_test"\)/);
 assert.match(bootstrap, /127\.0\.0\.1.*localhost.*::1/);
 assert.match(preflight, /START TRANSACTION READ ONLY/);
 assert.match(preflight, /LEGACY_UNIQUE_INDEXES/);
+assert.match(preflight, /REQUIRED_LEGACY_TABLES/);
+assert.match(preflight, /desperdicio_configuracoes/);
 assert.match(preflight, /uq_turma_nome_ano_turno/);
 assert.match(preflight, /migratedColumnCount !== REQUIRED_SCHOOL_TABLES.length/);
 assert.match(preflight, /Migração parcial detectada/);

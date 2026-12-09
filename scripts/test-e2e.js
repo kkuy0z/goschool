@@ -522,6 +522,7 @@ async function testCardapioWorker() {
   try {
     await channel.assertQueue("goschool.cardapio.import", { durable: true });
     const payload = {
+      escolaId:1,
       importacaoId: importId,
       usuarioId: admin.id,
       rows: [{

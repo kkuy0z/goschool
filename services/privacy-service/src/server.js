@@ -29,7 +29,8 @@ async function requireSessionUser(req,res,next) {
       return res.status(503).json({sucesso:false,codigo:"MODULOS_AINDA_NAO_MULTI_TENANT",erro:"O módulo de privacidade desta escola ainda não foi liberado."});
     req.auth=claims;
     req.school={id:Number(user.escola_id),slug:user.slug,papel:user.papel};
-    req.sessionUser={id:Number(user.id),nome:user.nome,email:user.email,tipo:user.tipo,papel_escolar:user.papel};
+    const roleMap={admin_escolar:"adm",professor:"professor",aluno:"aluno",responsavel:"responsavel",servidor:"servidor"};
+    req.sessionUser={id:Number(user.id),nome:user.nome,email:user.email,tipo:roleMap[user.papel]||"servidor",papel_escolar:user.papel};
     return next();
   }catch(error){
     const invalid=error.name==="JsonWebTokenError"||error.name==="TokenExpiredError";
@@ -188,10 +189,10 @@ app.get("/api/admin/privacidade/expurgos/:usuarioId/previa", requireAdmin, async
   const userId = Number(req.params.usuarioId);
   if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ sucesso: false, erro: "Identificador de usuário inválido." });
   try {
-    const [users] = await pool.execute("SELECT u.id,u.nome,u.email,u.tipo,u.ativo FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso') LIMIT 1", [userId,req.school.id]);
+    const [users] = await pool.execute("SELECT u.id,u.nome,u.email,u.tipo,u.ativo,eu.papel AS papel_escolar FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso') LIMIT 1", [userId,req.school.id]);
     const user = users[0];
     if (!user) return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
-    if (user.tipo !== "aluno" || user.ativo) return res.status(409).json({ sucesso: false, erro: "A anonimização está disponível somente para contas de aluno inativas." });
+    if (user.papel_escolar !== "aluno" || user.ativo) return res.status(409).json({ sucesso: false, erro: "A anonimização está disponível somente para contas de aluno inativas nesta escola." });
     const count = async (sql) => {
       const [rows] = await pool.execute(sql, [userId]);
       return Number(rows[0]?.total || 0);
@@ -237,15 +238,15 @@ app.post("/api/admin/privacidade/expurgos/:usuarioId", requireAdmin, async (req,
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [users] = await conn.execute("SELECT u.id,u.nome,u.tipo,u.ativo FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE", [userId,req.school.id]);
+    const [users] = await conn.execute("SELECT u.id,u.nome,u.tipo,u.ativo,eu.papel AS papel_escolar FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id WHERE u.id=? AND eu.escola_id=? AND eu.status IN ('ativo','suspenso') FOR UPDATE", [userId,req.school.id]);
     const user = users[0];
     if (!user) {
       await conn.rollback();
       return res.status(404).json({ sucesso: false, erro: "Usuário não encontrado." });
     }
-    if (user.tipo !== "aluno" || user.ativo) {
+    if (user.papel_escolar !== "aluno" || user.ativo) {
       await conn.rollback();
-      return res.status(409).json({ sucesso: false, erro: "Somente contas de aluno inativas podem ser anonimizadas." });
+      return res.status(409).json({ sucesso: false, erro: "Somente vínculos de aluno inativos podem ser anonimizados." });
     }
     const [otherSchools] = await conn.execute("SELECT escola_id FROM escola_usuarios WHERE usuario_id=? AND escola_id<>? FOR UPDATE", [userId,req.school.id]);
     if (otherSchools.length) {

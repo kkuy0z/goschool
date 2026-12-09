@@ -122,17 +122,22 @@ const Auth = (function () {
 
   // Require authentication - redirect to login if not authenticated
   async function requireAuth(allowedRoles = null) {
-    const user = await getCurrentUser();
+    let user = await getCurrentUser();
+    if (!user) {
+      redirectToLogin();
+      return false;
+    }
+    if (!(await ensureActiveSchool())) return false;
+    user = await verifySession();
     if (!user) {
       redirectToLogin();
       return false;
     }
     if (allowedRoles && !hasRole(allowedRoles)) {
-      // User authenticated but not authorized
+      // User authenticated but not authorized for the active school.
       showUnauthorized();
       return false;
     }
-    if (!(await ensureActiveSchool())) return false;
     return true;
   }
 

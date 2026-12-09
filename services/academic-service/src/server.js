@@ -391,7 +391,7 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       await conn.rollback();
       return res.status(400).json({ sucesso: false, erro: "A turma não possui ano letivo válido." });
     }
-    const config = await loadAcademicConfig(conn, turmaId, anoLetivo);
+    const config = await loadAcademicConfig(conn, req.school.id, turmaId, anoLetivo);
 
     const [alunos] = await conn.execute(
       "SELECT u.id,u.nome,u.email,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
@@ -1480,7 +1480,7 @@ app.post(
       if (!Number.isInteger(anoLetivo) || anoLetivo < 2000 || anoLetivo > 2100) {
         throw new Error("A turma do aluno não possui ano letivo válido.");
       }
-      const config = await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
+      const config = await loadAcademicConfig(conn, req.school.id, Number(students[0].turma_id), anoLetivo);
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if (!periodoNormalizado) {
         await conn.rollback();
@@ -1494,7 +1494,7 @@ app.post(
         "INSERT INTO academico_avaliacoes(aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?,?)",
         [alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, anoLetivo, avaliacao.data || null],
       );
-      const resultado = await recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, Number(req.sessionUser.id));
+      const resultado = await recomputeStudentSubject(conn, req.school.id, alunoId, disciplina, anoLetivo, config, Number(req.sessionUser.id));
       const periodoAtual = resultado.periodos.find((x) => x.periodo === periodo);
       const eventKey = "risco:" + alunoId + ":" + disciplina.toLocaleLowerCase("pt-BR") + ":" + periodo + ":" + anoLetivo;
       const risco = periodoAtual && periodoAtual.media !== null &&
@@ -1562,7 +1562,7 @@ app.get("/api/academico/regras", requireAcademicStaff, async (req, res) => {
     }
     const conn = await pool.getConnection();
     try {
-      const config = await loadAcademicConfig(conn,turmaId,year);
+      const config = await loadAcademicConfig(conn,req.school.id,turmaId,year);
       return res.json({sucesso:true,configuracao:config,periodos:academicPeriods(config)});
     } finally { conn.release(); }
   } catch(e) {
@@ -1579,7 +1579,7 @@ app.get("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
     if(!rows.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
     const conn=await pool.getConnection();
     try {
-      const global=await loadAcademicConfig(conn,null,null);
+      const global=await loadAcademicConfig(conn,req.school.id,null,null);
       const config=rows[0].configuracao ? parseAcademicConfig(rows[0].configuracao) : global;
       return res.json({sucesso:true,anoLetivo:Number(rows[0].ano_letivo),personalizada:!!rows[0].configuracao,configuracao:config,periodos:academicPeriods(config)});
     } finally {conn.release();}
@@ -1648,7 +1648,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
     }
     const anoLetivo=Number(students[0].ano_letivo);
-    const config=await loadAcademicConfig(conn, Number(students[0].turma_id), anoLetivo);
+    const config=await loadAcademicConfig(conn, req.school.id, Number(students[0].turma_id), anoLetivo);
     if (tipo==="paralela") {
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if (!periodoNormalizado) {
@@ -1669,7 +1669,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       await conn.rollback();
       return res.status(409).json({sucesso:false,erro:"Recuperação bloqueada: frequência de "+frequency.toFixed(2)+"% abaixo do mínimo de "+config.frequenciaMinima+"%."});
     }
-    const current=await recomputeStudentSubject(conn,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
+    const current=await recomputeStudentSubject(conn,req.school.id,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
     if (tipo==="paralela") {
       const item=current.periodos.find(x=>x.periodo===periodo);
       if (!item || item.mediaOriginal===null) {
@@ -1702,7 +1702,7 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       "INSERT INTO academico_recuperacoes(aluno_id,professor_id,disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima) VALUES(?,?,?,?,?,?,?,?)",
       [alunoId,req.sessionUser.id,disciplina,tipo,periodo,anoLetivo,nota,notaMaxima],
     );
-    const updated=await recomputeStudentSubject(conn,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
+    const updated=await recomputeStudentSubject(conn,req.school.id,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
     await enqueueOutboxEvent(conn,{
       chaveEvento:"academico.recuperacao:"+crypto.randomUUID(),
       tipoEvento:"academico.recuperacao.registrada",
@@ -1729,7 +1729,7 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
     if(!aluno||!aluno.ativo||aluno.tipo!=="aluno")
       return res.status(403).json({sucesso:false,erro:"Área exclusiva do aluno."});
     const anoLetivo=Number(aluno.ano_letivo||new Date().getFullYear());
-    const config=await loadAcademicConfig(conn, Number(aluno.turma_id), anoLetivo);
+    const config=await loadAcademicConfig(conn, req.school.id, Number(aluno.turma_id), anoLetivo);
     const [subjects]=await conn.execute(
       `SELECT disciplina FROM academico_avaliacoes WHERE aluno_id=? AND ano_letivo=?
        UNION SELECT disciplina FROM academico_frequencia WHERE aluno_id=? AND ano_letivo=?
@@ -1738,7 +1738,7 @@ app.get("/api/academico/painel-aluno", async (req, res) => {
     );
     const desempenho=[];
     for(const row of subjects){
-      const result=await recomputeStudentSubject(conn,Number(aluno.id),row.disciplina,anoLetivo,config,null);
+      const result=await recomputeStudentSubject(conn,req.school.id,Number(aluno.id),row.disciplina,anoLetivo,config,null);
       desempenho.push({
         disciplina:row.disciplina,
         nota:result.resultadoFinal ?? result.mediaAnual,
@@ -2027,7 +2027,7 @@ app.get(
         if(!access.length)return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
       }
       const anoLetivo=Number(classes[0].ano_letivo);
-      const config=await loadAcademicConfig(conn,turmaId,anoLetivo);
+      const config=await loadAcademicConfig(conn,req.school.id,turmaId,anoLetivo);
       const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
       if(!periodoNormalizado)
         return res.status(400).json({sucesso:false,erro:"Período incompatível com as regras da turma."});
@@ -2035,7 +2035,7 @@ app.get(
       const [students]=await conn.execute("SELECT id,nome FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",[turmaId]);
       const notas=[];
       for(const student of students){
-        const result=await recomputeStudentSubject(conn,Number(student.id),disciplina,anoLetivo,config,null);
+        const result=await recomputeStudentSubject(conn,req.school.id,Number(student.id),disciplina,anoLetivo,config,null);
         const period=result.periodos.find(item=>item.periodo===periodo);
         const [count]=await conn.execute(
           "SELECT COUNT(*) total FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?",
@@ -2131,7 +2131,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
         ],
       );
 
-    const config = await loadAcademicConfig(conn, turmaId, Number(students[0]?.ano_letivo));
+    const config = await loadAcademicConfig(conn, req.school.id, turmaId, Number(students[0]?.ano_letivo));
     const periodoNormalizado=normalizeAcademicPeriod(periodo,config);
     if (!periodoNormalizado) {
       await conn.rollback();
@@ -2142,6 +2142,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
       const student = students.find((row) => Number(row.id) === Number(p.alunoId));
       await recomputeStudentSubject(
         conn,
+        req.school.id,
         Number(p.alunoId),
         disciplina,
         Number(student.ano_letivo),

@@ -35,6 +35,10 @@ for (const table of requiredTables) {
 assert.match(migration, /Escola Estadual Newton Amaral/);
 assert.match(migration, /INSERT INTO escola_usuarios[\s\S]+FROM usuarios/);
 assert.match(migration, /ALTER TABLE turmas[\s\S]+escola_id[\s\S]+fk_turmas_escola/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS escola_usuario_turmas/);
+assert.match(migration, /REFERENCES escola_usuarios\(escola_id, usuario_id\)/);
+assert.match(migration, /REFERENCES turmas\(escola_id, id\)/);
+assert.match(migration, /INSERT IGNORE INTO escola_usuario_turmas[\s\S]+FROM usuarios u[\s\S]+u\.turma_id IS NOT NULL/);
 assert.match(migration, /ALTER TABLE academico_avaliacoes[\s\S]+fk_aa_escola/);
 assert.match(migration, /ALTER TABLE reservas[\s\S]+fk_reservas_escola/);
 assert.match(migration, /ALTER TABLE refeicoes[\s\S]+fk_refeicoes_escola/);

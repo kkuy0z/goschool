@@ -62,6 +62,14 @@ function tokenFor(userId) {
   });
 }
 
+function schoolTokenFor(userId) {
+  return jwt.sign({ escolaId: 1 }, SECRET, {
+    issuer: "goschool-school-context",
+    subject: String(userId),
+    expiresIn: "5m",
+  });
+}
+
 function serviceEnvironment(service) {
   const port = service.port;
   const env = {
@@ -171,13 +179,21 @@ async function seedUsers() {
     );
     const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=?", [email]);
     users[role] = Number(rows[0].id);
+    const papel = role === "adm" ? "admin_escolar" : role;
+    await db.execute(
+      "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(1,?,?,'ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel=VALUES(papel),status='ativo'",
+      [users[role],papel],
+    );
   }
   return users;
 }
 
 async function request(url, token) {
   const headers = {};
-  if (token) headers.Cookie = `goschool_session=${token}`;
+  if (token) {
+    const claims = jwt.decode(token);
+    headers.Cookie = `goschool_session=${token}; goschool_active_school=${schoolTokenFor(claims.sub)}`;
+  }
   return fetch(url, { headers, signal: AbortSignal.timeout(5000) });
 }
 

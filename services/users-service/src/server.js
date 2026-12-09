@@ -1073,6 +1073,19 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatfo
       "(?,'manha'),(?,'tarde'),(?,'noite'),(?,'integral')",
       [schoolId,schoolId,schoolId,schoolId],
     );
+    await conn.execute(
+      "INSERT INTO recursos_reserva(escola_id,nome,descricao,localizacao,ativo) VALUES " +
+      "(?,'Retroprojetor','Equipamento para projeção de apresentações.',NULL,1)," +
+      "(?,'Multimídia','Recurso multimídia para atividades pedagógicas.',NULL,1)," +
+      "(?,'Informática','Laboratório e recursos de informática.',NULL,1)",
+      [schoolId,schoolId,schoolId],
+    );
+    await conn.execute(
+      "INSERT INTO escola_configuracoes(escola_id,modulo,configuracao) VALUES " +
+      "(?,'academico',JSON_OBJECT('mediaMinima',6,'frequenciaMinima',75,'periodicidade','bimestre','calculoAnual','aritmetica','modeloRecuperacaoParalela','maior_nota','modeloRecuperacaoFinal','media_duas','limiteDisciplinasRecuperacaoFinal',3,'pesosPeriodos',JSON_ARRAY(1,1,1,1)))," +
+      "(?,'desperdicio',JSON_OBJECT('limite_taxa_percentual',10))",
+      [schoolId,schoolId],
+    );
     const [existingUser] = await conn.execute(
       "SELECT id,tipo FROM usuarios WHERE LOWER(email)=? AND ativo=1 LIMIT 1",
       [String(request.email_solicitante).toLowerCase()],

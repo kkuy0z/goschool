@@ -341,6 +341,7 @@ async function testMeals() {
     proteina: 20,
     carboidrato: 50,
     alergicos: [],
+    sem_alergenicos: true,
   });
   expectStatus(meal, 201, "Cardápio: cadastrar refeição");
   const detail = await api("GET", "/api/cardapio/" + meal.data.id, student);
@@ -355,6 +356,7 @@ async function testMeals() {
     proteina: 22,
     carboidrato: 48,
     alergicos: [],
+    sem_alergenicos: true,
   });
   expectStatus(updated, 200, "Cardápio: atualizar refeição");
   const updatedDetail = await api("GET", "/api/cardapio/" + meal.data.id, student);
@@ -449,6 +451,7 @@ async function testCardapioWorker() {
         proteina: 18,
         carboidrato: 52,
         alergicos: [],
+    sem_alergenicos: true,
       }],
     };
     channel.sendToQueue(

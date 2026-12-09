@@ -43,6 +43,7 @@ const migrations = [
   "database/mysql/migration-privacidade-expurgo.sql",
   "database/mysql/migration-ultimo-acesso.sql",
   "database/mysql/migration-multi-escolas-v1.sql",
+  "database/mysql/migration-multi-escolas-v2.sql",
 ];
 
 function statementsFrom(source) {

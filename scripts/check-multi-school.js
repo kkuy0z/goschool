@@ -218,7 +218,8 @@ assert.match(serviceWorker, /escolher-escola\.html/);
 assert.match(serviceWorker, /school-selector\.js/);
 
 
-assert.match(authService, /JOIN escola_usuarios eu ON eu\.usuario_id=u\.id/);
+assert.match(authService, /FROM escola_usuarios eu/);
+assert.match(authService, /eu\.usuario_id=\? AND eu\.status='ativo' AND e\.status='ativa'/);
 assert.match(authService, /admin_escolar: "adm"/);
 assert.match(authService, /SELECT DISTINCT e\.id,e\.slug,eu\.papel/);
 assert.match(authService, /escolher-escola\.html/);

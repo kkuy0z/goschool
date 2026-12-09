@@ -1841,30 +1841,27 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
 });
 
 
-app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", async (req, res) => {
+app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", requireSessionUser, async (req, res) => {
   const avisoId = Number(req.params.avisoId);
   const anexoId = Number(req.params.anexoId);
   if (!Number.isSafeInteger(avisoId) || avisoId <= 0 || !Number.isSafeInteger(anexoId) || anexoId <= 0)
     return res.status(400).json({ sucesso: false, erro: "Anexo inválido." });
   try {
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET || "", { issuer: "goschool-auth" });
-    const [users] = await pool.execute("SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1", [claims.sub]);
-    const user = users[0];
-    if (!user || !user.ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
+    const user=req.sessionUser;
     const [rows] = await pool.execute(
       `SELECT an.nome_arquivo,an.mime_type,an.conteudo,a.professor_id
        FROM academico_aviso_anexos an
        INNER JOIN academico_avisos a ON a.id=an.aviso_id
-       WHERE an.id=? AND a.id=? LIMIT 1`,
-      [anexoId, avisoId],
+       WHERE an.id=? AND a.id=? AND a.escola_id=? LIMIT 1`,
+      [anexoId, avisoId,req.school.id],
     );
     const attachment = rows[0];
     if (!attachment) return res.status(404).json({ sucesso: false, erro: "Anexo não encontrado." });
     let allowed = user.tipo === "professor" && Number(attachment.professor_id) === Number(user.id);
     if (user.tipo === "aluno") {
       const [access] = await pool.execute(
-        "SELECT 1 FROM academico_notificacoes WHERE aluno_id=? AND chave_evento=? LIMIT 1",
-        [user.id, "aviso:" + avisoId],
+        "SELECT 1 FROM academico_notificacoes WHERE escola_id=? AND aluno_id=? AND chave_evento=? LIMIT 1",
+        [req.school.id,user.id, "aviso:" + avisoId],
       );
       allowed = access.length > 0;
     }
@@ -1881,21 +1878,17 @@ app.get("/api/academico/avisos/:avisoId/anexos/:anexoId", async (req, res) => {
   }
 });
 
-app.patch("/api/academico/notificacoes/:id/lida", async (req, res) => {
+app.patch("/api/academico/notificacoes/:id/lida", requireSessionUser, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0)
     return res
       .status(400)
       .json({ sucesso: false, erro: "Notificação inválida." });
   try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
+    if (req.sessionUser.tipo !== "aluno") return res.status(403).json({sucesso:false,erro:"Ação exclusiva do aluno."});
     const [r] = await pool.execute(
-      "UPDATE academico_notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND aluno_id=? AND EXISTS(SELECT 1 FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1)",
-      [id, claims.sub, claims.sub],
+      "UPDATE academico_notificacoes SET lida_em=COALESCE(lida_em,NOW()) WHERE id=? AND escola_id=? AND aluno_id=?",
+      [id,req.school.id,req.sessionUser.id],
     );
     if (!r.affectedRows)
       return res

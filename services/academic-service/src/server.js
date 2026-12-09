@@ -181,7 +181,15 @@ app.post("/api/ded/extensao/capturas",dedExtensionTokenLimiter,requireDedExtensi
   };
   const serialized=JSON.stringify(capture);
   if(Buffer.byteLength(serialized,"utf8")>2*1024*1024)return res.status(413).json({sucesso:false,erro:"A captura excede o limite de 2 MB."});
-  const fingerprint=hashDedSecret(JSON.stringify({escola_id:req.dedExtension.escolaId,usuario_id:req.dedExtension.usuarioId,capture}));
+  const fingerprint=hashDedSecret(JSON.stringify({
+    escola_id:req.dedExtension.escolaId,
+    usuario_id:req.dedExtension.usuarioId,
+    schema:capture.schema,
+    origem:capture.origem,
+    titulo_pagina:capture.titulo_pagina,
+    cabecalhos:capture.cabecalhos,
+    registros:capture.registros,
+  }));
   try{
     const [result]=await pool.execute(
       "INSERT INTO ded_extension_captures (escola_id,usuario_id,token_id,fingerprint,dados,total_registros,status) VALUES (?,?,?,?,?,?,'pendente') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",

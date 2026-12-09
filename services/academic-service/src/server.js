@@ -1506,14 +1506,14 @@ app.get("/api/academico/regras", requireAcademicStaff, async (req, res) => {
   try {
     if (turmaId && req.sessionUser.tipo === "professor") {
       const [access] = await pool.execute(
-        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-        [turmaId, req.sessionUser.id],
+        "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+        [req.school.id,turmaId, req.sessionUser.id],
       );
       if (!access.length) return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
     }
     let year = null;
     if (turmaId) {
-      const [classes] = await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+      const [classes] = await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",[turmaId,req.school.id]);
       if (!classes.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
       year = Number(classes[0].ano_letivo);
     }
@@ -1532,7 +1532,7 @@ app.get("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
   const turmaId=Number(req.params.id);
   if(!Number.isSafeInteger(turmaId)||turmaId<=0) return res.status(400).json({sucesso:false,erro:"Turma inválida."});
   try {
-    const [rows]=await pool.execute("SELECT t.ano_letivo,c.configuracao FROM turmas t LEFT JOIN academico_config_turmas c ON c.turma_id=t.id AND c.ano_letivo=t.ano_letivo WHERE t.id=? LIMIT 1",[turmaId]);
+    const [rows]=await pool.execute("SELECT t.ano_letivo,c.configuracao FROM turmas t LEFT JOIN academico_config_turmas c ON c.escola_id=t.escola_id AND c.turma_id=t.id AND c.ano_letivo=t.ano_letivo WHERE t.id=? AND t.escola_id=? LIMIT 1",[turmaId,req.school.id]);
     if(!rows.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada."});
     const conn=await pool.getConnection();
     try {
@@ -1547,9 +1547,9 @@ app.put("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
   if(!Number.isSafeInteger(turmaId)||turmaId<=0||!c||typeof c!=="object"||Array.isArray(c))
     return res.status(400).json({sucesso:false,erro:"Turma ou configuração inválida."});
   try {
-    const [classes]=await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+    const [classes]=await pool.execute("SELECT ano_letivo FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",[turmaId,req.school.id]);
     if(!classes.length) return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});
-    const [globalRows]=await pool.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
+    const [globalRows]=await pool.execute("SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",[req.school.id]);
     const base=parseAcademicConfig(globalRows[0]?.configuracao);
     const merged={...base,...c,escalaNotas:10};
     const expectedPeriods = merged.periodicidade === "trimestre" ? 3 : 4;
@@ -1563,8 +1563,8 @@ app.put("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async (r
        !Number.isFinite(config.frequenciaMinima)||config.frequenciaMinima<0||config.frequenciaMinima>100)
       return res.status(400).json({sucesso:false,erro:"Média ou frequência mínima inválida."});
     await pool.execute(
-      "INSERT INTO academico_config_turmas(turma_id,ano_letivo,configuracao,atualizado_por) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
-      [turmaId,Number(classes[0].ano_letivo),JSON.stringify(merged),req.academicAdmin.id],
+      "INSERT INTO academico_config_turmas(escola_id,turma_id,ano_letivo,configuracao,atualizado_por) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
+      [req.school.id,turmaId,Number(classes[0].ano_letivo),JSON.stringify(merged),req.academicAdmin.id],
     );
     return res.json({sucesso:true,configuracao:config,mensagem:"Regras específicas da turma salvas."});
   } catch(e) {console.error("[academico] salvar config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível salvar as regras da turma."});}
@@ -1573,7 +1573,7 @@ app.delete("/api/academico/turmas/:id/configuracao", requireAcademicAdmin, async
   const turmaId=Number(req.params.id);
   if(!Number.isSafeInteger(turmaId)||turmaId<=0)return res.status(400).json({sucesso:false,erro:"Turma inválida."});
   try {
-    await pool.execute("DELETE FROM academico_config_turmas WHERE turma_id=?",( [turmaId] ));
+    await pool.execute("DELETE FROM academico_config_turmas WHERE escola_id=? AND turma_id=?",[req.school.id,turmaId]);
     return res.json({sucesso:true,mensagem:"A turma voltou a utilizar as regras gerais da escola."});
   } catch(e) {console.error("[academico] remover config turma:",e.message);return res.status(500).json({sucesso:false,erro:"Não foi possível restaurar as regras gerais."});}
 });
@@ -2053,8 +2053,8 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     await conn.beginTransaction();
     if (req.sessionUser.tipo === "professor") {
       const [access] = await conn.execute(
-        "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-        [turmaId, req.sessionUser.id],
+        "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+        [req.school.id,turmaId, req.sessionUser.id],
       );
       if (!access.length) {
         await conn.rollback();

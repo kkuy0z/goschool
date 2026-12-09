@@ -247,7 +247,7 @@ async function main() {
       "fk_acad_registros_escola_aluno",
     ];
     const [gradeConstraints] = await connection.execute(
-      "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='grade_horarios'",
+      "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE()",
     );
     const gradeConstraintNames = new Set(gradeConstraints.map((row) => row.CONSTRAINT_NAME));
     for (const constraint of requiredGradeConstraints) {

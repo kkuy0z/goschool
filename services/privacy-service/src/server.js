@@ -8,9 +8,11 @@ app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(e
 app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"privacy-service"});}catch{res.status(503).json({status:"degraded",service:"privacy-service"});}});
 async function requireSessionUser(req,res,next) {
+  let validatingSchoolContext = false;
   try {
     if(!JWT_SECRET)return res.status(503).json({sucesso:false,erro:"Autenticação não configurada."});
     const claims=jwt.verify(req.cookies[COOKIE_NAME]||"",JWT_SECRET,{issuer:"goschool-auth"});
+    validatingSchoolContext = true;
     const schoolClaims=jwt.verify(req.cookies.goschool_active_school||"",JWT_SECRET,{issuer:"goschool-school-context"});
     if(String(schoolClaims.sub)!==String(claims.sub))return res.status(403).json({sucesso:false,erro:"Selecione uma escola ativa."});
     const [rows]=await pool.execute(
@@ -34,7 +36,12 @@ async function requireSessionUser(req,res,next) {
     return next();
   }catch(error){
     const invalid=error.name==="JsonWebTokenError"||error.name==="TokenExpiredError";
-    return res.status(invalid?403:503).json({sucesso:false,erro:invalid?"Faça login e selecione uma escola ativa.":"Não foi possível validar o vínculo escolar."});
+    const missingSchool=validatingSchoolContext&&invalid;
+    return res.status(missingSchool?403:invalid?401:503).json({
+      sucesso:false,
+      codigo:missingSchool?"ESCOLA_NAO_SELECIONADA":undefined,
+      erro:missingSchool?"Selecione uma escola ativa para continuar.":invalid?"Faça login para continuar.":"Não foi possível validar o vínculo escolar."
+    });
   }
 }
 

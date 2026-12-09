@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const migration = read("database/mysql/migration-multi-escolas-v1.sql");
 const bootstrap = read("scripts/test-db-bootstrap.js");
+const e2e = read("scripts/test-e2e.js");
 const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
 const academic = read("services/academic-service/src/server.js");
 const academicWorker = read("services/academic-service/src/workers/chamada-consumer.js");
@@ -66,6 +67,11 @@ assert.match(migration, /ALTER TABLE outbox_eventos[\s\S]+fk_outbox_escola/);
 assert.match(bootstrap, /migration-multi-escolas-v1\.sql/);
 assert.match(bootstrap, /migration-multi-escolas-v2\.sql/);
 assert.match(bootstrap, /migration-multi-escolas-v3\.sql/);
+assert.match(e2e, /GOSCHOOL_MULTI_TENANT_MODULES_READY: "true"/);
+assert.match(e2e, /INSERT INTO escolas\(nome,slug,status,origem,aprovado_em\)/);
+assert.match(e2e, /school2Classes/);
+assert.match(e2e, /bloquear acesso à turma de outra escola/);
+
 assert.match(migrationV3, /academico_registros ADD COLUMN aluno_id/);
 assert.match(migrationV3, /REFERENCES escola_usuarios\(escola_id,usuario_id\)/);
 assert.match(migrationV3, /HAVING COUNT\(\*\)=1/);
@@ -206,6 +212,11 @@ assert.match(academicWorker, /const escolaId = Number\(dados\.escolaId\)/);
 assert.match(academicWorker, /eu\.escola_id=\?/);
 assert.match(academicWorker, /academico_notificacoes[\s\S]+escola_id,aluno_id/);
 assert.match(academicOutbox, /INSERT INTO outbox_eventos \(escola_id,chave_evento,tipo_evento,payload\)/);
+const eventsWorker = read("services/events-service/src/outbox-worker.js");
+assert.match(eventsWorker, /SELECT id,escola_id,chave_evento/);
+assert.match(eventsWorker, /payload\.escolaId.*escolaId/);
+assert.match(eventsWorker, /data: \{ \.\.\.payload, escolaId \}/);
+
 assert.match(mealsOutbox, /INSERT INTO outbox_eventos \(escola_id,chave_evento,tipo_evento,payload\)/);
 
 

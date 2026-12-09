@@ -89,6 +89,14 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         "SELECT tipo,disciplina,titulo,mensagem,lida_em,criado_em FROM academico_notificacoes WHERE aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
         [userId],
       );
+      const [recoveries] = await pool.execute(
+        "SELECT disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima,criado_em FROM academico_recuperacoes WHERE aluno_id=? ORDER BY criado_em DESC LIMIT 1000",
+        [userId],
+      );
+      const [academicRecords] = await pool.execute(
+        "SELECT disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao FROM academico_registros WHERE aluno_id=? ORDER BY data_registro DESC,id DESC LIMIT 1000",
+        [userId],
+      );
       const [notices] = await pool.execute(
         `SELECT a.disciplina,a.titulo,a.mensagem,a.publicado_em,u.nome AS professor
          FROM academico_avisos a
@@ -102,6 +110,8 @@ app.get("/api/privacidade/dados", requireSessionUser, async (req, res) => {
         frequencia: attendance,
         desempenho: performance,
         notificacoes: academicNotifications,
+        recuperacoes: recoveries,
+        registros: academicRecords,
         avisos: notices,
       });
     } else if (req.sessionUser.tipo === "professor") {

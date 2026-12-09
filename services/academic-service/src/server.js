@@ -1364,12 +1364,12 @@ app.post(
       await conn.beginTransaction();
       const [students] = req.sessionUser.tipo === "adm"
         ? await conn.execute(
-            "SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
-            [alunoId],
+            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+            [req.school.id,alunoId],
           )
         : await conn.execute(
-            "SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
-            [req.sessionUser.id, alunoId],
+            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
+            [req.sessionUser.id,req.school.id,alunoId],
           );
       if (!students.length) {
         await conn.rollback();
@@ -1922,10 +1922,10 @@ app.get(
       return res.status(400).json({sucesso:false,erro:"Informe turma, disciplina e período válidos."});
     const conn=await pool.getConnection();
     try{
-      const [classes]=await conn.execute("SELECT id,ano_letivo FROM turmas WHERE id=? AND ativa=1 LIMIT 1",[turmaId]);
+      const [classes]=await conn.execute("SELECT id,ano_letivo FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",[turmaId,req.school.id]);
       if(!classes.length)return res.status(404).json({sucesso:false,erro:"Turma não encontrada ou inativa."});
       if(req.sessionUser.tipo==="professor"){
-        const [access]=await conn.execute("SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",[turmaId,req.sessionUser.id]);
+        const [access]=await conn.execute("SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",[req.school.id,turmaId,req.sessionUser.id]);
         if(!access.length)return res.status(403).json({sucesso:false,erro:"Turma fora dos seus vínculos."});
       }
       const anoLetivo=Number(classes[0].ano_letivo);
@@ -1934,14 +1934,14 @@ app.get(
       if(!periodoNormalizado)
         return res.status(400).json({sucesso:false,erro:"Período incompatível com as regras da turma."});
       periodo=periodoNormalizado;
-      const [students]=await conn.execute("SELECT id,nome FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",[turmaId]);
+      const [students]=await conn.execute("SELECT u.id,u.nome FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 ORDER BY u.nome",[req.school.id,turmaId]);
       const notas=[];
       for(const student of students){
         const result=await recomputeStudentSubject(conn,req.school.id,Number(student.id),disciplina,anoLetivo,config,null);
         const period=result.periodos.find(item=>item.periodo===periodo);
         const [count]=await conn.execute(
-          "SELECT COUNT(*) total FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?",
-          [Number(student.id),disciplina,periodo,anoLetivo],
+          "SELECT COUNT(*) total FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?",
+          [req.school.id,Number(student.id),disciplina,periodo,anoLetivo],
         );
         notas.push({
           aluno:student.nome,

@@ -350,9 +350,50 @@ app.get("/api/me", async (req, res) => {
       issueCsrfCookie(res);
     }
 
+    let sessionUser = user;
+    try {
+      const schoolClaims = jwt.verify(
+        req.cookies.goschool_active_school || "",
+        JWT_SECRET,
+        { issuer: "goschool-school-context" },
+      );
+      if (String(schoolClaims.sub) === String(claims.sub)) {
+        const [memberships] = await pool.execute(
+          `SELECT eu.papel,eu.escola_id
+           FROM escola_usuarios eu
+           JOIN escolas e ON e.id=eu.escola_id AND e.status='ativa'
+           JOIN licencas_escola l ON l.escola_id=e.id
+           WHERE eu.usuario_id=? AND eu.escola_id=? AND eu.status='ativo'
+             AND l.status IN ('avaliacao','ativa')
+             AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+           ORDER BY l.id DESC LIMIT 1`,
+          [claims.sub, Number(schoolClaims.escolaId)],
+        );
+        const membership = memberships[0];
+        if (membership) {
+          const schoolRole = {
+            admin_escolar: "adm",
+            professor: "professor",
+            aluno: "aluno",
+          }[membership.papel];
+          if (schoolRole) {
+            sessionUser = {
+              ...user,
+              tipo: schoolRole,
+              papel_escolar: membership.papel,
+              escola_id: Number(membership.escola_id),
+            };
+          }
+        }
+      }
+    } catch {
+      // Sem contexto escolar selecionado, mantém o perfil global apenas
+      // para permitir que o frontend abra a tela de seleção de escola.
+    }
+
     return res.json({
       sucesso: true,
-      usuario: publicUser(user),
+      usuario: publicUser(sessionUser),
     });
   } catch {
     return res.status(401).json({

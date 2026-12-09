@@ -409,6 +409,8 @@ async function testMeals() {
   expectStatus(meal, 201, "Cardápio: cadastrar refeição");
   const detail = await api("GET", "/api/cardapio/" + meal.data.id, student);
   expectStatus(detail, 200, "Cardápio: consultar refeição");
+  const crossSchoolMeal = await api("GET","/api/cardapio/"+meal.data.id,admin,undefined,escola2Id);
+  expectStatus(crossSchoolMeal,404,"Multi-escolas: bloquear refeição de outra escola");
   const updated = await api("PUT", "/api/cardapio/" + meal.data.id, admin, {
     nome: "Refeição CI E2E atualizada",
     descricao: "Validação de atualização pelo serviço de cardápio",
@@ -434,6 +436,11 @@ async function testReservations() {
   const resources = await api("GET", "/api/reservas/recursos", teacher);
   expectStatus(resources, 200, "Reservas: listar recursos");
   assert.ok(resources.data.recursos.length > 0, "Catálogo de recursos deve estar preenchido");
+  const otherSchoolResources = await api("GET","/api/reservas/recursos",admin,undefined,escola2Id);
+  expectStatus(otherSchoolResources,200,"Multi-escolas: listar recursos da segunda escola");
+  const firstSchoolResourceIds = resources.data.recursos.map(item=>Number(item.id));
+  assert.ok(!otherSchoolResources.data.recursos.some(item=>firstSchoolResourceIds.includes(Number(item.id))),
+    "Recursos da primeira escola não podem aparecer na segunda.");
 
   const date = nextWeekday();
   const payload = {
@@ -690,6 +697,10 @@ async function testOperations() {
     estoque_minimo: 1,
   });
   expectStatus(item, 201, "Estoque: criar item");
+  const otherSchoolStock = await api("GET","/api/admin/estoque",admin,undefined,escola2Id);
+  expectStatus(otherSchoolStock,200,"Multi-escolas: consultar estoque da segunda escola");
+  assert.ok(!otherSchoolStock.data.itens.some(row=>Number(row.id)===Number(item.data.id)),
+    "O estoque da primeira escola não pode aparecer na segunda.");
 
   const entry = await api("POST", "/api/admin/estoque/movimentos", admin, {
     item_id: item.data.id,

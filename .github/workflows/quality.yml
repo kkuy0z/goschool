@@ -2,7 +2,7 @@ name: Quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/multi-school-foundation]
   pull_request:
     branches: [main]
 
@@ -77,6 +77,8 @@ jobs:
         run: npm run test:groups
       - name: Check JavaScript syntax
         run: npm run check:syntax
+      - name: Check multi-school foundation
+        run: npm run check:multi-school
       - name: Check PWA requirements
         run: npm run check:pwa
       - name: Run ESLint

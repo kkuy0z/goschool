@@ -500,6 +500,10 @@ app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
     let userId;
     if (existing.length) {
       userId = Number(existing[0].id);
+      if (!existing[0].ativo) {
+        await conn.rollback();
+        return res.status(409).json({sucesso:false,erro:"Esta conta global está desativada. A reativação precisa ser analisada antes de vinculá-la a outra escola."});
+      }
       const [membership] = await conn.execute(
         "SELECT status FROM escola_usuarios WHERE escola_id=? AND usuario_id=? FOR UPDATE",
         [req.school.id,userId],

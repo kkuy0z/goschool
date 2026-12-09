@@ -332,6 +332,26 @@ async function testAuthAndUsers() {
   },escola2Id);
   expectStatus(school2Class,201,"Multi-escolas: criar turma na segunda escola");
   turma2Id=Number(school2Class.data.id);
+  const [studentConsentBeforeRows] = await db.execute(
+    "SELECT consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+    [student.id],
+  );
+  const crossSchoolConsentEdit = await api("POST","/api/admin/usuarios",teacher,{
+    nome:"CI Aluno",
+    email:"ci-e2e-student@goschool.test",
+    tipo:"aluno",
+    turma_id:turma2Id,
+    consentimento:true,
+    responsavelNome:"Responsável alterado na escola 2",
+    responsavelVinculo:"Responsável legal",
+  },escola2Id);
+  expectStatus(crossSchoolConsentEdit,409,"Multi-escolas: escola não pode substituir consentimento global de aluno compartilhado");
+  assert.equal(crossSchoolConsentEdit.data.codigo,"CONSENTIMENTO_GLOBAL_PROTEGIDO");
+  const [studentConsentAfterRows] = await db.execute(
+    "SELECT consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+    [student.id],
+  );
+  assert.deepEqual(studentConsentAfterRows[0],studentConsentBeforeRows[0]);
   const school1Classes = await api("GET","/api/admin/turmas",admin);
   const school2Classes = await api("GET","/api/admin/turmas",teacher,undefined,escola2Id);
   expectStatus(school1Classes,200,"Multi-escolas: listar turmas da primeira escola");

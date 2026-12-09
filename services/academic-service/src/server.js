@@ -112,36 +112,14 @@ async function requireAdmin(req, res, next) {
 
 
 async function requireDedAccess(req, res, next) {
-  try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [rows] = await pool.execute(
-      "SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const user = rows[0];
-    if (!user || !user.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (user.tipo !== "professor")
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Importação do DED disponível apenas para professores.",
-      });
-    req.dedUser = user;
-    next();
-  } catch {
-    return res.status(401).json({
-      sucesso: false,
-      erro: "Faça login no GoSchool para importar dados.",
-    });
-  }
+  return requireSessionUser(req, res, () => {
+    if (req.sessionUser.tipo !== "professor") {
+      return res.status(403).json({ sucesso:false, erro:"Importação do DED disponível apenas para professores." });
+    }
+    req.dedUser = req.sessionUser;
+    return next();
+  });
 }
-
 app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
   try {
     const turma = String(req.query.turma || "").trim();
@@ -150,13 +128,13 @@ app.get("/api/ded/alunos", requireDedAccess, async (req, res) => {
       return res.status(400).json({ sucesso: false, erro: "Informe uma turma e um ano letivo válidos." });
     }
     const [turmas] = await pool.execute(
-      "SELECT id,nome,ano_letivo FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
-      [turma, ano, ano],
+      "SELECT id,nome,ano_letivo FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      [req.school.id,turma, ano, ano],
     );
     if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada." });
     const [alunos] = await pool.execute(
-      "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=? ORDER BY nome",
-      [turmas[0].id],
+      "SELECT u.id,u.nome,u.email FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",
+      [req.school.id,turmas[0].id],
     );
     const estudantes = alunos.map((aluno) => {
       const local = String(aluno.email || "").toLowerCase().split("@")[0];
@@ -187,13 +165,13 @@ app.post("/api/ded/importacoes/preview", requireDedAccess, async (req, res) => {
   const colunaNome = acharColuna(["estudante", "aluno", "nome", "nome do aluno"]) || headers[1];
   if (!colunaNome) return res.status(400).json({ sucesso: false, erro: "Não encontrei a coluna de nome do estudante." });
   const [turmas] = await pool.execute(
-    "SELECT id FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
-    [turma, ano, ano],
+    "SELECT id FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+    [req.school.id,turma, ano, ano],
   );
   if (!turmas.length) return res.status(404).json({ sucesso: false, erro: "Turma não encontrada para o ano informado." });
   const [alunos] = await pool.execute(
-    "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
-    [turmas[0].id],
+    "SELECT u.id,u.nome,u.email FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
+    [req.school.id,turmas[0].id],
   );
   const porMatricula = new Map();
   const matriculasDuplicadas = new Set();
@@ -397,8 +375,8 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     await conn.beginTransaction();
 
     const [turmas] = await conn.execute(
-      "SELECT id,ano_letivo FROM turmas WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
-      [turma, ano, ano],
+      "SELECT id,ano_letivo FROM turmas WHERE escola_id=? AND LOWER(TRIM(nome))=LOWER(TRIM(?)) AND (? IS NULL OR ano_letivo=?) LIMIT 1",
+      [req.school.id,turma, ano, ano],
     );
     if (!turmas.length) {
       await conn.rollback();
@@ -416,8 +394,8 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     const config = await loadAcademicConfig(conn, turmaId, anoLetivo);
 
     const [alunos] = await conn.execute(
-      "SELECT id,nome,email,turma_id FROM usuarios WHERE tipo='aluno' AND ativo=1 AND turma_id=?",
-      [turmaId],
+      "SELECT u.id,u.nome,u.email,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
+      [req.school.id,turmaId],
     );
     const porMatricula = new Map();
     const porNome = new Map();
@@ -438,8 +416,9 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
     }
 
     const [importResult] = await conn.execute(
-      "INSERT INTO ded_importacoes (turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?)",
+      "INSERT INTO ded_importacoes (escola_id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por) VALUES (?,?,?,?,?,?,?,?)",
       [
+        req.school.id,
         turma,
         disciplina,
         ano,
@@ -498,18 +477,18 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
 
         // Reimportar a mesma planilha atualiza a nota DED existente em vez de duplicá-la.
         const [existing] = await conn.execute(
-          "SELECT id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND descricao=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
-          [aluno.id, disciplina, descricao, periodoInformado, anoLetivo],
+          "SELECT id FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND disciplina=? AND descricao=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
+          [req.school.id,aluno.id, disciplina, descricao, periodoInformado, anoLetivo],
         );
         if (existing.length) {
           await conn.execute(
-            "UPDATE academico_avaliacoes SET professor_id=?,nota=?,nota_maxima=?,peso=1,data_avaliacao=NULL WHERE id=?",
-            [req.dedUser.id, nota, notaMaxima, existing[0].id],
+            "UPDATE academico_avaliacoes SET professor_id=?,nota=?,nota_maxima=?,peso=1,data_avaliacao=NULL WHERE id=? AND escola_id=?",
+            [req.dedUser.id, nota, notaMaxima, existing[0].id,req.school.id],
           );
         } else {
           await conn.execute(
-            "INSERT INTO academico_avaliacoes (aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?, ?,1,?,?,NULL)",
-            [aluno.id, req.dedUser.id, disciplina, descricao, nota, notaMaxima, periodoInformado, anoLetivo],
+            "INSERT INTO academico_avaliacoes (escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES (?,?,?,?,?,?,?, ?,1,?,?,NULL)",
+            [req.school.id,aluno.id, req.dedUser.id, disciplina, descricao, nota, notaMaxima, periodoInformado, anoLetivo],
           );
         }
         notasImportadas++;
@@ -519,8 +498,9 @@ app.post("/api/ded/importacoes", requireDedAccess, async (req, res) => {
       const faltas = faltasHeader ? numero(item.row[faltasHeader]) : null;
       if (faltas !== null && Number.isInteger(faltas) && faltas >= 0) {
         await conn.execute(
-          "INSERT INTO academico_registros (nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,NULL,?,NULL,?,?)",
+          "INSERT INTO academico_registros (escola_id,nome_aluno,disciplina,categoria,descricao,valor,valor_maximo,periodo,data_registro,observacao,criado_por) VALUES (?,?,?,?,?,?,?,NULL,?,NULL,?,?)",
           [
+            req.school.id,
             aluno.nome,
             disciplina,
             "Faltas (DED)",
@@ -567,8 +547,8 @@ app.get(
         .json({ sucesso: false, erro: "Identificador inválido." });
     try {
       const [rows] = await pool.execute(
-        "SELECT id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por,criado_em FROM ded_importacoes WHERE id=? LIMIT 1",
-        [id],
+        "SELECT id,turma,disciplina,ano_letivo,bimestre,total_registros,dados,criado_por,criado_em FROM ded_importacoes WHERE id=? AND escola_id=? LIMIT 1",
+        [id,req.school.id],
       );
       const item = rows[0];
       if (!item)

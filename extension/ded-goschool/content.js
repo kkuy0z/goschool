@@ -122,7 +122,13 @@
         alert("Não foi possível enviar ao GoSchool (" + reason + "). Um arquivo JSON foi salvo como alternativa; importe-o manualmente.");
         return;
       }
-      alert("Captura #" + response.data.captura_id + " recebida pelo GoSchool e aguardando sua revisão. Nenhuma nota ou falta foi importada.");
+      if (response.data.status === "importada") {
+        alert("Esta tabela já foi importada anteriormente. O GoSchool não criou uma nova importação.");
+      } else if (response.data.duplicada) {
+        alert("Esta tabela já foi recebida e continua pendente no GoSchool. Abra a página de importação para revisá-la.");
+      } else {
+        alert("Captura #" + response.data.captura_id + " recebida pelo GoSchool e aguardando sua revisão. Nenhuma nota ou falta foi importada.");
+      }
     });
   });
 

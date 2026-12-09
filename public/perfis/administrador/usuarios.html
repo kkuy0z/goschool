@@ -271,9 +271,10 @@
 
           <label for="edicaoUsuarioTipo">Perfil</label>
           <select id="edicaoUsuarioTipo" required>
-            <option value="adm">Administrador</option>
+            <option value="adm">Administrador escolar</option>
             <option value="professor">Professor</option>
             <option value="aluno">Aluno</option>
+            <option value="servidor">Servidor</option>
           </select>
 
           <label for="edicaoUsuarioTurma">Turma</label>
@@ -521,9 +522,6 @@
         if (id === null || id === undefined || String(id).trim() === "") {
           botaoEditar.disabled = true;
           botaoEditar.title = "Identificador do usuário indisponível";
-        } else if (usuario.role === "servidor") {
-          botaoEditar.disabled = true;
-          botaoEditar.title = "A edição do perfil de servidor ainda não está disponível nesta tela.";
         } else {
           botaoEditar.addEventListener("click", () => {
             abrirModalEdicaoUsuario(String(id));
@@ -704,6 +702,19 @@
         });
 
         formEdicaoUsuario.addEventListener("submit", salvarEdicaoUsuario);
+        document.getElementById("edicaoUsuarioTipo")?.addEventListener("change", atualizarCampoTurmaPorPerfil);
+        atualizarCampoTurmaPorPerfil();
+      }
+
+      function atualizarCampoTurmaPorPerfil() {
+        const tipo = document.getElementById("edicaoUsuarioTipo").value;
+        const campo = document.getElementById("edicaoUsuarioTurma");
+        const label = document.querySelector('label[for="edicaoUsuarioTurma"]');
+        const exigeTurma = tipo === "aluno" || tipo === "professor";
+        campo.hidden = !exigeTurma;
+        if (label) label.hidden = !exigeTurma;
+        campo.required = exigeTurma;
+        if (!exigeTurma) campo.value = "";
       }
 
       async function abrirModalEdicaoUsuario(id) {
@@ -736,6 +747,7 @@
 
           document.getElementById("edicaoUsuarioTipo").value =
             usuario.tipo ?? usuario.role ?? "aluno";
+          atualizarCampoTurmaPorPerfil();
 
           document.getElementById("edicaoUsuarioTurma").value = usuario.turma_id ? String(usuario.turma_id) : "";
 
@@ -775,7 +787,9 @@
           nome: document.getElementById("edicaoUsuarioNome").value.trim(),
           email: document.getElementById("edicaoUsuarioEmail").value.trim(),
           tipo: document.getElementById("edicaoUsuarioTipo").value,
-          turma_id: document.getElementById("edicaoUsuarioTurma").value || null,
+          turma_id: ["aluno", "professor"].includes(document.getElementById("edicaoUsuarioTipo").value)
+            ? (document.getElementById("edicaoUsuarioTurma").value || null)
+            : null,
           ativo: document.getElementById("edicaoUsuarioAtivo").checked,
         };
 

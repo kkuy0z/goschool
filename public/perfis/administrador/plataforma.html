@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2341">
+  <title>Administração da plataforma | GoSchool</title>
+  <link rel="icon" type="image/png" href="/logo-simplificada.png?v=3">
+  <link rel="stylesheet" href="/perfis/administrador/css/plataforma.css">
+  <script src="/perfis/administrador/js/plataforma.js" defer></script>
+</head>
+<body>
+  <main class="platform-shell">
+    <header class="platform-header">
+      <a class="brand" href="/"><img src="/logo-simplificada.png" alt="GoSchool"><span>GoSchool <small>ADMINISTRAÇÃO DA PLATAFORMA</small></span></a>
+      <a class="back-link" href="/">Voltar ao início</a>
+    </header>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">GESTÃO INSTITUCIONAL</p>
+        <h1>Solicitações de escolas</h1>
+        <p class="intro-copy">Analise os pedidos de cadastro e autorize novas instituições a utilizar o GoSchool.</p>
+      </div>
+      <button class="refresh-button" id="refresh-button" type="button">↻ Atualizar lista</button>
+    </section>
+    <section class="summary-grid" aria-label="Resumo">
+      <article class="summary-card"><span class="summary-label">Aguardando análise</span><strong id="pending-count">—</strong><small>Solicitações pendentes</small></article>
+      <article class="summary-card"><span class="summary-label">Área administrativa</span><strong>Global</strong><small>Escopo da plataforma</small></article>
+    </section>
+    <section class="requests-section">
+      <div class="section-heading"><div><h2>Fila de análise</h2><p>Os pedidos são exibidos por ordem de recebimento.</p></div><span class="live-indicator"><i></i> Dados atualizados sob demanda</span></div>
+      <div id="page-status" class="page-status" role="status" aria-live="polite">Verificando acesso...</div>
+      <div id="requests-list" class="requests-list" aria-live="polite"></div>
+    </section>
+    <footer>GoSchool · Administração central da plataforma</footer>
+  </main>
+  <dialog id="result-dialog" class="result-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="dialog-x" aria-label="Fechar">×</button></form>
+    <p class="eyebrow">ESCOLA APROVADA</p>
+    <h2>Convite do administrador</h2>
+    <p id="dialog-message" class="dialog-copy"></p>
+    <div id="invite-panel" hidden>
+      <label for="invite-token">Token de convite de uso único</label>
+      <textarea id="invite-token" readonly rows="3"></textarea>
+      <p class="token-warning">Copie e encaminhe por um canal institucional seguro. O token é exibido somente nesta confirmação.</p>
+      <button id="copy-invite" class="primary-button" type="button">Copiar convite</button>
+    </div>
+    <button class="secondary-button" id="close-result" type="button">Fechar</button>
+  </dialog>
+</body>
+</html>

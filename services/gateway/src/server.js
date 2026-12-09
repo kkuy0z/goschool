@@ -268,6 +268,7 @@ const pageAliases = new Map([
   ["/ded-importar.html", "/perfis/professor/ded-importar.html"],
   ["/Admin", "/perfis/administrador/adm.html"],
   ["/adm.html", "/perfis/administrador/adm.html"],
+  ["/plataforma.html", "/perfis/administrador/plataforma.html"],
   ["/academico-admin.html", "/perfis/administrador/academico-admin.html"],
   ["/academico-vinculos.html", "/perfis/administrador/academico-vinculos.html"],
   ["/estoque.html", "/perfis/administrador/estoque.html"],

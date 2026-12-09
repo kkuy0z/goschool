@@ -132,6 +132,8 @@ function publicUser(row) {
     nome: row.nome,
     email: row.email,
     tipo: row.tipo,
+    papel_escolar: row.papel_escolar || null,
+    escola_id: row.escola_id == null ? null : Number(row.escola_id),
   };
 }
 
@@ -223,26 +225,64 @@ app.post("/auth/google/callback", async (req, res) => {
       });
     }
 
-    if (
-      user.tipo === "aluno" &&
-      (
-        user.consentimento_responsavel !== 1 &&
-        user.consentimento_responsavel !== true ||
-        !user.consentimento_hash ||
-        !user.responsavel_nome ||
-        !user.responsavel_vinculo
-      )
-    ) {
+    // Enquanto os módulos legados ainda não estiverem isolados por escola,
+    // somente contas vinculadas à instituição legada podem iniciar sessão.
+    // Se a migração ainda não foi aplicada no ambiente, mantém o fluxo legado.
+    let defaultSchoolId = null;
+    let allowedMemberships = [];
+    let membershipSchemaAvailable = true;
+    try {
+      const [memberships] = await pool.execute(
+        "SELECT DISTINCT e.id,e.slug,eu.papel FROM escola_usuarios eu " +
+        "JOIN escolas e ON e.id=eu.escola_id " +
+        "JOIN licencas_escola l ON l.escola_id=e.id AND l.status IN ('avaliacao','ativa') " +
+        "AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) " +
+        "WHERE eu.usuario_id=? AND eu.status='ativo' AND e.status='ativa'",
+        [user.id],
+      );
+      allowedMemberships = process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY === "true"
+        ? memberships
+        : memberships.filter((membership) => membership.slug === "escola-estadual-newton-amaral");
+      if (!allowedMemberships.length) {
+        return res.status(403).json({
+          erro: "Sua conta ainda não possui vínculo ativo em uma instituição liberada no GoSchool.",
+        });
+      }
+      if (allowedMemberships.length === 1) defaultSchoolId = Number(allowedMemberships[0].id);
+    } catch (membershipError) {
+      if (membershipError.code !== "ER_NO_SUCH_TABLE") throw membershipError;
+      membershipSchemaAvailable = false;
+    }
+
+    const schoolRoleMap = {
+      admin_escolar:"adm",
+      professor:"professor",
+      aluno:"aluno",
+      responsavel:"responsavel",
+      servidor:"servidor",
+    };
+    const selectedMembership = allowedMemberships.length === 1 ? allowedMemberships[0] : null;
+    const effectiveRole = selectedMembership
+      ? schoolRoleMap[selectedMembership.papel]
+      : (membershipSchemaAvailable ? null : user.tipo);
+    if (selectedMembership && !effectiveRole) {
+      return res.status(403).json({erro:"O vínculo escolar possui um papel não reconhecido."});
+    }
+    if (!membershipSchemaAvailable && !["aluno","professor","adm"].includes(user.tipo)) {
+      return res.status(403).json({erro:"Perfil institucional inválido."});
+    }
+    if (effectiveRole === "aluno" && (
+      (user.consentimento_responsavel !== 1 && user.consentimento_responsavel !== true) ||
+      !user.consentimento_hash || !user.responsavel_nome || !user.responsavel_vinculo
+    )) {
       return res.status(403).json({
-        erro: "O cadastro do aluno ainda não possui o consentimento obrigatório do responsável legal. Procure a coordenação.",
+        erro:"O cadastro do aluno ainda não possui o consentimento obrigatório do responsável legal. Procure a coordenação.",
       });
     }
 
-    if (!["aluno", "professor", "adm"].includes(user.tipo)) {
-      return res.status(403).json({
-        erro: "Perfil institucional inválido.",
-      });
-    }
+    const responseUser = selectedMembership
+      ? {...user,tipo:effectiveRole,papel_escolar:selectedMembership.papel,escola_id:Number(selectedMembership.id)}
+      : user;
 
     etapa = "criacao-sessao";
     try {
@@ -251,22 +291,29 @@ app.post("/auth/google/callback", async (req, res) => {
         [user.id],
       );
     } catch (accessError) {
-      console.error(
-        "[auth] Falha ao registrar último acesso. Aplique a migração:",
-        accessError.message,
-      );
+      console.error("[auth] Falha ao registrar último acesso. Aplique a migração:",accessError.message);
     }
-    issueSession(res, user);
+    issueSession(res,responseUser);
+    if (defaultSchoolId) {
+      const schoolContext = jwt.sign(
+        {sub:String(user.id),escolaId:defaultSchoolId},
+        JWT_SECRET,
+        {expiresIn:"8h",issuer:"goschool-school-context"},
+      );
+      res.cookie("goschool_active_school",schoolContext,secureCookie());
+    }
 
+    const destinations = {
+      adm:"/perfis/administrador/adm.html",
+      professor:"/perfis/professor/professor.html",
+      aluno:"/perfis/aluno/aluno.html",
+    };
     return res.json({
-      sucesso: true,
-      usuario: publicUser(user),
-      destino:
-        user.tipo === "adm"
-          ? "/adm.html"
-          : user.tipo === "professor"
-            ? "/professor.html"
-            : "/aluno.html",
+      sucesso:true,
+      usuario:publicUser(responseUser),
+      destino:selectedMembership
+        ? (destinations[effectiveRole] || "/perfis/compartilhado/inicio.html")
+        : (membershipSchemaAvailable ? "/perfis/compartilhado/escolher-escola.html" : (destinations[user.tipo] || "/perfis/compartilhado/inicio.html")),
     });
   } catch (error) {
     console.error("[auth] Google sign-in failed:", {
@@ -300,9 +347,10 @@ app.get("/api/me", async (req, res) => {
     });
 
     const [rows] = await pool.execute(
-      `SELECT id, nome, email, tipo, ativo, turma_id
+      `SELECT id,nome,email,tipo,ativo,consentimento_responsavel,
+              consentimento_hash,responsavel_nome,responsavel_vinculo
        FROM usuarios
-       WHERE id = ?
+       WHERE id=?
        LIMIT 1`,
       [claims.sub],
     );
@@ -319,9 +367,59 @@ app.get("/api/me", async (req, res) => {
       issueCsrfCookie(res);
     }
 
+    let sessionUser = user;
+    try {
+      const schoolClaims = jwt.verify(
+        req.cookies.goschool_active_school || "",
+        JWT_SECRET,
+        { issuer: "goschool-school-context" },
+      );
+      if (String(schoolClaims.sub) === String(claims.sub)) {
+        const [memberships] = await pool.execute(
+          `SELECT eu.papel,eu.escola_id
+           FROM escola_usuarios eu
+           JOIN escolas e ON e.id=eu.escola_id AND e.status='ativa'
+           JOIN licencas_escola l ON l.escola_id=e.id
+           WHERE eu.usuario_id=? AND eu.escola_id=? AND eu.status='ativo'
+             AND l.status IN ('avaliacao','ativa')
+             AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+           ORDER BY l.id DESC LIMIT 1`,
+          [claims.sub, Number(schoolClaims.escolaId)],
+        );
+        const membership = memberships[0];
+        if (membership) {
+          const schoolRole = {
+            admin_escolar: "adm",
+            professor: "professor",
+            aluno: "aluno",
+            responsavel: "responsavel",
+            servidor: "servidor",
+          }[membership.papel];
+          if (!schoolRole) {
+            return res.status(403).json({sucesso:false,erro:"O vínculo escolar possui um papel não reconhecido."});
+          }
+          if (schoolRole === "aluno" && (
+            (user.consentimento_responsavel !== 1 && user.consentimento_responsavel !== true) ||
+            !user.consentimento_hash || !user.responsavel_nome || !user.responsavel_vinculo
+          )) {
+            return res.status(403).json({sucesso:false,erro:"O cadastro do aluno ainda não possui o consentimento obrigatório do responsável legal."});
+          }
+          sessionUser = {
+            ...user,
+            tipo:schoolRole,
+            papel_escolar:membership.papel,
+            escola_id:Number(membership.escola_id),
+          };
+        }
+      }
+    } catch {
+      // Sem contexto escolar selecionado, mantém o perfil global apenas
+      // para permitir que o frontend abra a tela de seleção de escola.
+    }
+
     return res.json({
       sucesso: true,
-      usuario: publicUser(user),
+      usuario: publicUser(sessionUser),
     });
   } catch {
     return res.status(401).json({
@@ -391,6 +489,13 @@ app.post("/api/logout", (_req, res) => {
   });
 
   res.clearCookie(CSRF_COOKIE_NAME, {
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+
+  res.clearCookie("goschool_active_school", {
+    httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",

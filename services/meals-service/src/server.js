@@ -82,11 +82,12 @@ function normalizarTermoAlergia(valor) {
     .toLocaleLowerCase("pt-BR");
 }
 
-async function registrarAlertasAlergia(usuarioId, refeicoes) {
+async function registrarAlertasAlergia(usuarioId, escolaId, refeicoes) {
   // Restrições cadastradas pela coordenação são globais: entram na avaliação
   // de todos os alunos, independentemente de associação individual.
   const [restrictionRows] = await pool.execute(
-    "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+    "SELECT id,nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1",
+    [escolaId],
   );
   const [settingsRows] = await pool.execute(
     "SELECT alergias FROM configuracoes_usuario WHERE usuario_id=? LIMIT 1",
@@ -118,10 +119,10 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
   const linked = new Map();
   if (mealIds.length) {
     const [linkedRows] = await pool.execute(
-      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 WHERE ri.refeicao_id IN (" +
+      "SELECT ri.refeicao_id,ra.nome FROM refeicao_ingredientes ri JOIN ingrediente_restricoes ir ON ir.ingrediente_id=ri.ingrediente_id AND ir.escola_id=ri.escola_id JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.escola_id=ri.escola_id AND ra.ativo=1 WHERE ri.escola_id=? AND ri.refeicao_id IN (" +
         mealIds.map(() => "?").join(",") +
         ")",
-      mealIds,
+      [escolaId, ...mealIds],
     );
     for (const row of linkedRows) {
       const key = Number(row.refeicao_id);
@@ -160,14 +161,15 @@ async function registrarAlertasAlergia(usuarioId, refeicoes) {
     try {
       await conn.beginTransaction();
       const [created] = await conn.execute(
-        "INSERT IGNORE INTO notificacoes (usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?)",
-        [usuarioId, "alergia", titulo, mensagem, chave],
+        "INSERT IGNORE INTO notificacoes (escola_id,usuario_id,tipo,titulo,mensagem,chave_evento) VALUES (?,?,?,?,?,?)",
+        [escolaId, usuarioId, "alergia", titulo, mensagem, chave],
       );
       if (created.affectedRows) {
         await enqueueOutboxEvent(conn, {
           chaveEvento: "push:alergia:" + usuarioId + ":" + refeicao.id + ":" + (refeicao.dia_semana || "sem-dia"),
           tipoEvento: "notificacao.push.solicitada",
           payload: {
+            escolaId: Number(escolaId),
             usuarioId: Number(usuarioId),
             titulo,
             mensagem,
@@ -215,37 +217,65 @@ function normalizarRefeicao(row) {
 
 async function autenticarCardapio(req, res, next) {
   try {
-    if (!JWT_SECRET)
-      return res.status(503).json({ erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
+    if (!req.cookies[COOKIE_NAME]) {
+      return res.status(401).json({ sucesso: false, erro: "Faça login para acessar o cardápio." });
+    }
+    if (!JWT_SECRET) {
+      return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
+    }
+    const claims = jwt.verify(req.cookies[COOKIE_NAME], JWT_SECRET, {
       issuer: "goschool-auth",
     });
+    const schoolClaims = jwt.verify(
+      req.cookies.goschool_active_school || "",
+      JWT_SECRET,
+      { issuer: "goschool-school-context" },
+    );
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
+      return res.status(403).json({ sucesso: false, codigo: "CONTEXTO_ESCOLA_INVALIDO", erro: "Selecione novamente a escola." });
+    }
     const [rows] = await pool.execute(
-      "SELECT id, tipo, ativo FROM usuarios WHERE id = ? LIMIT 1",
-      [claims.sub],
+      `SELECT u.id,u.tipo,u.ativo,eu.papel,e.id AS escola_id,e.slug
+       FROM usuarios u
+       JOIN escola_usuarios eu ON eu.usuario_id=u.id
+       JOIN escolas e ON e.id=eu.escola_id
+       JOIN licencas_escola l ON l.escola_id=e.id
+       WHERE u.id=? AND eu.escola_id=? AND eu.status='ativo'
+         AND e.status='ativa' AND l.status IN ('avaliacao','ativa')
+         AND (l.fim_em IS NULL OR l.fim_em>=CURDATE())
+       ORDER BY l.id DESC LIMIT 1`,
+      [claims.sub, Number(schoolClaims.escolaId)],
     );
     const user = rows[0];
-    if (!user || !user.ativo)
-      return res
-        .status(401)
-        .json({ erro: "Sessão inválida ou conta inativa." });
-    req.cardapioUser = user;
+    if (!user || !user.ativo) {
+      return res.status(401).json({ sucesso: false, erro: "Sessão inválida ou vínculo escolar inativo." });
+    }
+    if (user.slug !== "escola-estadual-newton-amaral" &&
+        process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+      return res.status(503).json({ sucesso: false, codigo: "MODULOS_AINDA_NAO_MULTI_TENANT", erro: "O cardápio desta escola ainda não foi liberado." });
+    }
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
+    req.cardapioUser = { id:Number(user.id), tipo:roleMap[user.papel] || user.tipo, papel:user.papel };
+    req.school = { id: Number(user.escola_id), slug: user.slug };
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ erro: "Faça login para acessar o cardápio." });
+  } catch (error) {
+    const invalidToken = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    return res.status(invalidToken ? 403 : 503).json({
+      sucesso: false,
+      erro: invalidToken ? "Faça login e selecione uma escola ativa." : "Não foi possível validar o vínculo escolar.",
+    });
   }
 }
 
 function exigirAdminCardapio(req, res, next) {
-  if (req.cardapioUser?.tipo !== "adm")
-    return res
-      .status(403)
-      .json({ erro: "Apenas administradores podem alterar o cardápio." });
+  if (req.cardapioUser?.papel !== "admin_escolar") {
+    return res.status(403).json({
+      sucesso: false,
+      erro: "Apenas a administração desta escola pode alterar o cardápio.",
+    });
+  }
   return next();
 }
-
 function validarDadosRefeicao(body) {
   const nome = String(body?.nome || "").trim();
   const categoria = String(body?.categoria || "").trim();
@@ -308,10 +338,11 @@ function valoresRefeicao(body, userId) {
 
 app.use("/api/cardapio", autenticarCardapio);
 
-app.get("/api/cardapio/categorias", async (_req, res) => {
+app.get("/api/cardapio/categorias", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT nome FROM restricoes_alimentares WHERE ativo=1 ORDER BY nome",
+      "SELECT nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1 ORDER BY nome",
+      [req.school.id],
     );
     const alergicos = [
       ...new Map(
@@ -347,8 +378,8 @@ app.post(
       });
     try {
       const [existing] = await pool.execute(
-        "SELECT id FROM restricoes_alimentares WHERE LOWER(nome)=LOWER(?) LIMIT 1",
-        [nome],
+        "SELECT id FROM restricoes_alimentares WHERE escola_id=? AND LOWER(nome)=LOWER(?) LIMIT 1",
+        [req.school.id, nome],
       );
       if (existing.length)
         return res.status(409).json({
@@ -356,8 +387,8 @@ app.post(
           erro: "Esse alergênico já está cadastrado.",
         });
       const [result] = await pool.execute(
-        "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
-        [nome, "Alergênico do cardápio"],
+        "INSERT INTO restricoes_alimentares(escola_id,nome,descricao) VALUES(?,?,?)",
+        [req.school.id, nome, "Alergênico do cardápio"],
       );
       res.status(201).json({ sucesso: true, id: result.insertId, nome });
     } catch (e) {
@@ -376,11 +407,12 @@ app.post(
 app.get("/api/cardapio/hoje", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f WHERE f.dia_semana = ? ORDER BY f.horario, f.id",
-      [diaAtualCardapio()],
+      "SELECT f.* FROM refeicoes f WHERE f.escola_id=? AND f.dia_semana = ? ORDER BY f.horario, f.id",
+      [req.school.id, diaAtualCardapio()],
     );
     const cardapio = await registrarAlertasAlergia(
       req.cardapioUser.id,
+      req.school.id,
       rows.map(normalizarRefeicao),
     );
     res.json({ sucesso: true, cardapio });
@@ -403,10 +435,12 @@ app.get("/api/cardapio/hoje", async (req, res) => {
 app.get("/api/cardapio/semana", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'), f.horario, f.id",
+      "SELECT f.* FROM refeicoes f WHERE f.escola_id=? ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'), f.horario, f.id",
+      [req.school.id],
     );
     const normalizadas = await registrarAlertasAlergia(
       req.cardapioUser.id,
+      req.school.id,
       rows.map(normalizarRefeicao),
     );
     const cardapio = Object.fromEntries(DIAS_CARDAPIO.map((dia) => [dia, []]));
@@ -439,8 +473,8 @@ app.get("/api/cardapio/:id([0-9]+)", async (req, res) => {
     return res.status(400).json({ sucesso: false, erro: "ID inválido." });
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f WHERE f.id=? LIMIT 1",
-      [id],
+      "SELECT f.* FROM refeicoes f WHERE f.id=? AND f.escola_id=? LIMIT 1",
+      [id, req.school.id],
     );
     if (!rows.length)
       return res
@@ -448,6 +482,7 @@ app.get("/api/cardapio/:id([0-9]+)", async (req, res) => {
         .json({ sucesso: false, erro: "Refeição não encontrada." });
     const [cardapio] = await registrarAlertasAlergia(
       req.cardapioUser.id,
+      req.school.id,
       rows.map(normalizarRefeicao),
     );
     res.json({ sucesso: true, cardapio });
@@ -465,8 +500,8 @@ app.post("/api/cardapio", exigirAdminCardapio, async (req, res) => {
   try {
     const values = valoresRefeicao(req.body, req.cardapioUser.id);
     const [result] = await pool.execute(
-      "INSERT INTO refeicoes (nome,descricao,categoria,dia_semana,horario,calorias,proteina,carboidrato,imagem,alergicos,observacoes,criado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-      values,
+      "INSERT INTO refeicoes (escola_id,nome,descricao,categoria,dia_semana,horario,calorias,proteina,carboidrato,imagem,alergicos,observacoes,criado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      [req.school.id, ...values],
     );
     res.status(201).json({
       sucesso: true,
@@ -490,12 +525,13 @@ app.put("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
   try {
     const values = valoresRefeicao(req.body, req.cardapioUser.id);
     const [result] = await pool.execute(
-      "UPDATE refeicoes SET nome=?,descricao=?,categoria=?,dia_semana=?,horario=?,calorias=?,proteina=?,carboidrato=?,imagem=?,alergicos=?,observacoes=? WHERE id=?",
-      [...values.slice(0, 11), id],
+      "UPDATE refeicoes SET nome=?,descricao=?,categoria=?,dia_semana=?,horario=?,calorias=?,proteina=?,carboidrato=?,imagem=?,alergicos=?,observacoes=? WHERE id=? AND escola_id=?",
+      [...values.slice(0, 11), id, req.school.id],
     );
     if (!result.affectedRows) {
-      const [rows] = await pool.execute("SELECT id FROM refeicoes WHERE id=?", [
+      const [rows] = await pool.execute("SELECT id FROM refeicoes WHERE id=? AND escola_id=?", [
         id,
+        req.school.id,
       ]);
       if (!rows.length)
         return res
@@ -516,8 +552,9 @@ app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
   if (!Number.isSafeInteger(id) || id <= 0)
     return res.status(400).json({ sucesso: false, erro: "ID inválido." });
   try {
-    const [result] = await pool.execute("DELETE FROM refeicoes WHERE id=?", [
+    const [result] = await pool.execute("DELETE FROM refeicoes WHERE id=? AND escola_id=?", [
       id,
+      req.school.id,
     ]);
     if (!result.affectedRows)
       return res
@@ -687,8 +724,9 @@ app.post(
     let connection, channel, importacaoId;
     try {
       const [created] = await pool.execute(
-        "INSERT INTO cardapio_importacoes(arquivo_nome,status,total_linhas,criado_por) VALUES(?,'recebida',?,?)",
+        "INSERT INTO cardapio_importacoes(escola_id,arquivo_nome,status,total_linhas,criado_por) VALUES(?,?,'recebida',?,?)",
         [
+          req.school.id,
           req.file.originalname.slice(0, 255),
           parsed.length,
           req.cardapioUser.id,
@@ -703,6 +741,7 @@ app.post(
       const payload = Buffer.from(
         JSON.stringify({
           importacaoId,
+          escolaId: req.school.id,
           usuarioId: req.cardapioUser.id,
           rows: parsed,
         }),
@@ -723,12 +762,13 @@ app.post(
       if (importacaoId) {
         await pool
           .execute(
-            "UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=?",
+            "UPDATE cardapio_importacoes SET status='falhou',erros=?,concluido_em=CURRENT_TIMESTAMP WHERE id=? AND escola_id=?",
             [
               JSON.stringify([
                 { erro: "Não foi possível encaminhar a tarefa à fila." },
               ]),
               importacaoId,
+              req.school.id,
             ],
           )
           .catch(() => {});
@@ -752,7 +792,8 @@ app.get(
   async (_req, res) => {
     try {
       const [rows] = await pool.execute(
-        "SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes ORDER BY id DESC LIMIT 100",
+        "SELECT id,arquivo_nome,status,total_linhas,linhas_importadas,erros,criado_em,concluido_em FROM cardapio_importacoes WHERE escola_id=? ORDER BY id DESC LIMIT 100",
+        [req.school.id],
       );
       return res.json({
         sucesso: true,
@@ -800,10 +841,12 @@ app.get(
         peixes: ["peixe", "peixes"],
       };
       const [ingredientsToRepair] = await pool.execute(
-        "SELECT id,nome FROM ingredientes WHERE ativo=1",
+        "SELECT id,nome FROM ingredientes WHERE escola_id=? AND ativo=1",
+        [req.school.id],
       );
       const [activeRestrictions] = await pool.execute(
-        "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+        "SELECT id,nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1",
+        [req.school.id],
       );
       for (const ingredient of ingredientsToRepair) {
         const ingredientName = normalizarIngrediente(ingredient.nome);
@@ -816,15 +859,16 @@ app.get(
           });
           if (matchingRestriction) {
             await pool.execute(
-              "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-              [ingredient.id, matchingRestriction.id],
+              "INSERT IGNORE INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+              [req.school.id, ingredient.id, matchingRestriction.id],
             );
           }
         }
       }
 
       const [rows] = await pool.execute(
-        "SELECT i.id,i.nome,i.ativo,ra.id AS restricao_id,ra.nome AS restricao_nome FROM ingredientes i LEFT JOIN ingrediente_restricoes ir ON ir.ingrediente_id=i.id LEFT JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.ativo=1 ORDER BY i.nome,ra.nome",
+        "SELECT i.id,i.nome,i.ativo,ra.id AS restricao_id,ra.nome AS restricao_nome FROM ingredientes i LEFT JOIN ingrediente_restricoes ir ON ir.ingrediente_id=i.id AND ir.escola_id=i.escola_id LEFT JOIN restricoes_alimentares ra ON ra.id=ir.restricao_id AND ra.escola_id=ir.escola_id AND ra.ativo=1 WHERE i.escola_id=? ORDER BY i.nome,ra.nome",
+        [req.school.id],
       );
       const grouped = new Map();
       for (const row of rows) {
@@ -901,13 +945,14 @@ app.post(
     try {
       await conn.beginTransaction();
       const [insert] = await conn.execute(
-        "INSERT INTO ingredientes(nome) VALUES(?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
-        [nome],
+        "INSERT INTO ingredientes(escola_id,nome) VALUES(?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
+        [req.school.id, nome],
       );
 
       // Consulta o cadastro real, incluindo todas as restrições personalizadas.
       const [restricoesCadastradas] = await conn.execute(
-        "SELECT id,nome FROM restricoes_alimentares WHERE ativo=1",
+        "SELECT id,nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1",
+        [req.school.id],
       );
       const associadas = new Map();
 
@@ -929,8 +974,8 @@ app.post(
 
         if (correspondenciaDireta || correspondenciaPorAlias) {
           await conn.execute(
-            "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-            [insert.insertId, restricao.id],
+            "INSERT IGNORE INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+            [req.school.id, insert.insertId, restricao.id],
           );
           associadas.set(Number(restricao.id), restricao.nome);
         }
@@ -953,12 +998,12 @@ app.post(
 
         const nomeRestricao = nomesPadrao[categoria];
         const [created] = await conn.execute(
-          "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
-          [nomeRestricao, "Alergênico identificado automaticamente no cadastro do ingrediente."],
+          "INSERT INTO restricoes_alimentares(escola_id,nome,descricao) VALUES(?,?,?)",
+          [req.school.id, nomeRestricao, "Alergênico identificado automaticamente no cadastro do ingrediente."],
         );
         await conn.execute(
-          "INSERT IGNORE INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-          [insert.insertId, created.insertId],
+          "INSERT IGNORE INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+          [req.school.id, insert.insertId, created.insertId],
         );
         associadas.set(Number(created.insertId), nomeRestricao);
       }
@@ -990,7 +1035,7 @@ app.get("/api/cardapio/admin/refeicoes/:id/ingredientes", exigirAdminCardapio, a
   const mealId = Number(req.params.id);
   if (!Number.isSafeInteger(mealId) || mealId < 1) return res.status(400).json({ sucesso: false, erro: "Refeição inválida." });
   try {
-    const [rows] = await pool.execute("SELECT ingrediente_id FROM refeicao_ingredientes WHERE refeicao_id=?", [mealId]);
+    const [rows] = await pool.execute("SELECT ingrediente_id FROM refeicao_ingredientes WHERE escola_id=? AND refeicao_id=?", [req.school.id, mealId]);
     return res.json({ sucesso: true, ingredienteIds: rows.map(row => Number(row.ingrediente_id)) });
   } catch (error) {
     console.error("[cardapio] consultar ingredientes da refeição:", error.message);
@@ -1006,15 +1051,15 @@ app.put("/api/cardapio/admin/refeicoes/:id/ingredientes", exigirAdminCardapio, a
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [meal] = await conn.execute("SELECT id FROM refeicoes WHERE id=? FOR UPDATE", [mealId]);
+    const [meal] = await conn.execute("SELECT id FROM refeicoes WHERE id=? AND escola_id=? FOR UPDATE", [mealId, req.school.id]);
     if (!meal.length) { await conn.rollback(); return res.status(404).json({ sucesso: false, erro: "Refeição não encontrada." }); }
     const uniqueIds = [...new Set(ids)];
     if (uniqueIds.length) {
-      const [found] = await conn.execute("SELECT id FROM ingredientes WHERE id IN (" + uniqueIds.map(() => "?").join(",") + ")", uniqueIds);
+      const [found] = await conn.execute("SELECT id FROM ingredientes WHERE escola_id=? AND id IN (" + uniqueIds.map(() => "?").join(",") + ")", [req.school.id, ...uniqueIds]);
       if (found.length !== uniqueIds.length) { await conn.rollback(); return res.status(400).json({ sucesso: false, erro: "Um ou mais ingredientes não existem." }); }
     }
-    await conn.execute("DELETE FROM refeicao_ingredientes WHERE refeicao_id=?", [mealId]);
-    for (const ingredientId of uniqueIds) await conn.execute("INSERT INTO refeicao_ingredientes(refeicao_id,ingrediente_id) VALUES(?,?)", [mealId, ingredientId]);
+    await conn.execute("DELETE FROM refeicao_ingredientes WHERE escola_id=? AND refeicao_id=?", [req.school.id, mealId]);
+    for (const ingredientId of uniqueIds) await conn.execute("INSERT INTO refeicao_ingredientes(escola_id,refeicao_id,ingrediente_id) VALUES(?,?,?)", [req.school.id, mealId, ingredientId]);
     await conn.commit();
     return res.json({ sucesso: true, ingredienteIds: uniqueIds });
   } catch (error) {
@@ -1029,10 +1074,10 @@ app.get("/api/cardapio/minhas-restricoes", async (req, res) => {
     const [rows] = await pool.execute(
       `SELECT r.id, r.nome, ur.observacao
        FROM usuario_restricoes ur
-       INNER JOIN restricoes_alimentares r ON r.id = ur.restricao_id
-       WHERE ur.usuario_id = ? AND r.ativo = 1
+       INNER JOIN restricoes_alimentares r ON r.id = ur.restricao_id AND r.escola_id=ur.escola_id
+       WHERE ur.escola_id=? AND ur.usuario_id = ? AND r.ativo = 1
        ORDER BY r.nome`,
-      [req.cardapioUser.id],
+      [req.school.id, req.cardapioUser.id],
     );
     return res.json({ sucesso: true, restricoes: rows });
   } catch (error) {
@@ -1060,8 +1105,8 @@ app.put("/api/cardapio/minhas-restricoes", async (req, res) => {
     if (uniqueIds.length) {
       const placeholders = uniqueIds.map(() => "?").join(",");
       const [validas] = await conn.execute(
-        `SELECT id FROM restricoes_alimentares WHERE ativo = 1 AND id IN (${placeholders})`,
-        uniqueIds,
+        `SELECT id FROM restricoes_alimentares WHERE escola_id=? AND ativo = 1 AND id IN (${placeholders})`,
+        [req.school.id, ...uniqueIds],
       );
       if (validas.length !== uniqueIds.length) {
         await conn.rollback();
@@ -1071,13 +1116,14 @@ app.put("/api/cardapio/minhas-restricoes", async (req, res) => {
         });
       }
     }
-    await conn.execute("DELETE FROM usuario_restricoes WHERE usuario_id = ?", [
+    await conn.execute("DELETE FROM usuario_restricoes WHERE escola_id=? AND usuario_id = ?", [
+      req.school.id,
       req.cardapioUser.id,
     ]);
     for (const id of uniqueIds) {
       await conn.execute(
-        "INSERT INTO usuario_restricoes (usuario_id, restricao_id) VALUES (?, ?)",
-        [req.cardapioUser.id, id],
+        "INSERT INTO usuario_restricoes (escola_id,usuario_id, restricao_id) VALUES (?, ?, ?)",
+        [req.school.id, req.cardapioUser.id, id],
       );
     }
     await conn.commit();
@@ -1097,10 +1143,11 @@ app.put("/api/cardapio/minhas-restricoes", async (req, res) => {
   }
 });
 
-app.get("/api/cardapio/restricoes", async (_req, res) => {
+app.get("/api/cardapio/restricoes", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT id,nome,descricao FROM restricoes_alimentares WHERE ativo=1 ORDER BY nome",
+      "SELECT id,nome,descricao FROM restricoes_alimentares WHERE escola_id=? AND ativo=1 ORDER BY nome",
+      [req.school.id],
     );
     res.json({ sucesso: true, restricoes: rows });
   } catch (e) {
@@ -1114,10 +1161,11 @@ app.get("/api/cardapio/restricoes", async (_req, res) => {
 app.get(
   "/api/cardapio/admin/restricoes",
   exigirAdminCardapio,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const [rows] = await pool.execute(
-        "SELECT id,nome,descricao,ativo FROM restricoes_alimentares ORDER BY nome",
+        "SELECT id,nome,descricao,ativo FROM restricoes_alimentares WHERE escola_id=? ORDER BY nome",
+        [req.school.id],
       );
       res.json({ sucesso: true, restricoes: rows });
     } catch (e) {
@@ -1131,10 +1179,11 @@ app.get(
 );
 
 
-app.get("/api/cardapio/admin/alunos", exigirAdminCardapio, async (_req, res) => {
+app.get("/api/cardapio/admin/alunos", exigirAdminCardapio, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT id,nome,email FROM usuarios WHERE tipo='aluno' AND ativo=1 ORDER BY nome",
+      "SELECT u.id,u.nome,u.email FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.ativo=1 ORDER BY u.nome",
+      [req.school.id],
     );
     return res.json({ sucesso: true, alunos: rows });
   } catch (e) {
@@ -1149,13 +1198,13 @@ app.get("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async 
     return res.status(400).json({ sucesso: false, erro: "Aluno inválido." });
   try {
     const [alunos] = await pool.execute(
-      "SELECT id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 LIMIT 1",
-      [alunoId],
+      "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.id=? AND u.ativo=1 LIMIT 1",
+      [req.school.id, alunoId],
     );
     if (!alunos.length) return res.status(404).json({ sucesso: false, erro: "Aluno não encontrado." });
     const [rows] = await pool.execute(
-      "SELECT r.id,r.nome,ur.observacao FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id WHERE ur.usuario_id=? AND r.ativo=1 ORDER BY r.nome",
-      [alunoId],
+      "SELECT r.id,r.nome,ur.observacao FROM usuario_restricoes ur JOIN restricoes_alimentares r ON r.id=ur.restricao_id AND r.escola_id=ur.escola_id WHERE ur.escola_id=? AND ur.usuario_id=? AND r.ativo=1 ORDER BY r.nome",
+      [req.school.id, alunoId],
     );
     return res.json({ sucesso: true, restricoes: rows });
   } catch (e) {
@@ -1175,8 +1224,8 @@ app.put("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async 
   try {
     await conn.beginTransaction();
     const [alunos] = await conn.execute(
-      "SELECT id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1 FOR UPDATE",
-      [alunoId],
+      "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' WHERE u.id=? AND u.ativo=1 FOR UPDATE",
+      [req.school.id, alunoId],
     );
     if (!alunos.length) {
       await conn.rollback();
@@ -1184,19 +1233,19 @@ app.put("/api/cardapio/admin/alunos/:id/restricoes", exigirAdminCardapio, async 
     }
     if (uniqueIds.length) {
       const [validas] = await conn.execute(
-        "SELECT id FROM restricoes_alimentares WHERE ativo=1 AND id IN (" + uniqueIds.map(() => "?").join(",") + ")",
-        uniqueIds,
+        "SELECT id FROM restricoes_alimentares WHERE escola_id=? AND ativo=1 AND id IN (" + uniqueIds.map(() => "?").join(",") + ")",
+        [req.school.id, ...uniqueIds],
       );
       if (validas.length !== uniqueIds.length) {
         await conn.rollback();
         return res.status(400).json({ sucesso: false, erro: "Uma ou mais restrições não estão disponíveis." });
       }
     }
-    await conn.execute("DELETE FROM usuario_restricoes WHERE usuario_id=?", [alunoId]);
+    await conn.execute("DELETE FROM usuario_restricoes WHERE escola_id=? AND usuario_id=?", [req.school.id, alunoId]);
     for (const restricaoId of uniqueIds) {
       await conn.execute(
-        "INSERT INTO usuario_restricoes(usuario_id,restricao_id) VALUES(?,?)",
-        [alunoId, restricaoId],
+        "INSERT INTO usuario_restricoes(escola_id,usuario_id,restricao_id) VALUES(?,?,?)",
+        [req.school.id, alunoId, restricaoId],
       );
     }
     await conn.commit();
@@ -1223,8 +1272,8 @@ app.post(
       });
     try {
       const [r] = await pool.execute(
-        "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
-        [nome, descricao || null],
+        "INSERT INTO restricoes_alimentares(escola_id,nome,descricao) VALUES(?,?,?)",
+        [req.school.id, nome, descricao || null],
       );
       res.status(201).json({ sucesso: true, id: r.insertId });
     } catch (e) {
@@ -1261,8 +1310,8 @@ app.put(
     try {
       await conn.beginTransaction();
       const [ingredient] = await conn.execute(
-        "SELECT id FROM ingredientes WHERE id=? FOR UPDATE",
-        [id],
+        "SELECT id FROM ingredientes WHERE id=? AND escola_id=? FOR UPDATE",
+        [id, req.school.id],
       );
       if (!ingredient.length) {
         await conn.rollback();
@@ -1271,13 +1320,13 @@ app.put(
           .json({ sucesso: false, erro: "Ingrediente não encontrado." });
       }
       await conn.execute(
-        "DELETE FROM ingrediente_restricoes WHERE ingrediente_id=?",
-        [id],
+        "DELETE FROM ingrediente_restricoes WHERE ingrediente_id=? AND escola_id=?",
+        [id, req.school.id],
       );
       for (const rid of [...new Set(restricoes)])
         await conn.execute(
-          "INSERT INTO ingrediente_restricoes(ingrediente_id,restricao_id) VALUES(?,?)",
-          [id, rid],
+          "INSERT INTO ingrediente_restricoes(escola_id,ingrediente_id,restricao_id) VALUES(?,?,?)",
+          [req.school.id, id, rid],
         );
       await conn.commit();
       return res.json({ sucesso: true });

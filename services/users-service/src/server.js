@@ -828,6 +828,18 @@ app.post("/api/escolas/convites/aceitar", requireSession, async (req, res) => {
       return res.status(403).json({ sucesso: false, erro: "Entre com a conta Google correspondente ao e-mail do convite." });
     }
     // O papel é definido por escola; não se compara com usuarios.tipo global.
+    if (invite.papel === "aluno") {
+      const [consentRows] = await conn.execute(
+        "SELECT consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
+        [req.currentUser.id],
+      );
+      const consent=consentRows[0];
+      if (!consent || !consent.consentimento_responsavel || !consent.consentimento_hash ||
+          !consent.responsavel_nome || !consent.responsavel_vinculo) {
+        await conn.rollback();
+        return res.status(403).json({sucesso:false,erro:"O convite de aluno só pode ser aceito após o registro do consentimento do responsável legal."});
+      }
+    }
     await conn.execute(
       "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,identificador_vinculo,validado_em,aprovado_em) " +
       "VALUES(?,?,?,'ativo','convite',?,NOW(),NOW()) " +

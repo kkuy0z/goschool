@@ -155,6 +155,10 @@ assert.match(users, /JOIN turmas t ON t\.id=g\.turma_id AND t\.escola_id=g\.esco
 assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,turma_id\)/);
 assert.match(users, /O acesso do aluno depende do consentimento/);
 assert.match(users, /convite de aluno só pode ser aceito/);
+assert.match(users, /CONSENTIMENTO_GLOBAL_PROTEGIDO/);
+assert.match(users, /SELECT escola_id FROM escola_usuarios WHERE usuario_id=\? AND escola_id<>\?/);
+assert.match(e2e, /escola não pode substituir consentimento global de aluno compartilhado/);
+assert.match(e2e, /studentConsentAfterRows/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /IDENTIDADE_GLOBAL_PROTEGIDA/);
 assert.match(users, /SELECT eu\.usuario_id,eu\.papel,u\.nome,u\.email FROM escola_usuarios eu JOIN usuarios u/);

@@ -144,22 +144,22 @@ CREATE TABLE IF NOT EXISTS escola_turnos (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   escola_id BIGINT UNSIGNED NOT NULL,
   nome ENUM('manha','tarde','noite','integral') NOT NULL,
-  hora_inicio TIME NOT NULL,
-  hora_fim TIME NOT NULL,
+  hora_inicio TIME NULL,
+  hora_fim TIME NULL,
   ativo TINYINT(1) NOT NULL DEFAULT 1,
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_escola_turno (escola_id, nome),
   CONSTRAINT fk_escola_turnos_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE CASCADE,
-  CONSTRAINT chk_escola_turnos_horario CHECK (hora_fim > hora_inicio)
+  CONSTRAINT chk_escola_turnos_horario CHECK ((hora_inicio IS NULL AND hora_fim IS NULL) OR (hora_inicio IS NOT NULL AND hora_fim IS NOT NULL AND hora_fim > hora_inicio))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO escola_turnos (escola_id, nome, hora_inicio, hora_fim) VALUES
-(@escola_legada_id, 'manha', '07:00:00', '12:00:00'),
-(@escola_legada_id, 'tarde', '13:00:00', '18:00:00'),
-(@escola_legada_id, 'noite', '18:30:00', '22:30:00'),
-(@escola_legada_id, 'integral', '07:00:00', '17:00:00')
+INSERT INTO escola_turnos (escola_id, nome) VALUES
+(@escola_legada_id, 'manha'),
+(@escola_legada_id, 'tarde'),
+(@escola_legada_id, 'noite'),
+(@escola_legada_id, 'integral')
 ON DUPLICATE KEY UPDATE ativo = 1;
 
 CREATE TABLE IF NOT EXISTS escola_espacos (

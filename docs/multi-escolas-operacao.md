@@ -6,6 +6,7 @@ A branch `feat/multi-school-foundation` contém a fundação institucional inici
 
 - Migração `migration-multi-escolas-v1.sql`.
 - Cadastro da Escola Estadual Newton Amaral como instituição legada.
+- Formulário público `/solicitar-escola.html`, com proteção CSRF e limite de cinco solicitações por hora por origem.
 - Vínculo dos usuários existentes à escola, preservando `usuarios.id` e os dados atuais.
 - Estrutura de solicitações, aprovação da plataforma, vínculos, convites de uso único, configurações por módulo, turnos, espaços, grade e licenças.
 - Coluna `escola_id` com FK nas tabelas institucionais inventariadas.
@@ -47,6 +48,7 @@ ORDER BY TABLE_NAME;
 | Método | Rota | Finalidade |
 |---|---|---|
 | GET | `/api/escolas/csrf` | Emitir cookie CSRF para o formulário público |
+| GET | `/solicitar-escola.html` | Formulário público de solicitação de cadastro |
 | POST | `/api/escolas/solicitacoes` | Solicitar cadastro de uma escola |
 | GET | `/api/escolas/minhas` | Listar escolas vinculadas ao usuário |
 | POST | `/api/escolas/ativa` | Selecionar escola, após validar vínculo e licença |

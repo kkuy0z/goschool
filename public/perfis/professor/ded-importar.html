@@ -194,12 +194,12 @@ tbody tr:hover{background:var(--rv-soft)}
  const $=id=>document.getElementById(id);let payload=null,activeCaptureId=null;
  const anoAtual=new Date().getFullYear();$("ano").value=anoAtual;
  const CHAVE_MATERIAS="goschool_ded_materias";
- const normalizarMateria=nome=>String(nome||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().replace(/\\s+/g," ").toLocaleLowerCase("pt-BR");
+ const normalizarMateria=nome=>String(nome||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ").toLocaleLowerCase("pt-BR");
  let materiasSalvas=[];
  try{const salvas=JSON.parse(localStorage.getItem(CHAVE_MATERIAS)||"[]");if(Array.isArray(salvas))materiasSalvas=salvas.filter(x=>typeof x==="string"&&x.trim());}catch{}
- function adicionarMateriaNaLista(nome){const limpa=String(nome||"").trim().replace(/\\s+/g," ");if(!limpa)return;const chave=normalizarMateria(limpa);const existente=[...$("disciplina").options].find(o=>normalizarMateria(o.value)===chave);if(existente){$("disciplina").value=existente.value;return;}const opcao=new Option(limpa,limpa);const outra=$("disciplina").querySelector('option[value="Outra matéria…"]');$("disciplina").insertBefore(opcao,outra||null);$("disciplina").value=limpa;}
+ function adicionarMateriaNaLista(nome){const limpa=String(nome||"").trim().replace(/\s+/g," ");if(!limpa)return;const chave=normalizarMateria(limpa);const existente=[...$("disciplina").options].find(o=>normalizarMateria(o.value)===chave);if(existente){$("disciplina").value=existente.value;return;}const opcao=new Option(limpa,limpa);const outra=$("disciplina").querySelector('option[value="Outra matéria…"]');$("disciplina").insertBefore(opcao,outra||null);$("disciplina").value=limpa;}
  function carregarMateriasSalvas(){const vistas=new Set();materiasSalvas.forEach(nome=>{const chave=normalizarMateria(nome);if(!chave||vistas.has(chave))return;vistas.add(chave);adicionarMateriaNaLista(nome);});$("disciplina").value="";}
- function salvarMateriaDigitada(){const nome=$("disciplinaOutra").value.trim().replace(/\\s+/g," ");if(!nome)return;const chave=normalizarMateria(nome);const existente=materiasSalvas.find(item=>normalizarMateria(item)===chave);if(existente){adicionarMateriaNaLista(existente);return;}materiasSalvas.push(nome);try{localStorage.setItem(CHAVE_MATERIAS,JSON.stringify(materiasSalvas));}catch{}adicionarMateriaNaLista(nome);$("disciplinaOutra").value="";}
+ function salvarMateriaDigitada(){const nome=$("disciplinaOutra").value.trim().replace(/\s+/g," ");if(!nome)return;const chave=normalizarMateria(nome);const existente=materiasSalvas.find(item=>normalizarMateria(item)===chave);if(existente){adicionarMateriaNaLista(existente);return;}materiasSalvas.push(nome);try{localStorage.setItem(CHAVE_MATERIAS,JSON.stringify(materiasSalvas));}catch{}adicionarMateriaNaLista(nome);$("disciplinaOutra").value="";}
  carregarMateriasSalvas();
  $("disciplina").addEventListener("change",()=>{$("disciplinaOutra").hidden=$("disciplina").value!=="Outra matéria…";if(!$("disciplinaOutra").hidden)$("disciplinaOutra").focus();});
  $("disciplinaOutra").addEventListener("change",salvarMateriaDigitada);

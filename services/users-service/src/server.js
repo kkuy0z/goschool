@@ -469,167 +469,106 @@ app.delete("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
 
 app.post("/api/admin/usuarios", requireAdmin, async (req, res) => {
   const nome = String(req.body?.nome || "").trim();
-  const email = String(req.body?.email || "")
-    .trim()
-    .toLowerCase();
+  const email = String(req.body?.email || "").trim().toLowerCase();
   const tipo = String(req.body?.tipo || "").trim();
-  const turmaId =
-    req.body?.turma_id === null ||
-    req.body?.turma_id === "" ||
-    req.body?.turma_id === undefined
-      ? null
-      : Number(req.body.turma_id);
-
+  const turmaId = req.body?.turma_id == null || req.body.turma_id === "" ? null : Number(req.body.turma_id);
   const guardianName = String(req.body?.responsavelNome || "").trim();
   const guardianRelation = String(req.body?.responsavelVinculo || "").trim();
   const consent = req.body?.consentimento === true;
+  const papel = tipo === "adm" ? "admin_escolar" : tipo;
 
-  if (nome.length < 2 || nome.length > 160) {
-    return res.status(400).json({
-      erro: "Informe um nome entre 2 e 160 caracteres.",
-    });
+  if (nome.length < 2 || nome.length > 160 ||
+      email.length > 254 ||
+      !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/i.test(email) ||
+      !["aluno","professor","adm"].includes(tipo) ||
+      (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0)) ||
+      (["aluno","professor"].includes(tipo) && turmaId === null)) {
+    return res.status(400).json({ sucesso:false, erro:"Confira nome, e-mail institucional, perfil e turma." });
+  }
+  if (tipo === "aluno" && (!consent || guardianName.length < 2 || guardianRelation.length < 2)) {
+    return res.status(400).json({ sucesso:false, erro:"Para cadastrar aluno, registre o consentimento e os dados do responsável legal." });
   }
 
-  if (
-    email.length > 254 ||
-    !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/i.test(email)
-  ) {
-    return res.status(400).json({
-      erro: "Use um e-mail institucional @aluno.mg.gov.br ou @educacao.mg.gov.br.",
-    });
-  }
-
-  if (!["aluno", "professor", "adm"].includes(tipo)) {
-    return res.status(400).json({
-      erro: "Selecione um perfil válido.",
-    });
-  }
-
-  if (turmaId !== null && (!Number.isSafeInteger(turmaId) || turmaId <= 0))
-    return res
-      .status(400)
-      .json({ sucesso: false, erro: "Selecione uma turma válida." });
-  if (tipo === "aluno" && turmaId === null)
-    return res
-      .status(400)
-      .json({ sucesso: false, erro: "Selecione uma turma para o aluno." });
-  if (
-    tipo === "aluno" &&
-    (!consent || guardianName.length < 2 || guardianRelation.length < 2)
-  ) {
-    return res.status(400).json({
-      erro: "Para cadastrar aluno, registre o consentimento e os dados do responsável legal.",
-    });
-  }
-
-  const consentText =
-    tipo === "aluno"
-      ? JSON.stringify({
-          alunoEmail: email,
-          guardianName,
-          guardianRelation,
-          consent: true,
-          recordedAt: new Date().toISOString(),
-        })
-      : null;
-
-  const consentHash = consentText
-    ? crypto.createHash("sha256").update(consentText).digest("hex")
-    : null;
-
+  const consentText = tipo === "aluno" ? JSON.stringify({
+    alunoEmail:email,guardianName,guardianRelation,consent:true,recordedAt:new Date().toISOString(),
+  }) : null;
+  const consentHash = consentText ? crypto.createHash("sha256").update(consentText).digest("hex") : null;
+  const conn = await pool.getConnection();
   try {
-    if (tipo === "aluno" || tipo === "professor") {
-      if (turmaId === null)
-        return res.status(400).json({
-          sucesso: false,
-          erro: tipo === "professor"
-            ? "Selecione uma turma para vincular ao professor."
-            : "Selecione uma turma para o aluno.",
-        });
-      const [turmasAtivas] = await pool.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
-        [turmaId],
+    await conn.beginTransaction();
+    if (turmaId !== null) {
+      const [classes] = await conn.execute(
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 FOR UPDATE",
+        [turmaId,req.school.id],
       );
-      if (!turmasAtivas.length)
-        return res
-          .status(400)
-          .json({ sucesso: false, erro: "Selecione uma turma ativa." });
+      if (!classes.length) {
+        await conn.rollback();
+        return res.status(400).json({ sucesso:false, erro:"Selecione uma turma ativa desta escola." });
+      }
     }
 
-    const [adminRows] = await pool.execute(
-      "SELECT email FROM usuarios WHERE id = ? AND tipo = 'adm' LIMIT 1",
-      [req.auth.sub],
+    const [existing] = await conn.execute(
+      "SELECT id,nome,email,ativo FROM usuarios WHERE LOWER(email)=? LIMIT 1 FOR UPDATE",
+      [email],
     );
-    if (adminRows[0]?.email && adminRows[0].email.toLowerCase() === email) {
-      return res.status(409).json({
-        sucesso: false,
-        erro: "O e-mail informado pertence à conta administrativa. Use o e-mail institucional do aluno.",
-      });
-    }
-
-    const conn = await pool.getConnection();
-    try {
-      await conn.beginTransaction();
-      const [created] = await conn.execute(
-        `INSERT INTO usuarios
-          (
-            nome,
-            email,
-            tipo,
-            ativo,
-            turma_id,
-            consentimento_responsavel,
-            consentimento_em,
-            responsavel_nome,
-            responsavel_vinculo,
-            consentimento_hash
-          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          nome,
-          email,
-          tipo,
-          true,
-          tipo === "aluno" ? turmaId : null,
-          tipo === "aluno" ? true : null,
-          tipo === "aluno" ? new Date() : null,
-          tipo === "aluno" ? guardianName : null,
-          tipo === "aluno" ? guardianRelation : null,
-          consentHash,
-        ],
+    let userId;
+    if (existing.length) {
+      userId = Number(existing[0].id);
+      const [membership] = await conn.execute(
+        "SELECT status FROM escola_usuarios WHERE escola_id=? AND usuario_id=? FOR UPDATE",
+        [req.school.id,userId],
       );
-
-      if (tipo === "professor") {
+      if (membership[0]?.status === "ativo" || membership[0]?.status === "suspenso") {
+        await conn.rollback();
+        return res.status(409).json({ sucesso:false, erro:"Este usuário já possui vínculo cadastrado nesta escola." });
+      }
+      if (tipo === "aluno" && consentHash) {
         await conn.execute(
-          "INSERT INTO academico_turma_professores (turma_id, professor_id) VALUES (?, ?)",
-          [turmaId, created.insertId],
+          "UPDATE usuarios SET consentimento_responsavel=1,consentimento_em=NOW(),responsavel_nome=?,responsavel_vinculo=?,consentimento_hash=? WHERE id=?",
+          [guardianName,guardianRelation,consentHash,userId],
         );
       }
-      await conn.commit();
-    } catch (transactionError) {
-      await conn.rollback();
-      throw transactionError;
-    } finally {
-      conn.release();
+    } else {
+      const [created] = await conn.execute(
+        `INSERT INTO usuarios
+          (nome,email,tipo,ativo,consentimento_responsavel,consentimento_em,
+           responsavel_nome,responsavel_vinculo,consentimento_hash)
+         VALUES(?,?,?,?,?,?,?,?,?)`,
+        [nome,email,tipo,true,tipo === "aluno" ? 1 : null,tipo === "aluno" ? new Date() : null,
+         tipo === "aluno" ? guardianName : null,tipo === "aluno" ? guardianRelation : null,consentHash],
+      );
+      userId = Number(created.insertId);
     }
 
+    await conn.execute(
+      "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_por,aprovado_em) VALUES(?,?,?,'ativo','aprovacao_manual',NOW(),?,NOW()) ON DUPLICATE KEY UPDATE papel=VALUES(papel),status='ativo',origem='aprovacao_manual',validado_em=NOW(),aprovado_por=VALUES(aprovado_por),aprovado_em=NOW()",
+      [req.school.id,userId,papel,req.auth.sub],
+    );
+    if (turmaId !== null) {
+      await conn.execute(
+        "INSERT INTO escola_usuario_turmas(escola_id,usuario_id,turma_id) VALUES(?,?,?)",
+        [req.school.id,userId,turmaId],
+      );
+      if (tipo === "professor") {
+        await conn.execute(
+          "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
+          [req.school.id,turmaId,userId],
+        );
+      }
+    }
+    await conn.commit();
     return res.status(201).json({
-      sucesso: true,
-      mensagem:
-        "Cadastro institucional criado. O usuário já pode entrar com o Google institucional.",
+      sucesso:true,
+      id:userId,
+      mensagem:"Vínculo institucional criado nesta escola. O usuário poderá entrar com a conta Google institucional.",
     });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({
-        erro: "Já existe um cadastro com esse e-mail.",
-      });
-    }
-
-    console.error("[auth] Institutional enrollment failed:", error.message);
-
-    return res.status(500).json({
-      erro: "Não foi possível concluir o cadastro. Verifique a configuração do banco.",
-    });
+    await conn.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ sucesso:false, erro:"Já existe um cadastro com esse e-mail ou vínculo." });
+    console.error("[admin/usuarios] enrollment:",error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível concluir o cadastro institucional." });
+  } finally {
+    conn.release();
   }
 });
 

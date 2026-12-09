@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const migration = read("database/mysql/migration-multi-escolas-v1.sql");
 const bootstrap = read("scripts/test-db-bootstrap.js");
+const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
 const gateway = read("services/gateway/src/server.js");
@@ -47,6 +48,9 @@ assert.match(migration, /ALTER TABLE estoque_itens[\s\S]+fk_estoque_escola/);
 assert.match(migration, /ALTER TABLE outbox_eventos[\s\S]+fk_outbox_escola/);
 
 assert.match(bootstrap, /migration-multi-escolas-v1\.sql/);
+assert.match(bootstrap, /migration-multi-escolas-v2\.sql/);
+assert.match(migrationV2, /information_schema\.columns[\s\S]+column_name = 'turma_id'/);
+assert.match(migrationV2, /CREATE TABLE IF NOT EXISTS escola_usuario_turmas/);
 assert.match(bootstrap, /endsWith\("_test"\)/);
 assert.match(bootstrap, /127\.0\.0\.1.*localhost.*::1/);
 

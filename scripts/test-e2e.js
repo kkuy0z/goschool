@@ -47,6 +47,7 @@ let teacher;
 let student;
 let turmaId;
 const operationsImportIds = [];
+const temporaryUserIds = [];
 
 function tokenFor(id) {
   return jwt.sign({}, SECRET, {
@@ -304,6 +305,7 @@ async function testAuthAndUsers() {
   expectStatus(createdUser, 201, "Usuários: cadastrar aluno com consentimento");
   const [newUserRows] = await db.execute("SELECT id FROM usuarios WHERE email=?", [testEmail]);
   assert.equal(newUserRows.length, 1);
+  temporaryUserIds.push(Number(newUserRows[0].id));
   const usersList = await api("GET", "/api/admin/usuarios", admin);
   expectStatus(usersList, 200, "Usuários: listar cadastros");
   assert.ok(usersList.data.usuarios.some((item) => item.email === testEmail));
@@ -919,6 +921,11 @@ async function cleanup() {
         await db.execute("DELETE FROM privacidade_expurgos WHERE usuario_id=?", [student.id]);
         await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
         await db.execute("DELETE FROM reservas WHERE usuario_id=?", [student.id]);
+      }
+      if (temporaryUserIds.length) {
+        await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND usuario_id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);
+        await db.execute("DELETE FROM escola_usuarios WHERE escola_id=1 AND usuario_id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);
+        await db.execute("DELETE FROM usuarios WHERE id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);
       }
       if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE escola_id=1 AND turma_id=?", [turmaId]);
       if (turmaId) await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND turma_id=?", [turmaId]);

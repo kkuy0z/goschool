@@ -1778,7 +1778,7 @@ app.get("/api/academico/painel-aluno", requireSessionUser, async (req, res) => {
          FROM academico_aviso_anexos an
          WHERE an.aviso_id=(SELECT a2.id FROM academico_avisos a2 WHERE a2.escola_id=n.escola_id AND CONCAT('aviso:',a2.id)=n.chave_evento LIMIT 1)) AS anexos
        FROM academico_notificacoes n
-       LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1)
+       LEFT JOIN usuarios u ON u.id=(SELECT a.professor_id FROM academico_avisos a WHERE a.escola_id=n.escola_id AND CONCAT('aviso:',a.id)=n.chave_evento LIMIT 1)
        WHERE n.escola_id=? AND n.aluno_id=? ORDER BY n.criado_em DESC,n.id DESC LIMIT 100`,
       [req.school.id,aluno.id],
     );
@@ -1849,14 +1849,14 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     let students;
     if (turmaId) {
       const [rows] = await conn.execute(
-        "SELECT id FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1",
-        [turmaId],
+        "SELECT u.id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1",
+        [req.school.id,turmaId],
       );
       students = rows;
     } else {
       const [rows] = await conn.execute(
-        "SELECT id,turma_id FROM usuarios WHERE id=? AND tipo='aluno' AND ativo=1",
-        [alunoId],
+        "SELECT u.id,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+        [req.school.id,alunoId],
       );
       students = rows;
       if (req.sessionUser.tipo === "professor" && rows[0]) {
@@ -1882,8 +1882,8 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       });
     }
     const [created] = await conn.execute(
-      "INSERT INTO academico_avisos(professor_id,turma_id,aluno_id,disciplina,titulo,mensagem,importante) VALUES(?,?,?,?,?,?,1)",
-      [req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
+      "INSERT INTO academico_avisos(escola_id,professor_id,turma_id,aluno_id,disciplina,titulo,mensagem,importante) VALUES(?,?,?,?,?,?,?,1)",
+      [req.school.id,req.sessionUser.id, turmaId, alunoId, disciplina, titulo, mensagem],
     );
     for (const file of req.files || []) {
       const safeName = path.basename(file.originalname || "anexo").replace(/[\r\n"]/g, "_").slice(0, 240) || "anexo";
@@ -1895,14 +1895,15 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     for (const student of students) {
       const avisoChave = "aviso:" + created.insertId;
       const [createdNotification] = await conn.execute(
-        "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'aviso_docente',?,?,?,?)",
-        [student.id, disciplina, titulo, mensagem, avisoChave],
+        "INSERT IGNORE INTO academico_notificacoes(escola_id,aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,?,'aviso_docente',?,?,?,?)",
+        [req.school.id,student.id, disciplina, titulo, mensagem, avisoChave],
       );
       if (createdNotification.affectedRows) {
         await enqueueOutboxEvent(conn, {
           chaveEvento: "push:aviso:" + created.insertId + ":" + student.id,
           tipoEvento: "notificacao.push.solicitada",
           payload: {
+            escolaId:Number(req.school.id),
             usuarioId: Number(student.id),
             titulo,
             mensagem,
@@ -1916,6 +1917,7 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       chaveEvento: "academico.aviso:" + created.insertId,
       tipoEvento: "academico.aviso.publicado",
       payload: {
+        escolaId:Number(req.school.id),
         avisoId: Number(created.insertId),
         professorId: Number(req.sessionUser.id),
         turmaId: turmaId ? Number(turmaId) : null,

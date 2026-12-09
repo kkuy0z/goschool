@@ -337,10 +337,11 @@ function valoresRefeicao(body, userId) {
 
 app.use("/api/cardapio", autenticarCardapio);
 
-app.get("/api/cardapio/categorias", async (_req, res) => {
+app.get("/api/cardapio/categorias", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT nome FROM restricoes_alimentares WHERE ativo=1 ORDER BY nome",
+      "SELECT nome FROM restricoes_alimentares WHERE escola_id=? AND ativo=1 ORDER BY nome",
+      [req.school.id],
     );
     const alergicos = [
       ...new Map(
@@ -376,8 +377,8 @@ app.post(
       });
     try {
       const [existing] = await pool.execute(
-        "SELECT id FROM restricoes_alimentares WHERE LOWER(nome)=LOWER(?) LIMIT 1",
-        [nome],
+        "SELECT id FROM restricoes_alimentares WHERE escola_id=? AND LOWER(nome)=LOWER(?) LIMIT 1",
+        [req.school.id, nome],
       );
       if (existing.length)
         return res.status(409).json({
@@ -385,8 +386,8 @@ app.post(
           erro: "Esse alergênico já está cadastrado.",
         });
       const [result] = await pool.execute(
-        "INSERT INTO restricoes_alimentares(nome,descricao) VALUES(?,?)",
-        [nome, "Alergênico do cardápio"],
+        "INSERT INTO restricoes_alimentares(escola_id,nome,descricao) VALUES(?,?,?)",
+        [req.school.id, nome, "Alergênico do cardápio"],
       );
       res.status(201).json({ sucesso: true, id: result.insertId, nome });
     } catch (e) {
@@ -405,8 +406,8 @@ app.post(
 app.get("/api/cardapio/hoje", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f WHERE f.dia_semana = ? ORDER BY f.horario, f.id",
-      [diaAtualCardapio()],
+      "SELECT f.* FROM refeicoes f WHERE f.escola_id=? AND f.dia_semana = ? ORDER BY f.horario, f.id",
+      [req.school.id, diaAtualCardapio()],
     );
     const cardapio = await registrarAlertasAlergia(
       req.cardapioUser.id,
@@ -433,7 +434,8 @@ app.get("/api/cardapio/hoje", async (req, res) => {
 app.get("/api/cardapio/semana", async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'), f.horario, f.id",
+      "SELECT f.* FROM refeicoes f WHERE f.escola_id=? ORDER BY FIELD(f.dia_semana,'segunda','terca','quarta','quinta','sexta','sabado'), f.horario, f.id",
+      [req.school.id],
     );
     const normalizadas = await registrarAlertasAlergia(
       req.cardapioUser.id,
@@ -470,8 +472,8 @@ app.get("/api/cardapio/:id([0-9]+)", async (req, res) => {
     return res.status(400).json({ sucesso: false, erro: "ID inválido." });
   try {
     const [rows] = await pool.execute(
-      "SELECT f.* FROM refeicoes f WHERE f.id=? LIMIT 1",
-      [id],
+      "SELECT f.* FROM refeicoes f WHERE f.id=? AND f.escola_id=? LIMIT 1",
+      [id, req.school.id],
     );
     if (!rows.length)
       return res
@@ -497,8 +499,8 @@ app.post("/api/cardapio", exigirAdminCardapio, async (req, res) => {
   try {
     const values = valoresRefeicao(req.body, req.cardapioUser.id);
     const [result] = await pool.execute(
-      "INSERT INTO refeicoes (nome,descricao,categoria,dia_semana,horario,calorias,proteina,carboidrato,imagem,alergicos,observacoes,criado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-      values,
+      "INSERT INTO refeicoes (escola_id,nome,descricao,categoria,dia_semana,horario,calorias,proteina,carboidrato,imagem,alergicos,observacoes,criado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      [req.school.id, ...values],
     );
     res.status(201).json({
       sucesso: true,
@@ -522,12 +524,13 @@ app.put("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
   try {
     const values = valoresRefeicao(req.body, req.cardapioUser.id);
     const [result] = await pool.execute(
-      "UPDATE refeicoes SET nome=?,descricao=?,categoria=?,dia_semana=?,horario=?,calorias=?,proteina=?,carboidrato=?,imagem=?,alergicos=?,observacoes=? WHERE id=?",
-      [...values.slice(0, 11), id],
+      "UPDATE refeicoes SET nome=?,descricao=?,categoria=?,dia_semana=?,horario=?,calorias=?,proteina=?,carboidrato=?,imagem=?,alergicos=?,observacoes=? WHERE id=? AND escola_id=?",
+      [...values.slice(0, 11), id, req.school.id],
     );
     if (!result.affectedRows) {
-      const [rows] = await pool.execute("SELECT id FROM refeicoes WHERE id=?", [
+      const [rows] = await pool.execute("SELECT id FROM refeicoes WHERE id=? AND escola_id=?", [
         id,
+        req.school.id,
       ]);
       if (!rows.length)
         return res
@@ -548,8 +551,9 @@ app.delete("/api/cardapio/:id", exigirAdminCardapio, async (req, res) => {
   if (!Number.isSafeInteger(id) || id <= 0)
     return res.status(400).json({ sucesso: false, erro: "ID inválido." });
   try {
-    const [result] = await pool.execute("DELETE FROM refeicoes WHERE id=?", [
+    const [result] = await pool.execute("DELETE FROM refeicoes WHERE id=? AND escola_id=?", [
       id,
+      req.school.id,
     ]);
     if (!result.affectedRows)
       return res

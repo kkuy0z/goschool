@@ -132,6 +132,8 @@ function publicUser(row) {
     nome: row.nome,
     email: row.email,
     tipo: row.tipo,
+    papel_escolar: row.papel_escolar || null,
+    escola_id: row.escola_id == null ? null : Number(row.escola_id),
   };
 }
 

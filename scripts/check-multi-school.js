@@ -161,6 +161,14 @@ assert.match(e2e, /escola não pode substituir consentimento global de aluno com
 assert.match(e2e, /studentConsentAfterRows/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /IDENTIDADE_GLOBAL_PROTEGIDA/);
+
+// A navegação deve respeitar o papel do vínculo escolar, inclusive servidor.
+assert.match(authFrontend, /servidor:\s*"Servidor"/);
+assert.match(authFrontend, /responsavel:\s*"Responsável"/);
+assert.match(schoolSelector, /servidor:\s*"Servidor"/);
+assert.match(schoolSelector, /servidor:\s*"\/escola\.html"/);
+assert.match(auth, /servidor:"\/escola\.html"/);
+assert.match(schoolPickerPage, /escolher-escola/);
 assert.match(users, /SELECT eu\.usuario_id,eu\.papel,u\.nome,u\.email FROM escola_usuarios eu JOIN usuarios u/);
 assert.doesNotMatch(users, /UPDATE usuarios SET nome=\?,email=\? WHERE id=\?/,
   "A administração escolar não pode alterar a identidade global.");

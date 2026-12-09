@@ -199,7 +199,9 @@
               const painelPorPerfil = {
                 aluno: "/perfis/aluno/aluno.html",
                 professor: "/perfis/professor/professor.html",
-                adm: "/perfis/administrador/adm.html"
+                adm: "/perfis/administrador/adm.html",
+                servidor: "/escola.html",
+                responsavel: "/perfis/compartilhado/inicio.html"
               };
               const destino = painelPorPerfil[user.tipo] || "/perfis/compartilhado/login.html";
               enterButton.textContent = `Olá, ${user.nome}`;

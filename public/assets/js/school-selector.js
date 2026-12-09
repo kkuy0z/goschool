@@ -15,6 +15,7 @@
       professor: "Professor",
       aluno: "Aluno",
       responsavel: "Responsável",
+      servidor: "Servidor",
     })[role] || "Membro da escola";
   }
 
@@ -91,6 +92,7 @@
             admin_escolar: "/perfis/administrador/adm.html",
             professor: "/perfis/professor/professor.html",
             aluno: "/perfis/aluno/aluno.html",
+            servidor: "/escola.html",
           };
           window.location.replace(roleDestinations[result.escola?.papel] || returnUrl);
         } catch {

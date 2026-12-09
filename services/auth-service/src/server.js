@@ -307,6 +307,8 @@ app.post("/auth/google/callback", async (req, res) => {
       adm:"/perfis/administrador/adm.html",
       professor:"/perfis/professor/professor.html",
       aluno:"/perfis/aluno/aluno.html",
+      servidor:"/escola.html",
+      responsavel:"/perfis/compartilhado/inicio.html",
     };
     return res.json({
       sucesso:true,

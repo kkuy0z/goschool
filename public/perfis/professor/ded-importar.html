@@ -191,7 +191,7 @@ tbody tr:hover{background:var(--rv-soft)}
 <script src="/api.js"></script>
 <script>
 (async()=>{
- const $=id=>document.getElementById(id);let payload=null;
+ const $=id=>document.getElementById(id);let payload=null,activeCaptureId=null;
  const anoAtual=new Date().getFullYear();$("ano").value=anoAtual;
  const CHAVE_MATERIAS="goschool_ded_materias";
  const normalizarMateria=nome=>String(nome||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().replace(/\\s+/g," ").toLocaleLowerCase("pt-BR");
@@ -239,7 +239,7 @@ tbody tr:hover{background:var(--rv-soft)}
   try{
    const response=await Auth.apiCall("/api/ded/extensao/capturas/"+encodeURIComponent(id));const data=await response.json();
    if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível abrir a captura.");
-   payload=data.captura.dados;
+   payload=data.captura.dados;activeCaptureId=id;
    $("resumo").textContent=payload.registros.length+" registros · "+payload.cabecalhos.length+" colunas · captura #"+id+" · origem: "+(payload.titulo_pagina||"DED");
    const head=document.createElement("tr");payload.cabecalhos.forEach(h=>textCell(head,h,"th"));$("previewHead").replaceChildren(head);$("previewBody").replaceChildren();
    payload.registros.slice(0,25).forEach(record=>{const tr=document.createElement("tr");payload.cabecalhos.forEach(h=>textCell(tr,record[h]));$("previewBody").append(tr)});
@@ -284,7 +284,7 @@ tbody tr:hover{background:var(--rv-soft)}
  }
  function textCell(row,value,tag="td"){const cell=document.createElement(tag);cell.textContent=value==null?"":String(value);row.append(cell)}
  $("arquivo").addEventListener("change",async()=>{
-  payload=null;$("importar").disabled=true;$("resultado").textContent="";$("previewHead").replaceChildren();$("previewBody").replaceChildren();
+  payload=null;activeCaptureId=null;$("importar").disabled=true;$("resultado").textContent="";$("previewHead").replaceChildren();$("previewBody").replaceChildren();
   const file=$("arquivo").files[0];if(!file){$("resumo").textContent="Nenhum arquivo selecionado.";return}
   try{
    const data=JSON.parse(await file.text());
@@ -301,9 +301,9 @@ tbody tr:hover{background:var(--rv-soft)}
   if(!payload)return;const turma=$("turma").value;const disciplina=$("disciplina").value==="Outra matéria…"?$("disciplinaOutra").value.trim():$("disciplina").value;if(!turma){say("Selecione a turma.",true);$("turma").focus();return}if(!disciplina){say("Selecione ou informe a matéria.",true);$("disciplina").focus();return}
   $("importar").disabled=true;say("Adicionando as notas…");
   try{
-   const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina,ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina})});
+   const response=await Auth.apiCall("/api/ded/importacoes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turma,disciplina,ano_letivo:$("ano").value?Number($("ano").value):null,bimestre:$("bimestre").value.trim(),cabecalhos:payload.cabecalhos,registros:payload.registros,origem:payload.origem,extraido_em:payload.extraido_em,titulo_pagina:payload.titulo_pagina,captura_id:activeCaptureId})});
    const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível adicionar as notas. Tente novamente.");
-   say("Pronto! As informações foram adicionadas ao GoSchool e a planilha está disponível.");
+   say("Pronto! As informações foram adicionadas ao GoSchool e a planilha está disponível.");activeCaptureId=null;await carregarCapturasExtensao();
    $("resultado").textContent="Linhas no arquivo: "+data.total_registros+"; notas importadas: "+(data.notas_importadas||0)+"; totais de faltas registrados: "+(data.totais_faltas_importados||0)+"; alunos sem correspondência: "+(Array.isArray(data.alunos_nao_encontrados)?data.alunos_nao_encontrados.length:0)+". ";
    const link=document.createElement("a");link.href="/api/ded/importacoes/"+data.importacaoId+"/excel";link.textContent="Baixar planilha";link.style.fontWeight="700";link.style.marginLeft="8px";$("resultado").append(link);
   }catch(e){say(e.message,true);$("importar").disabled=false}

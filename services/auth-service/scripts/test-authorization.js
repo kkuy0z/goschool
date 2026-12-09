@@ -174,8 +174,8 @@ async function seedUsers() {
     ["adm", "ci-adm@goschool.test"],
   ]) {
     await db.execute(
-      "INSERT INTO usuarios (nome,email,tipo,ativo) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE tipo=VALUES(tipo),ativo=1",
-      [`Teste ${role}`, email, role],
+      "INSERT INTO usuarios (nome,email,tipo,ativo,consentimento_responsavel,consentimento_hash,responsavel_nome,responsavel_vinculo,consentimento_em) VALUES (?,?,?,1,1,SHA2(?,256),'Responsável CI','Responsável legal',NOW()) ON DUPLICATE KEY UPDATE tipo=VALUES(tipo),ativo=1,consentimento_responsavel=1,consentimento_hash=VALUES(consentimento_hash),responsavel_nome=VALUES(responsavel_nome),responsavel_vinculo=VALUES(responsavel_vinculo),consentimento_em=VALUES(consentimento_em)",
+      [`Teste ${role}`, email, role, email + ":consent-ci"],
     );
     const [rows] = await db.execute("SELECT id FROM usuarios WHERE email=?", [email]);
     users[role] = Number(rows[0].id);

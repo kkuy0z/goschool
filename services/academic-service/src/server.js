@@ -204,6 +204,21 @@ app.get("/api/ded/extensao/capturas",requireDedAccess,async(req,res)=>{
     return res.status(500).json({sucesso:false,erro:"Não foi possível listar as capturas pendentes."});
   }
 });
+app.get("/api/ded/extensao/capturas/:id",requireDedAccess,async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({sucesso:false,erro:"Identificador de captura inválido."});
+  try{
+    const [rows]=await pool.execute(
+      "SELECT id,dados,total_registros,status,criado_em FROM ded_extension_captures WHERE id=? AND escola_id=? AND usuario_id=? LIMIT 1",
+      [id,req.school.id,req.sessionUser.id],
+    );
+    if(!rows.length)return res.status(404).json({sucesso:false,erro:"Captura não encontrada nesta escola."});
+    return res.json({sucesso:true,captura:{id:Number(rows[0].id),dados:typeof rows[0].dados==="string"?JSON.parse(rows[0].dados):rows[0].dados,total_registros:rows[0].total_registros,status:rows[0].status,criado_em:rows[0].criado_em}});
+  }catch(error){
+    console.error("[DED extension] consultar captura:",error.message);
+    return res.status(500).json({sucesso:false,erro:"Não foi possível abrir a captura."});
+  }
+});
 app.post("/api/ded/extensao/revogar",requireDedAccess,async(req,res)=>{
   const id=Number(req.body?.token_id);
   try{

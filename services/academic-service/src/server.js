@@ -771,7 +771,7 @@ app.post("/api/academico/registros", requireAcademicAdmin, async (req, res) => {
   )
     return res.status(400).json({ sucesso: false, erro: "Valor inválido." });
   try {
-    const [studentRows] = await pool.execute("SELECT u.nome FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.papel='aluno' AND eu.status='ativo' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId]);
+    const [studentRows] = await pool.execute("SELECT u.nome FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.usuario_id=? AND eu.papel='aluno' AND eu.status='ativo' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId]);
     if (!studentRows.length) return res.status(400).json({sucesso:false,erro:"O aluno selecionado não existe ou está inativo."});
     const nome = studentRows[0].nome;
     const [r] = await pool.execute(
@@ -997,7 +997,7 @@ async function professorPodeAcessarAluno(conn, escolaId, professorId, alunoId) {
      JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id
        AND tp.turma_id=eut.turma_id AND tp.professor_id=?
      WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo'
-       AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1
+       AND eu.papel='aluno' AND u.ativo=1
      LIMIT 1`,
     [professorId,escolaId,alunoId],
   );
@@ -1307,7 +1307,7 @@ app.put(
       }
       if (ids.length) {
         const [teachers] = await conn.execute(
-          "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.papel='professor' AND eu.status='ativo' WHERE u.tipo='professor' AND u.ativo=1 AND u.id IN (" +
+          "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.papel='professor' AND eu.status='ativo' WHERE u.ativo=1 AND u.id IN (" +
             ids.map(() => "?").join(",") +
             ")",
           [req.school.id,...ids],
@@ -1389,11 +1389,11 @@ app.post(
       await conn.beginTransaction();
       const [students] = req.sessionUser.tipo === "adm"
         ? await conn.execute(
-            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 LIMIT 1",
             [req.school.id,alunoId],
           )
         : await conn.execute(
-            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
+            "SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",
             [req.sessionUser.id,req.school.id,alunoId],
           );
       if (!students.length) {
@@ -1565,8 +1565,8 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
   try {
     await conn.beginTransaction();
     const [students] = req.sessionUser.tipo === "adm"
-      ? await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId])
-      : await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,req.school.id,alunoId]);
+      ? await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId])
+      : await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,req.school.id,alunoId]);
     if (!students.length) {
       await conn.rollback();
       return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
@@ -1770,13 +1770,13 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     let students;
     if (turmaId) {
       const [rows] = await conn.execute(
-        "SELECT u.id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1",
+        "SELECT u.id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1",
         [req.school.id,turmaId],
       );
       students = rows;
     } else {
       const [rows] = await conn.execute(
-        "SELECT u.id,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",
+        "SELECT u.id,eut.turma_id FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 LIMIT 1",
         [req.school.id,alunoId],
       );
       students = rows;
@@ -1952,7 +1952,7 @@ app.get(
       if(!periodoNormalizado)
         return res.status(400).json({sucesso:false,erro:"Período incompatível com as regras da turma."});
       periodo=periodoNormalizado;
-      const [students]=await conn.execute("SELECT u.id,u.nome FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 ORDER BY u.nome",[req.school.id,turmaId]);
+      const [students]=await conn.execute("SELECT u.id,u.nome FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",[req.school.id,turmaId]);
       const notas=[];
       for(const student of students){
         const result=await recomputeStudentSubject(conn,req.school.id,Number(student.id),disciplina,anoLetivo,config,null);
@@ -2025,7 +2025,7 @@ app.post("/api/academico/chamada", requireAcademicTeacher, async (req, res) => {
     }
     const ids = presencas.map((p) => Number(p.alunoId));
     const [students] = await conn.execute(
-      "SELECT u.id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 AND u.id IN (" +
+      "SELECT u.id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 AND t.ativa=1 AND u.id IN (" +
         ids.map(() => "?").join(",") +
         ")",
       [req.school.id,turmaId, ...ids],

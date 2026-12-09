@@ -1077,16 +1077,19 @@ function requireAcademicTeacher(req, res, next) {
   });
 }
 
-async function professorPodeAcessarAluno(conn, professorId, alunoId) {
+async function professorPodeAcessarAluno(conn, escolaId, professorId, alunoId) {
   const [rows] = await conn.execute(
-    `SELECT u.id,u.turma_id
-     FROM usuarios u
-     JOIN turmas t ON t.id=u.turma_id AND t.ativa=1
-     JOIN academico_turma_professores tp
-       ON tp.turma_id=u.turma_id AND tp.professor_id=?
-     WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1
+    `SELECT u.id,eut.turma_id
+     FROM escola_usuario_turmas eut
+     JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id
+     JOIN usuarios u ON u.id=eut.usuario_id
+     JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id AND t.ativa=1
+     JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id
+       AND tp.turma_id=eut.turma_id AND tp.professor_id=?
+     WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo'
+       AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1
      LIMIT 1`,
-    [professorId, alunoId],
+    [professorId,escolaId,alunoId],
   );
   return rows[0] || null;
 }
@@ -1862,6 +1865,7 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       if (req.sessionUser.tipo === "professor" && rows[0]) {
         const allowed = await professorPodeAcessarAluno(
           conn,
+          req.school.id,
           req.sessionUser.id,
           alunoId,
         );

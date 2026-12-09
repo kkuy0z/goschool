@@ -33,6 +33,7 @@ const authService = read("services/auth-service/src/server.js");
 const authFrontend = read("public/assets/js/auth.js");
 const schoolSelector = read("public/assets/js/school-selector.js");
 const schoolPickerPage = read("public/perfis/compartilhado/escolher-escola.html");
+const serviceWorker = read("public/sw.js");
 
 const requiredTables = [
   "escolas",
@@ -199,6 +200,9 @@ assert.match(schoolSelector, /\/api\/escolas\/minhas/);
 assert.match(schoolSelector, /\/api\/escolas\/ativa/);
 assert.match(schoolSelector, /disponivel_operacional/);
 assert.match(schoolPickerPage, /school-selector\.js/);
+assert.match(serviceWorker, /escolher-escola\.html/);
+assert.match(serviceWorker, /school-selector\.js/);
+
 
 assert.match(authService, /JOIN escola_usuarios eu ON eu\.usuario_id=u\.id/);
 assert.match(authService, /admin_escolar: "adm"/);

@@ -225,7 +225,7 @@ CREATE TABLE IF NOT EXISTS licencas_escola (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO licencas_escola (escola_id, plano, status, inicio_em, fim_em, limite_usuarios, recursos)
-VALUES (@escola_legada_id, 'avaliacao', 'avaliacao', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 100,
+VALUES (@escola_legada_id, 'legado', 'ativa', CURDATE(), NULL, 100,
         JSON_OBJECT('academico', true, 'reservas', true, 'cardapio', true, 'estoque', true, 'grade_horarios', true));
 
 CREATE TABLE IF NOT EXISTS escola_auditoria (

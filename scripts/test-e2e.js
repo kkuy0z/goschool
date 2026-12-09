@@ -347,6 +347,25 @@ async function testAuthAndUsers() {
   assert.equal(teacherSchool1Profile.data.usuario.tipo,"professor");
   assert.equal(teacherSchool2Profile.data.usuario.tipo,"adm");
   assert.equal(teacherSchool2Profile.data.usuario.papel_escolar,"admin_escolar");
+  const [teacherIdentityBefore] = await db.execute(
+    "SELECT nome,email FROM usuarios WHERE id=? LIMIT 1",
+    [teacher.id],
+  );
+  const crossSchoolIdentityEdit = await api("PATCH","/api/admin/usuarios/"+teacher.id,admin,{
+    nome:"Tentativa de alteração global",
+    email:teacherIdentityBefore[0].email,
+    tipo:"professor",
+    turma_id:turmaId,
+    ativo:true,
+  });
+  expectStatus(crossSchoolIdentityEdit,403,"Multi-escolas: escola não pode alterar identidade global compartilhada");
+  assert.equal(crossSchoolIdentityEdit.data.codigo,"IDENTIDADE_GLOBAL_PROTEGIDA");
+  const [teacherIdentityAfter] = await db.execute(
+    "SELECT nome,email FROM usuarios WHERE id=? LIMIT 1",
+    [teacher.id],
+  );
+  assert.equal(teacherIdentityAfter[0].nome,teacherIdentityBefore[0].nome);
+  assert.equal(teacherIdentityAfter[0].email,teacherIdentityBefore[0].email);
   await assert.rejects(
     db.execute(
       "INSERT INTO grade_horarios(escola_id,turma_id,professor_id,disciplina,dia_semana,horario_inicio,horario_fim,vigencia_inicio,criado_por) VALUES(?,?,?,'Teste de isolamento','segunda','08:00:00','09:00:00',CURRENT_DATE,?)",

@@ -11,6 +11,7 @@ Evoluir a instalação atual do GoSchool para uma plataforma SaaS multi-instituc
 - A comercialização inicial será por licença individual de escola.
 - A arquitetura deverá permitir futura contratação centralizada por rede ou órgão público.
 - O repositório principal não será alterado diretamente: o trabalho será desenvolvido na branch `feat/multi-school-foundation`.
+- A primeira instituição da migração será **Escola Estadual Newton Amaral**. Ela será cadastrada como escola inicial/legada, preservando os registros atuais; município, código INEP e demais dados cadastrais serão preenchidos somente após confirmação em fonte institucional.
 
 ## Diagnóstico inicial do repositório
 
@@ -49,7 +50,7 @@ Evoluir a instalação atual do GoSchool para uma plataforma SaaS multi-instituc
 A mudança seguirá o padrão expandir → preencher → restringir:
 
 1. Criar as tabelas institucionais e de associação sem remover colunas atuais.
-2. Criar uma instituição de transição para representar a escola única atualmente utilizada.
+2. Criar a instituição inicial **Escola Estadual Newton Amaral** para representar a escola única atualmente utilizada.
 3. Vincular usuários existentes à instituição de transição e atribuir o vínculo administrativo correspondente.
 4. Adicionar `escola_id` às entidades pertencentes a uma escola, preencher os registros antigos com a instituição de transição e criar índices/foreign keys.
 5. Validar contagens, chaves estrangeiras e ausência de registros sem escola.

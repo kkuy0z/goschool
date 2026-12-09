@@ -993,6 +993,7 @@ async function cleanup() {
       if (escola2Id) {
         await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM escola_usuarios WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_auditoria WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM recursos_reserva WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM escola_configuracoes WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM escola_turnos WHERE escola_id=?",[escola2Id]);

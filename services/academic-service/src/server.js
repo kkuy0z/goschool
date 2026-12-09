@@ -68,48 +68,8 @@ function diaAtualCardapio() {
 }
 
 async function requireAdmin(req, res, next) {
-  try {
-    if (!JWT_SECRET) {
-      return res.status(503).json({
-        erro: "Autenticação não configurada.",
-      });
-    }
-
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-
-    const [rows] = await pool.execute(
-      `SELECT id, tipo, ativo
-       FROM usuarios
-       WHERE id = ?
-       LIMIT 1`,
-      [claims.sub],
-    );
-
-    const user = rows[0];
-
-    if (!user || !user.ativo) {
-      return res.status(401).json({
-        erro: "Sessão inválida ou conta inativa.",
-      });
-    }
-
-    if (user.tipo !== "adm") {
-      return res.status(403).json({
-        erro: "Apenas a Coordenação pode cadastrar usuários.",
-      });
-    }
-
-    req.auth = claims;
-    return next();
-  } catch {
-    return res.status(401).json({
-      erro: "Faça login com uma conta administrativa.",
-    });
-  }
+  return requireAcademicAdmin(req,res,next);
 }
-
 
 async function requireDedAccess(req, res, next) {
   return requireSessionUser(req, res, () => {
@@ -614,31 +574,13 @@ app.get(
 );
 
 async function requireAcademicAdmin(req, res, next) {
-  try {
-    const claims = jwt.verify(
-      req.cookies[COOKIE_NAME] || "",
-      JWT_SECRET || "",
-      { issuer: "goschool-auth" },
-    );
-    const [rows] = await pool.execute(
-      "SELECT id,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
-      [claims.sub],
-    );
-    const u = rows[0];
-    if (!u || !u.ativo)
-      return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
-    if (u.tipo !== "adm")
-      return res.status(403).json({
-        sucesso: false,
-        erro: "Somente a administração pode alterar regras e registrar dados acadêmicos.",
-      });
-    req.academicAdmin = u;
-    next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login como administrador." });
-  }
+  return requireSessionUser(req,res,() => {
+    if (req.sessionUser.papel_escolar !== "admin_escolar") {
+      return res.status(403).json({sucesso:false,erro:"Somente a administração desta escola pode executar esta ação."});
+    }
+    req.academicAdmin=req.sessionUser;
+    return next();
+  });
 }
 app.get(
   "/api/academico/configuracao",

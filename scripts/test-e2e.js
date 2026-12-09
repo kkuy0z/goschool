@@ -933,28 +933,28 @@ async function testNotificationsAndPrivacy() {
 async function cleanup() {
   if (db) {
     try {
-      await db.execute("DELETE FROM reservas WHERE titulo='Reserva CI E2E'");
-      await db.execute("DELETE FROM academico_avisos WHERE titulo='Aviso CI E2E'");
+      await db.execute("DELETE FROM reservas WHERE escola_id=1 AND titulo='Reserva CI E2E'");
+      await db.execute("DELETE FROM academico_avisos WHERE escola_id=1 AND titulo='Aviso CI E2E'");
       await db.execute("DELETE FROM academico_notificacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_frequencia WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_recuperacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM usuario_restricoes WHERE escola_id=1 AND usuario_id IN (?,?,?)", [admin?.id || 0,teacher?.id || 0,student?.id || 0]);
       await db.execute("DELETE FROM desempenho_academico WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
-      await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
-      await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
-      if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
+      await db.execute("DELETE FROM notificacoes WHERE escola_id=1 AND titulo='Notificação CI E2E'");
+      await db.execute("DELETE FROM desperdicio_registros WHERE escola_id=1 AND refeicao IN ('Teste CI E2E','Teste Import E2E')");
+      if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE escola_id=1 AND id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
       await db.execute("DELETE FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
       await db.execute("DELETE FROM academico_registros WHERE escola_id=1 AND (aluno_id=? OR (nome_aluno='CI Aluno' AND criado_por IN (?,?)))", [student?.id || 0,admin?.id || 0,teacher?.id || 0]);
       await db.execute("DELETE FROM ded_importacoes WHERE escola_id=1 AND criado_por=? AND turma LIKE 'CI E2E %'", [teacher?.id || 0]);
-      await db.execute("DELETE FROM refeicoes WHERE nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%'");
-      await db.execute("DELETE FROM cardapio_importacoes WHERE arquivo_nome LIKE 'ci-e2e-cardapio-%'");
-      await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");
-      await db.execute("DELETE FROM estoque_itens WHERE nome LIKE 'Item CI E2E %'");
+      await db.execute("DELETE FROM refeicoes WHERE escola_id=1 AND (nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%')");
+      await db.execute("DELETE FROM cardapio_importacoes WHERE escola_id=1 AND arquivo_nome LIKE 'ci-e2e-cardapio-%'");
+      await db.execute("DELETE FROM estoque_movimentos WHERE escola_id=1 AND item_id IN (SELECT id FROM estoque_itens WHERE escola_id=1 AND nome LIKE 'Item CI E2E %')");
+      await db.execute("DELETE FROM estoque_itens WHERE escola_id=1 AND nome LIKE 'Item CI E2E %'");
       await db.execute("DELETE FROM configuracoes_usuario WHERE usuario_id IN (?,?,?)", [admin?.id || 0, teacher?.id || 0, student?.id || 0]);
       if (student?.id) {
         await db.execute("DELETE FROM privacidade_expurgos WHERE usuario_id=?", [student.id]);
-        await db.execute("DELETE FROM privacidade_solicitacoes WHERE usuario_id=?", [student.id]);
-        await db.execute("DELETE FROM reservas WHERE usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM privacidade_solicitacoes WHERE escola_id=1 AND usuario_id=?", [student.id]);
+        await db.execute("DELETE FROM reservas WHERE escola_id=1 AND usuario_id=?", [student.id]);
       }
       if (temporaryUserIds.length) {
         await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND usuario_id IN (" + temporaryUserIds.map(() => "?").join(",") + ")", temporaryUserIds);

@@ -458,8 +458,8 @@ async function testReservations() {
 }
 
 async function testDed() {
-  const [classes] = await db.execute("SELECT nome FROM turmas WHERE id=? LIMIT 1", [turmaId]);
-  const response = await api("POST", "/api/ded/importacoes", admin, {
+  const [classes] = await db.execute("SELECT nome FROM turmas WHERE id=? AND escola_id=1 LIMIT 1", [turmaId]);
+  const response = await api("POST", "/api/ded/importacoes", teacher, {
     turma: classes[0].nome,
     disciplina: "Desenvolvimento de Sistemas",
     bimestre: "1º Trimestre",
@@ -476,13 +476,13 @@ async function testDed() {
   assert.equal(Number(response.data.totais_faltas_importados), 1);
 
   const [grade] = await db.execute(
-    "SELECT id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND descricao='Prova 1'",
+    "SELECT id FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=? AND disciplina=? AND descricao='Prova 1'",
     [student.id, "Desenvolvimento de Sistemas"],
   );
   assert.ok(grade.length, "DED deve persistir a nota importada");
   const [absence] = await db.execute(
-    "SELECT id FROM academico_registros WHERE nome_aluno=? AND categoria='Faltas (DED)' AND criado_por=?",
-    ["CI Aluno", admin.id],
+    "SELECT id FROM academico_registros WHERE escola_id=1 AND aluno_id=? AND categoria='Faltas (DED)' AND criado_por=?",
+    [student.id, teacher.id],
   );
   assert.ok(absence.length, "DED deve persistir o total de faltas");
   process.stdout.write("[PASS] DED: importação, correspondência de aluno, nota e faltas\n");
@@ -943,9 +943,9 @@ async function cleanup() {
       await db.execute("DELETE FROM notificacoes WHERE titulo='Notificação CI E2E'");
       await db.execute("DELETE FROM desperdicio_registros WHERE refeicao IN ('Teste CI E2E','Teste Import E2E')");
       if (operationsImportIds.length) await db.execute("DELETE FROM operacoes_importacoes WHERE id IN (" + operationsImportIds.map(() => "?").join(",") + ")", operationsImportIds);
-      await db.execute("DELETE FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=? AND professor_id=?", [student?.id || 0, admin?.id || 0]);
-      await db.execute("DELETE FROM academico_registros WHERE escola_id=1 AND (aluno_id=? OR (nome_aluno='CI Aluno' AND criado_por=?))", [student?.id || 0,admin?.id || 0]);
-      await db.execute("DELETE FROM ded_importacoes WHERE criado_por=? AND turma LIKE 'CI E2E %'", [admin?.id || 0]);
+      await db.execute("DELETE FROM academico_avaliacoes WHERE escola_id=1 AND aluno_id=?", [student?.id || 0]);
+      await db.execute("DELETE FROM academico_registros WHERE escola_id=1 AND (aluno_id=? OR (nome_aluno='CI Aluno' AND criado_por IN (?,?)))", [student?.id || 0,admin?.id || 0,teacher?.id || 0]);
+      await db.execute("DELETE FROM ded_importacoes WHERE escola_id=1 AND criado_por=? AND turma LIKE 'CI E2E %'", [teacher?.id || 0]);
       await db.execute("DELETE FROM refeicoes WHERE nome='Refeição CI E2E' OR nome LIKE 'ci-e2e-cardapio-%'");
       await db.execute("DELETE FROM cardapio_importacoes WHERE arquivo_nome LIKE 'ci-e2e-cardapio-%'");
       await db.execute("DELETE FROM estoque_movimentos WHERE item_id IN (SELECT id FROM estoque_itens WHERE nome LIKE 'Item CI E2E %')");

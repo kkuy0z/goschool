@@ -751,7 +751,7 @@ async function requireSession(req, res, next) {
     if (!JWT_SECRET) return res.status(503).json({ sucesso: false, erro: "Autenticação não configurada." });
     const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer: "goschool-auth" });
     const [rows] = await pool.execute(
-      "SELECT id, nome, email, tipo, ativo, turma_id FROM usuarios WHERE id=? LIMIT 1",
+      "SELECT id, nome, email, tipo, ativo FROM usuarios WHERE id=? LIMIT 1",
       [claims.sub],
     );
     if (!rows[0] || !rows[0].ativo) return res.status(401).json({ sucesso: false, erro: "Sessão inválida." });
@@ -789,6 +789,11 @@ async function requireActiveSchool(req, res, next) {
   return requireSession(req, res, async () => {
     try {
       req.school = await loadActiveSchool(req);
+      const [classRows] = await pool.execute(
+        "SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=? ORDER BY turma_id LIMIT 1",
+        [req.school.id, req.auth.sub],
+      );
+      req.currentUser.turma_id = classRows[0]?.turma_id ?? null;
       return next();
     } catch (error) {
       const rolloutPending = error.message === "MULTI_TENANT_ROLLOUT_PENDING";

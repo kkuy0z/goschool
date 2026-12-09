@@ -72,6 +72,7 @@ assert.match(bootstrap, /migration-multi-escolas-v3\.sql/);
 assert.match(e2e, /GOSCHOOL_MULTI_TENANT_MODULES_READY: "true"/);
 assert.match(e2e, /INSERT INTO escolas\(nome,slug,status,origem,aprovado_em\)/);
 assert.match(e2e, /school2Classes/);
+assert.match(e2e, /escolaId:1,[\s\S]+importacaoId: importId/);
 assert.match(e2e, /bloquear acesso à turma de outra escola/);
 assert.match(e2e, /bloquear refeição de outra escola/);
 assert.match(e2e, /listar recursos da segunda escola/);

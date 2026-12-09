@@ -46,6 +46,8 @@ let admin;
 let teacher;
 let student;
 let turmaId;
+let turma2Id;
+let escola2Id;
 const operationsImportIds = [];
 const temporaryUserIds = [];
 
@@ -57,17 +59,17 @@ function tokenFor(id) {
   });
 }
 
-function schoolTokenFor(id) {
-  return jwt.sign({ escolaId: 1 }, SECRET, {
+function schoolTokenFor(id, escolaId = 1) {
+  return jwt.sign({ escolaId: Number(escolaId) }, SECRET, {
     issuer: "goschool-school-context",
     subject: String(id),
     expiresIn: "15m",
   });
 }
 
-function cookieFor(user) {
+function cookieFor(user, escolaId = 1) {
   return "goschool_session=" + user.token +
-    "; goschool_active_school=" + schoolTokenFor(user.id) +
+    "; goschool_active_school=" + schoolTokenFor(user.id,escolaId) +
     "; goschool_csrf=" + CSRF;
 }
 
@@ -85,6 +87,7 @@ function envFor(service) {
     RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://guest:guest@127.0.0.1:5672",
     RABBITMQ_OUTBOX_QUEUE: OUTBOX_QUEUE,
     NODE_ENV: "test",
+    GOSCHOOL_MULTI_TENANT_MODULES_READY: "true",
   };
 
   if (service.name === "gateway") {
@@ -223,9 +226,9 @@ async function createFixtureUser(name, email, role) {
   return { id: userId, token: tokenFor(userId) };
 }
 
-async function api(method, route, user, body) {
+async function api(method, route, user, body, escolaId = 1) {
   const headers = {
-    Cookie: cookieFor(user),
+    Cookie: cookieFor(user,escolaId),
   };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -276,6 +279,19 @@ async function seedFixture() {
   admin = await createFixtureUser("CI Coordenação", "ci-e2e-admin@goschool.test", "adm");
   teacher = await createFixtureUser("CI Professor", "ci-e2e-teacher@goschool.test", "professor");
   student = await createFixtureUser("CI Aluno", "ci-e2e-student@goschool.test", "aluno");
+  const [schoolRows] = await db.execute(
+    "INSERT INTO escolas(nome,slug,status,origem,aprovado_em) VALUES(?,?,'ativa','cadastro_manual',NOW())",
+    ["Escola CI Multi Tenant","escola-ci-"+Date.now()],
+  );
+  escola2Id=Number(schoolRows.insertId);
+  await db.execute(
+    "INSERT INTO licencas_escola(escola_id,plano,status,inicio_em,fim_em,limite_usuarios,recursos) VALUES(?,'avaliacao','avaliacao',CURDATE(),DATE_ADD(CURDATE(),INTERVAL 30 DAY),100,?)",
+    [escola2Id,JSON.stringify({academico:true,reservas:true,cardapio:true,estoque:true,grade_horarios:true})],
+  );
+  await db.execute(
+    "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(?,?,'admin_escolar','ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel='admin_escolar',status='ativo'",
+    [escola2Id,admin.id],
+  );
 }
 
 async function testAuthAndUsers() {
@@ -291,6 +307,24 @@ async function testAuthAndUsers() {
   expectStatus(createClass, 201, "Usuários: criar turma");
   turmaId = Number(createClass.data.id);
   assert.ok(turmaId > 0);
+
+  const school2Class = await api("POST","/api/admin/turmas",admin,{
+    nome:"CI E2E Outra Escola",
+    ano_letivo:new Date().getFullYear(),
+    turno:"integral",
+  },escola2Id);
+  expectStatus(school2Class,201,"Multi-escolas: criar turma na segunda escola");
+  turma2Id=Number(school2Class.data.id);
+  const school1Classes = await api("GET","/api/admin/turmas",admin);
+  const school2Classes = await api("GET","/api/admin/turmas",admin,undefined,escola2Id);
+  expectStatus(school1Classes,200,"Multi-escolas: listar turmas da primeira escola");
+  expectStatus(school2Classes,200,"Multi-escolas: listar turmas da segunda escola");
+  assert.ok(school1Classes.data.turmas.some(item=>Number(item.id)===turmaId));
+  assert.ok(!school1Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
+  assert.ok(school2Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
+  assert.ok(!school2Classes.data.turmas.some(item=>Number(item.id)===turmaId));
+  const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,admin,undefined,escola2Id);
+  expectStatus(crossSchoolClass,404,"Multi-escolas: bloquear acesso à turma de outra escola");
 
   const testEmail = "ci-e2e-created-" + Date.now() + "@aluno.mg.gov.br";
   const createdUser = await api("POST", "/api/admin/usuarios", admin, {
@@ -930,6 +964,13 @@ async function cleanup() {
       if (turmaId) await db.execute("DELETE FROM academico_turma_professores WHERE escola_id=1 AND turma_id=?", [turmaId]);
       if (turmaId) await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=1 AND turma_id=?", [turmaId]);
       if (turmaId) await db.execute("DELETE FROM turmas WHERE escola_id=1 AND id=?", [turmaId]);
+      if (turma2Id && escola2Id) await db.execute("DELETE FROM turmas WHERE escola_id=? AND id=?", [escola2Id,turma2Id]);
+      if (escola2Id) {
+        await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_usuarios WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM licencas_escola WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escolas WHERE id=?",[escola2Id]);
+      }
       await db.execute(
         "DELETE FROM usuarios WHERE id IN (?,?,?)",
         [admin?.id || 0, teacher?.id || 0, student?.id || 0],

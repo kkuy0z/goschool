@@ -11,6 +11,8 @@ const bootstrap = read("scripts/test-db-bootstrap.js");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
 const gateway = read("services/gateway/src/server.js");
+const requestPage = read("public/perfis/compartilhado/solicitar-escola.html");
+const loginPage = read("public/perfis/compartilhado/login.html");
 
 const requiredTables = [
   "escolas",

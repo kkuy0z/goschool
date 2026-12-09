@@ -177,6 +177,55 @@
     }
   });
 
+
+  $("invite-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("invite-submit");
+    const payload = {
+      email: $("invite-email").value.trim().toLowerCase(),
+      papel: $("invite-role").value,
+      identificador_vinculo: $("invite-identifier").value.trim() || null,
+      validade_dias: Number($("invite-validity").value)
+    };
+    if (!payload.email) {
+      message("Informe o e-mail da conta que receberá o convite.", true);
+      return;
+    }
+    button.disabled = true;
+    $("invite-result").hidden = true;
+    try {
+      const result = await request("/api/admin/escolas/convites", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      const invite = result.convite || {};
+      if (!invite.token) throw new Error("O convite foi criado, mas o serviço não retornou o token de confirmação.");
+      $("invite-token").value = invite.token;
+      $("invite-summary").textContent = "Convite para " + invite.email + " · perfil " + invite.papel + " · validade de " + invite.validade_dias + " dias.";
+      $("invite-result").hidden = false;
+      $("invite-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      $("invite-form").reset();
+      message(result.mensagem || "Convite gerado. Copie o token agora.");
+    } catch (error) {
+      message(error.message || "Não foi possível gerar o convite.", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("copy-invite").addEventListener("click", async () => {
+    const token = $("invite-token").value;
+    if (!token) return;
+    try {
+      await navigator.clipboard.writeText(token);
+      $("copy-invite").textContent = "Token copiado";
+    } catch {
+      $("invite-token").focus();
+      $("invite-token").select();
+      message("Selecione e copie o token manualmente.", true);
+    }
+  });
+
   async function initialize() {
     if (!window.Auth || !(await window.Auth.init({ requireAuth: true, allowedRoles: ["adm"] }))) return;
     await loadData();

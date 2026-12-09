@@ -68,6 +68,35 @@
           </div>
         </div>
       </section>
+      <section class="settings-section">
+        <div class="section-heading"><div><h2>Convidar membros</h2><p>Crie um convite para vincular uma conta existente a esta escola.</p></div></div>
+        <div class="invite-layout">
+          <form id="invite-form" class="settings-card">
+            <h3>Novo convite</h3>
+            <label for="invite-email">E-mail da conta GoSchool</label>
+            <input id="invite-email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="nome@aluno.mg.gov.br">
+            <label for="invite-role">Perfil nesta escola</label>
+            <select id="invite-role" name="papel" required>
+              <option value="professor">Professor</option><option value="aluno">Aluno</option><option value="servidor">Servidor</option>
+            </select>
+            <label for="invite-identifier">Matrícula ou identificador <span>(opcional)</span></label>
+            <input id="invite-identifier" name="identificador_vinculo" maxlength="80" placeholder="Identificador institucional">
+            <label for="invite-validity">Validade do convite</label>
+            <select id="invite-validity" name="validade_dias"><option value="7">7 dias</option><option value="3">3 dias</option><option value="14">14 dias</option><option value="30">30 dias</option></select>
+            <p class="form-hint">A conta precisa estar cadastrada e ativa no GoSchool antes do convite. O aluno só poderá aceitar após o registro do consentimento do responsável legal.</p>
+            <button class="primary-button" id="invite-submit" type="submit">Gerar convite</button>
+          </form>
+          <section id="invite-result" class="settings-card invite-result" hidden aria-live="polite">
+            <span class="result-icon" aria-hidden="true">✓</span>
+            <h3>Convite gerado</h3>
+            <p id="invite-summary">O token foi criado e será exibido somente nesta confirmação.</p>
+            <label for="invite-token">Token de uso único</label>
+            <textarea id="invite-token" rows="4" readonly spellcheck="false"></textarea>
+            <p class="form-hint warning-hint">Copie e encaminhe por um canal institucional seguro. Ao sair desta página, o token não será exibido novamente.</p>
+            <button class="secondary-button" id="copy-invite" type="button">Copiar token</button>
+          </section>
+        </div>
+      </section>
       <p class="scope-note"><strong>Isolamento por escola:</strong> turnos e espaços são consultados e gravados no contexto da escola ativa. As permissões são verificadas novamente pelo backend em cada operação.</p>
     </section>
   </main>

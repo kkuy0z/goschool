@@ -97,7 +97,7 @@
 
     const payload = {
       schema: "goschool-ded-v1",
-      origem: location.href,
+      origem: location.origin + location.pathname,
       extraido_em: new Date().toISOString(),
       titulo_pagina: document.title,
       sistema_origem: location.hostname.includes("dedmais.educacao.mg.gov.br") ? "DED+" : "DED",

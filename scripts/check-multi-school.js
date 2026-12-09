@@ -132,7 +132,7 @@ assert.match(gateway, /pathname\.startsWith\("\/api\/admin\/escolas\/"\)/);
 
 assert.doesNotMatch(privacy, /usuarios\.turma_id/,
   "O serviço de privacidade não pode depender da coluna global usuarios.turma_id.");
-assert.match(privacy, /escola_usuario_turmas eut[\\s\\S]+eut.escola_id=a.escola_id/);
+assert.match(privacy, /escola_usuario_turmas eut[\s\S]+eut.escola_id=a.escola_id/);
 assert.match(privacy, /UPDATE escola_usuarios SET status='encerrado'/);
 assert.match(privacy, /issuer:"goschool-school-context"/);
 assert.match(privacy, /s\.escola_id=\?/);

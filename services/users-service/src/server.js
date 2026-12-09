@@ -7,10 +7,12 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const jwt = require("jsonwebtoken");
+const rateLimit = require("express-rate-limit");
 const app = express();
 const PORT = Number(process.env.USERS_PORT || 4003);
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = "goschool_session";
+const schoolRequestLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { sucesso: false, erro: "Muitas solicitações. Aguarde antes de enviar outro pedido." } });
 
 const pool = createMySqlPool({ connectionLimit: 10 })
 
@@ -839,7 +841,7 @@ app.get("/api/escolas/csrf", (_req, res) => {
   return res.json({ sucesso: true, csrfToken: token });
 });
 
-app.post("/api/escolas/solicitacoes", async (req, res) => {
+app.post("/api/escolas/solicitacoes", schoolRequestLimiter, async (req, res) => {
   const nomeEscola = String(req.body?.nome_escola || "").trim();
   const municipio = String(req.body?.municipio || "").trim();
   const uf = String(req.body?.uf || "").trim().toUpperCase();

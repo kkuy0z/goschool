@@ -434,58 +434,36 @@ app.patch("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
 app.delete("/api/admin/usuarios/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) {
-    return res
-      .status(400)
-      .json({ sucesso: false, erro: "Identificador de usuário inválido." });
+    return res.status(400).json({ sucesso:false, erro:"Identificador de usuário inválido." });
   }
   if (String(id) === String(req.auth.sub)) {
-    return res.status(403).json({
-      sucesso: false,
-      erro: "Você não pode excluir a própria conta administrativa.",
-    });
+    return res.status(403).json({ sucesso:false, erro:"Você não pode encerrar o próprio vínculo administrativo." });
   }
+  const conn = await pool.getConnection();
   try {
-    const [target] = await pool.execute(
-      "SELECT id,tipo FROM usuarios WHERE id=? LIMIT 1",
-      [id],
+    await conn.beginTransaction();
+    const [members] = await conn.execute(
+      "SELECT usuario_id FROM escola_usuarios WHERE escola_id=? AND usuario_id=? AND status IN ('ativo','suspenso') FOR UPDATE",
+      [req.school.id,id],
     );
-    if (!target.length)
-      return res
-        .status(404)
-        .json({ sucesso: false, erro: "Usuário não encontrado." });
-    if (target[0].tipo === "adm") {
-      const [admins] = await pool.execute(
-        "SELECT COUNT(*) AS total FROM usuarios WHERE tipo='adm' AND ativo=1",
-      );
-      if (Number(admins[0]?.total || 0) <= 1) {
-        return res.status(409).json({
-          sucesso: false,
-          erro: "Não é possível excluir o único administrador ativo.",
-        });
-      }
+    if (!members.length) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso:false, erro:"Usuário não encontrado nesta escola." });
     }
-    const [result] = await pool.execute("DELETE FROM usuarios WHERE id=?", [
-      id,
-    ]);
-    if (!result.affectedRows)
-      return res
-        .status(404)
-        .json({ sucesso: false, erro: "Usuário não encontrado." });
-    return res.json({ sucesso: true, mensagem: "Conta excluída com sucesso." });
+    await conn.execute(
+      "UPDATE escola_usuarios SET status='encerrado',atualizado_em=CURRENT_TIMESTAMP WHERE escola_id=? AND usuario_id=?",
+      [req.school.id,id],
+    );
+    await conn.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=?", [req.school.id,id]);
+    await conn.execute("DELETE FROM academico_turma_professores WHERE escola_id=? AND professor_id=?", [req.school.id,id]);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Acesso do usuário encerrado nesta escola. A conta global e os vínculos com outras escolas foram preservados." });
   } catch (error) {
-    if (
-      error.code === "ER_ROW_IS_REFERENCED_2" ||
-      error.code === "ER_ROW_IS_REFERENCED"
-    ) {
-      return res.status(409).json({
-        sucesso: false,
-        erro: "Este usuário possui registros vinculados e não pode ser excluído. Desative a conta para bloquear o acesso.",
-      });
-    }
-    console.error("[auth] Failed to delete user:", error.message);
-    return res
-      .status(500)
-      .json({ sucesso: false, erro: "Não foi possível excluir a conta." });
+    await conn.rollback();
+    console.error("[admin/usuarios] close membership:",error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível encerrar o vínculo do usuário." });
+  } finally {
+    conn.release();
   }
 });
 

@@ -89,6 +89,11 @@ async function main() {
       if (!tables.has(table)) blockers.push("Tabela legada obrigatória ausente: " + table);
     }
 
+    const [columnRows] = await connection.execute(
+      "SELECT TABLE_NAME,COLUMN_NAME,COLUMN_DEFAULT,IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND COLUMN_NAME='escola_id'",
+    );
+    const schoolColumns = new Map(columnRows.map((row) => [row.TABLE_NAME, row]));
+
     const migratedColumnCount = REQUIRED_SCHOOL_TABLES.filter((table) => schoolColumns.has(table)).length;
     const hasSchoolFoundation = tables.has("escolas") || migratedColumnCount > 0;
 
@@ -151,11 +156,6 @@ async function main() {
         warnings.push("O id da escola legada é diferente de 1. As colunas escola_id com DEFAULT 1 exigem revisão para impedir gravações no tenant errado.");
       }
     }
-
-    const [columnRows] = await connection.execute(
-      "SELECT TABLE_NAME,COLUMN_NAME,COLUMN_DEFAULT,IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND COLUMN_NAME='escola_id'",
-    );
-    const schoolColumns = new Map(columnRows.map((row) => [row.TABLE_NAME, row]));
 
     for (const table of REQUIRED_SCHOOL_TABLES) {
       const column = schoolColumns.get(table);

@@ -1494,8 +1494,8 @@ app.post(
         // A nota é normalizada para a escala institucional de 0 a 10 na apuração.
       }
       await conn.execute(
-        "INSERT INTO academico_avaliacoes(aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?,?)",
-        [alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, anoLetivo, avaliacao.data || null],
+        "INSERT INTO academico_avaliacoes(escola_id,aluno_id,professor_id,disciplina,descricao,nota,nota_maxima,peso,periodo_letivo,ano_letivo,data_avaliacao) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        [req.school.id,alunoId, req.sessionUser.id, disciplina, descricao, nota, notaMaxima, peso, periodo, anoLetivo, avaliacao.data || null],
       );
       const resultado = await recomputeStudentSubject(conn, req.school.id, alunoId, disciplina, anoLetivo, config, Number(req.sessionUser.id));
       const periodoAtual = resultado.periodos.find((x) => x.periodo === periodo);
@@ -1507,8 +1507,8 @@ app.post(
         const titulo = "Atenção: risco de recuperação";
         const mensagem = "Sua média ou frequência em " + disciplina + " está abaixo do limite configurado para " + periodo + ".";
         const [created] = await conn.execute(
-          "INSERT IGNORE INTO academico_notificacoes(aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,'risco_recuperacao',?,?,?,?)",
-          [alunoId, disciplina, titulo, mensagem, eventKey],
+          "INSERT IGNORE INTO academico_notificacoes(escola_id,aluno_id,tipo,disciplina,titulo,mensagem,chave_evento) VALUES(?,?,'risco_recuperacao',?,?,?,?)",
+          [req.school.id,alunoId, disciplina, titulo, mensagem, eventKey],
         );
         if (created.affectedRows) {
           await enqueueOutboxEvent(conn, {
@@ -1519,8 +1519,8 @@ app.post(
         }
       } else {
         await conn.execute(
-          "DELETE FROM academico_notificacoes WHERE aluno_id=? AND tipo='risco_recuperacao' AND chave_evento=?",
-          [alunoId, eventKey],
+          "DELETE FROM academico_notificacoes WHERE escola_id=? AND aluno_id=? AND tipo='risco_recuperacao' AND chave_evento=?",
+          [req.school.id,alunoId, eventKey],
         );
       }
       await enqueueOutboxEvent(conn, {
@@ -1644,8 +1644,8 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
   try {
     await conn.beginTransaction();
     const [students] = req.sessionUser.tipo === "adm"
-      ? await conn.execute("SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[alunoId])
-      : await conn.execute("SELECT u.id,u.turma_id,t.ano_letivo FROM usuarios u JOIN turmas t ON t.id=u.turma_id JOIN academico_turma_professores tp ON tp.turma_id=u.turma_id AND tp.professor_id=? WHERE u.id=? AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,alunoId]);
+      ? await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 LIMIT 1",[req.school.id,alunoId])
+      : await conn.execute("SELECT u.id,eut.turma_id,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id JOIN academico_turma_professores tp ON tp.escola_id=eut.escola_id AND tp.turma_id=eut.turma_id AND tp.professor_id=? WHERE eut.escola_id=? AND eut.usuario_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.tipo='aluno' AND u.ativo=1 AND t.ativa=1 LIMIT 1",[req.sessionUser.id,req.school.id,alunoId]);
     if (!students.length) {
       await conn.rollback();
       return res.status(403).json({ sucesso:false, erro:"Aluno não encontrado ou fora das suas turmas." });
@@ -1662,9 +1662,9 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
     }
     const [attendance]=await conn.execute(
       tipo==="paralela"
-        ? "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?"
-        : "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND ano_letivo=?",
-      tipo==="paralela" ? [alunoId,disciplina,periodo,anoLetivo] : [alunoId,disciplina,anoLetivo],
+        ? "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?"
+        : "SELECT COUNT(*) total,COALESCE(SUM(presente=1),0) presencas FROM academico_frequencia WHERE escola_id=? AND aluno_id=? AND disciplina=? AND ano_letivo=?",
+      tipo==="paralela" ? [req.school.id,alunoId,disciplina,periodo,anoLetivo] : [req.school.id,alunoId,disciplina,anoLetivo],
     );
     const total=Number(attendance[0]?.total||0);
     const frequency=total ? Number((Number(attendance[0].presencas)*100/total).toFixed(2)) : 100;
@@ -1689,12 +1689,12 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
         return res.status(409).json({sucesso:false,erro:"Recuperação final disponível apenas quando a média anual está abaixo da mínima."});
       }
       const [countRows]=await conn.execute(
-        "SELECT COUNT(DISTINCT disciplina) total FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? AND tipo='final'",
-        [alunoId,anoLetivo],
+        "SELECT COUNT(DISTINCT disciplina) total FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? AND tipo='final'",
+        [req.school.id,alunoId,anoLetivo],
       );
       const [already]=await conn.execute(
-        "SELECT 1 FROM academico_recuperacoes WHERE aluno_id=? AND ano_letivo=? AND tipo='final' AND disciplina=? LIMIT 1",
-        [alunoId,anoLetivo,disciplina],
+        "SELECT 1 FROM academico_recuperacoes WHERE escola_id=? AND aluno_id=? AND ano_letivo=? AND tipo='final' AND disciplina=? LIMIT 1",
+        [req.school.id,alunoId,anoLetivo,disciplina],
       );
       if (!already.length && Number(countRows[0]?.total||0)>=config.limiteDisciplinasRecuperacaoFinal) {
         await conn.rollback();
@@ -1702,8 +1702,8 @@ app.post("/api/academico/recuperacoes", requireAcademicTeacher, async (req, res)
       }
     }
     await conn.execute(
-      "INSERT INTO academico_recuperacoes(aluno_id,professor_id,disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima) VALUES(?,?,?,?,?,?,?,?)",
-      [alunoId,req.sessionUser.id,disciplina,tipo,periodo,anoLetivo,nota,notaMaxima],
+      "INSERT INTO academico_recuperacoes(escola_id,aluno_id,professor_id,disciplina,tipo,periodo_letivo,ano_letivo,nota,nota_maxima) VALUES(?,?,?,?,?,?,?,?,?)",
+      [req.school.id,alunoId,req.sessionUser.id,disciplina,tipo,periodo,anoLetivo,nota,notaMaxima],
     );
     const updated=await recomputeStudentSubject(conn,req.school.id,alunoId,disciplina,anoLetivo,config,Number(req.sessionUser.id));
     await enqueueOutboxEvent(conn,{

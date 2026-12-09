@@ -4,6 +4,7 @@
   const currentPath = window.location.pathname;
   const pages = new Set([
     "/perfis/administrador/adm.html",
+    "/perfis/administrador/escola.html",
     "/perfis/administrador/usuarios.html",
     "/perfis/administrador/desperdicio.html",
     "/perfis/administrador/privacidade-admin.html",
@@ -15,6 +16,7 @@
 
   const items = [
     { href: "/perfis/administrador/adm.html", icon: "▦", label: "Dashboard", group: null },
+    { href: "/perfis/administrador/escola.html", icon: "⌂", label: "Minha escola", group: "Administração" },
     { href: "/perfis/administrador/usuarios.html", icon: "♙", label: "Usuários", group: "Pessoas" },
     { href: "/perfis/compartilhado/cadastro.html", icon: "＋", label: "Cadastro institucional", group: "Pessoas" },
     { href: "/perfis/administrador/turmas.html", icon: "▤", label: "Turmas", group: "Acadêmico" },

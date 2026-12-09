@@ -1018,27 +1018,56 @@ app.get("/api/usuario/alergias", async (req, res) => {
 /* Reservas de ambientes e recursos escolares. */
 async function requireSessionUser(req, res, next) {
   try {
-    if (!JWT_SECRET)
-      return res
-        .status(503)
-        .json({ sucesso: false, erro: "Autenticação não configurada." });
-    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, {
-      issuer: "goschool-auth",
-    });
-    const [rows] = await pool.execute(
+    if (!JWT_SECRET) return res.status(503).json({ sucesso:false, erro:"Autenticação não configurada." });
+    const claims = jwt.verify(req.cookies[COOKIE_NAME] || "", JWT_SECRET, { issuer:"goschool-auth" });
+    const [users] = await pool.execute(
       "SELECT id,nome,email,tipo,ativo FROM usuarios WHERE id=? LIMIT 1",
       [claims.sub],
     );
-    if (!rows[0] || !rows[0].ativo)
-      return res
-        .status(401)
-        .json({ sucesso: false, erro: "Sessão inválida ou conta inativa." });
-    req.sessionUser = rows[0];
+    const user = users[0];
+    if (!user || !user.ativo) return res.status(401).json({ sucesso:false, erro:"Sessão inválida ou conta inativa." });
+
+    const schoolClaims = jwt.verify(req.cookies.goschool_active_school || "", JWT_SECRET, { issuer:"goschool-school-context" });
+    if (String(schoolClaims.sub) !== String(claims.sub)) {
+      return res.status(403).json({ sucesso:false, codigo:"CONTEXTO_ESCOLA_INVALIDO", erro:"Selecione novamente a escola ativa." });
+    }
+    const [memberships] = await pool.execute(
+      "SELECT e.id,e.nome,e.slug,eu.papel,eu.status AS vinculo_status,l.status AS licenca_status " +
+      "FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+      "JOIN licencas_escola l ON l.escola_id=e.id AND l.status IN ('avaliacao','ativa') " +
+      "AND (l.fim_em IS NULL OR l.fim_em>=CURDATE()) " +
+      "WHERE eu.usuario_id=? AND eu.escola_id=? AND eu.status='ativo' AND e.status='ativa' " +
+      "ORDER BY l.id DESC LIMIT 1",
+      [claims.sub,Number(schoolClaims.escolaId)],
+    );
+    const school = memberships[0];
+    if (!school) return res.status(403).json({ sucesso:false, erro:"Sua conta não possui vínculo ativo e licença válida nesta escola." });
+    if (school.slug !== "escola-estadual-newton-amaral" && process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY !== "true") {
+      return res.status(503).json({ sucesso:false, codigo:"MODULOS_AINDA_NAO_MULTI_TENANT", erro:"Os módulos ainda não foram liberados para esta escola." });
+    }
+    const roleMap = { admin_escolar:"adm", professor:"professor", aluno:"aluno", responsavel:"responsavel", servidor:"servidor" };
+    const [classRows] = await pool.execute(
+      "SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=? AND usuario_id=? ORDER BY turma_id",
+      [school.id,claims.sub],
+    );
+    req.auth = claims;
+    req.school = school;
+    req.sessionUser = {
+      ...user,
+      tipo:roleMap[school.papel] || "servidor",
+      papel_escolar:school.papel,
+      escola_id:Number(school.id),
+      turma_id:classRows[0] ? Number(classRows[0].turma_id) : null,
+      turma_ids:classRows.map(row=>Number(row.turma_id)),
+    };
     return next();
-  } catch {
-    return res
-      .status(401)
-      .json({ sucesso: false, erro: "Faça login para continuar." });
+  } catch (error) {
+    const missingSchool = error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
+    return res.status(missingSchool ? 403 : 401).json({
+      sucesso:false,
+      codigo:missingSchool ? "ESCOLA_NAO_SELECIONADA" : undefined,
+      erro:missingSchool ? "Selecione uma escola ativa para continuar." : "Faça login para continuar.",
+    });
   }
 }
 

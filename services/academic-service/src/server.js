@@ -140,7 +140,7 @@ app.post("/api/ded/extensao/trocar",dedExtensionPairLimiter,async(req,res)=>{
   }finally{conn.release();}
 });
 async function requireDedExtensionToken(req,res,next){
-  const match=String(req.get("Authorization")||"").match(/^Bearer\\s+([A-Za-z0-9_-]{40,60})$/i);
+  const match=String(req.get("Authorization")||"").match(/^Bearer\s+([A-Za-z0-9_-]{40,60})$/i);
   if(!match)return res.status(401).json({sucesso:false,erro:"Token da extensão ausente."});
   try{
     const [rows]=await pool.execute(

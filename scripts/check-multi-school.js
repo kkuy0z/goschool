@@ -106,6 +106,7 @@ assert.match(users, /INSERT INTO recursos_reserva\(escola_id,/);
 assert.match(users, /INSERT INTO escola_configuracoes\(escola_id,modulo,configuracao\)/);
 
 assert.match(users, /INSERT INTO escola_usuario_turmas\(escola_id,usuario_id,turma_id\)/);
+assert.match(users, /O acesso do aluno depende do consentimento/);
 assert.match(users, /UPDATE escola_usuarios SET papel=\?,status=\?/);
 assert.match(users, /UPDATE escola_usuarios SET status='encerrado'/);
 assert.doesNotMatch(users, /usuarios\.turma_id|UPDATE usuarios SET turma_id/,
@@ -207,6 +208,10 @@ assert.match(serviceWorker, /school-selector\.js/);
 
 assert.match(authService, /JOIN escola_usuarios eu ON eu\.usuario_id=u\.id/);
 assert.match(authService, /admin_escolar: "adm"/);
+assert.match(authService, /SELECT DISTINCT e\.id,e\.slug,eu\.papel/);
+assert.match(authService, /escolher-escola\.html/);
+assert.match(authService, /schoolRole === "aluno"/);
+
 assert.match(authFrontend, /if \(!\(await ensureActiveSchool\(\)\)\) return false/);
 assert.match(schoolSelector, /admin_escolar: "\/perfis\/administrador\/adm\.html"/);
 assert.match(schoolSelector, /professor: "\/perfis\/professor\/professor\.html"/);

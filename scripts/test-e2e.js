@@ -450,6 +450,7 @@ async function testReservations() {
   assert.ok(resources.data.recursos.length > 0, "Catálogo de recursos deve estar preenchido");
   const otherSchoolResources = await api("GET","/api/reservas/recursos",admin,undefined,escola2Id);
   expectStatus(otherSchoolResources,200,"Multi-escolas: listar recursos da segunda escola");
+  assert.ok(otherSchoolResources.data.recursos.length>0,"A segunda escola deve possuir seu próprio catálogo de recursos.");
   const firstSchoolResourceIds = resources.data.recursos.map(item=>Number(item.id));
   assert.ok(!otherSchoolResources.data.recursos.some(item=>firstSchoolResourceIds.includes(Number(item.id))),
     "Recursos da primeira escola não podem aparecer na segunda.");

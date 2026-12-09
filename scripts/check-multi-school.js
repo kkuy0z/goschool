@@ -9,6 +9,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const migration = read("database/mysql/migration-multi-escolas-v1.sql");
 const bootstrap = read("scripts/test-db-bootstrap.js");
 const migrationV2 = read("database/mysql/migration-multi-escolas-v2.sql");
+const academic = read("services/academic-service/src/server.js");
+const academicWorker = read("services/academic-service/src/workers/chamada-consumer.js");
+const migrationV3 = read("database/mysql/migration-multi-escolas-v3.sql");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
 const gateway = read("services/gateway/src/server.js");
@@ -59,6 +62,11 @@ assert.match(migration, /ALTER TABLE outbox_eventos[\s\S]+fk_outbox_escola/);
 
 assert.match(bootstrap, /migration-multi-escolas-v1\.sql/);
 assert.match(bootstrap, /migration-multi-escolas-v2\.sql/);
+assert.match(bootstrap, /migration-multi-escolas-v3\.sql/);
+assert.match(migrationV3, /academico_registros ADD COLUMN aluno_id/);
+assert.match(migrationV3, /REFERENCES escola_usuarios\(escola_id,usuario_id\)/);
+assert.match(migrationV3, /HAVING COUNT\(\*\)=1/);
+
 assert.match(migrationV2, /information_schema\.columns[\s\S]+column_name = 'turma_id'/);
 assert.match(migrationV2, /CREATE TABLE IF NOT EXISTS escola_usuario_turmas/);
 assert.match(bootstrap, /endsWith\("_test"\)/);
@@ -166,6 +174,21 @@ assert.match(authFrontend, /if \(!\(await ensureActiveSchool\(\)\)\) return fals
 assert.match(schoolSelector, /admin_escolar: "\/adm\.html"/);
 assert.match(schoolSelector, /professor: "\/professor\.html"/);
 assert.match(schoolSelector, /aluno: "\/aluno\.html"/);
+assert.match(academic, /issuer:"goschool-school-context"/);
+assert.match(academic, /escola_configuracoes WHERE escola_id=\?/);
+assert.match(academic, /academico_avaliacoes\(escola_id,aluno_id/);
+assert.match(academic, /academico_frequencia\(escola_id,aluno_id/);
+assert.match(academic, /academico_recuperacoes\(escola_id,aluno_id/);
+assert.match(academic, /academico_avisos\(escola_id,professor_id/);
+assert.match(academic, /academico_notificacoes\(escola_id,aluno_id/);
+assert.match(academic, /academico_registros\(escola_id,aluno_id/);
+assert.match(academic, /WHERE escola_id=\? AND aluno_id=\?/);
+assert.doesNotMatch(academic, /u\.turma_id|usuarios\.turma_id/,
+  "O serviço acadêmico não pode depender da turma global do usuário.");
+assert.match(academicWorker, /const escolaId = Number\(dados\.escolaId\)/);
+assert.match(academicWorker, /eu\.escola_id=\?/);
+assert.match(academicWorker, /academico_notificacoes[\s\S]+escola_id,aluno_id/);
+
 
 
 

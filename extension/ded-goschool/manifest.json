@@ -1,22 +1,24 @@
 {
   "manifest_version": 3,
   "name": "GoSchool — Captura DED",
-  "version": "0.2.0",
-  "description": "Captura, sob ação do professor, tabelas visíveis do DED e do DED+ para revisão e importação no GoSchool.",
-  "permissions": [
-    "downloads"
+  "version": "0.3.0",
+  "description": "Captura tabelas visíveis do DED e envia ao GoSchool após ação explícita do professor.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://goschool-7jgf.onrender.com/*",
+    "https://goschool-core.onrender.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
-  "content_scripts": [
-    {
-      "matches": [
-        "https://dedmais.educacao.mg.gov.br/*",
-        "https://*.dedmais.educacao.mg.gov.br/*",
-        "https://www.diarioescolardigital.educacao.mg.gov.br/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ]
+  "background": { "service_worker": "service-worker.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Conectar GoSchool DED" },
+  "content_scripts": [{
+    "matches": [
+      "https://dedmais.educacao.mg.gov.br/*",
+      "https://*.dedmais.educacao.mg.gov.br/*",
+      "https://www.diarioescolardigital.educacao.mg.gov.br/*"
+    ],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
 }

@@ -289,6 +289,18 @@ async function seedFixture() {
     [escola2Id,JSON.stringify({academico:true,reservas:true,cardapio:true,estoque:true,grade_horarios:true})],
   );
   await db.execute(
+    "INSERT INTO escola_turnos(escola_id,nome) VALUES (?,'manha'),(?,'tarde'),(?,'noite'),(?,'integral')",
+    [escola2Id,escola2Id,escola2Id,escola2Id],
+  );
+  await db.execute(
+    "INSERT INTO recursos_reserva(escola_id,nome,descricao,ativo) VALUES (?,'Retroprojetor','Equipamento de projeção.',1),(?,'Multimídia','Recurso multimídia.',1),(?,'Informática','Laboratório de informática.',1)",
+    [escola2Id,escola2Id,escola2Id],
+  );
+  await db.execute(
+    "INSERT INTO escola_configuracoes(escola_id,modulo,configuracao) VALUES (?,'academico',JSON_OBJECT('mediaMinima',6,'frequenciaMinima',75)),(?,'desperdicio',JSON_OBJECT('limite_taxa_percentual',10))",
+    [escola2Id,escola2Id],
+  );
+  await db.execute(
     "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(?,?,'admin_escolar','ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel='admin_escolar',status='ativo'",
     [escola2Id,admin.id],
   );
@@ -979,6 +991,8 @@ async function cleanup() {
       if (escola2Id) {
         await db.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM escola_usuarios WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM recursos_reserva WHERE escola_id=?",[escola2Id]);
+        await db.execute("DELETE FROM escola_turnos WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM licencas_escola WHERE escola_id=?",[escola2Id]);
         await db.execute("DELETE FROM escolas WHERE id=?",[escola2Id]);
       }

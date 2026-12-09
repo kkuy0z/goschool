@@ -640,7 +640,7 @@ async function testAcademic() {
     const [notifications] = await db.execute(
       `SELECT id
        FROM academico_notificacoes
-       WHERE aluno_id = ?
+       WHERE escola_id=1 AND aluno_id = ?
          AND tipo = 'falta_registrada'
        ORDER BY id DESC
        LIMIT 1`,
@@ -650,7 +650,7 @@ async function testAcademic() {
     const [events] = await db.execute(
       `SELECT status
        FROM outbox_eventos
-       WHERE tipo_evento = 'academico.chamada.registrada'
+       WHERE escola_id=1 AND tipo_evento = 'academico.chamada.registrada'
        ORDER BY id DESC
        LIMIT 1`,
     );
@@ -685,13 +685,13 @@ async function testAcademic() {
   assert.ok(panel.data.notificacoes.some((item) => item.titulo === "Aviso CI E2E"));
 
   const [attendance] = await db.execute(
-    "SELECT presente FROM academico_frequencia WHERE aluno_id=? AND disciplina=? AND data_aula=? LIMIT 1",
+    "SELECT presente FROM academico_frequencia WHERE escola_id=1 AND aluno_id=? AND disciplina=? AND data_aula=? LIMIT 1",
     [student.id, "Desenvolvimento de Sistemas", callDates[0]],
   );
   assert.equal(Number(attendance[0]?.presente), 0);
 
   const [events] = await db.execute(
-    "SELECT id FROM outbox_eventos WHERE tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
+    "SELECT id FROM outbox_eventos WHERE escola_id=1 AND tipo_evento='academico.chamada.registrada' ORDER BY id DESC LIMIT 1",
   );
   assert.ok(events.length, "Chamada deve registrar evento na Outbox");
   process.stdout.write("[PASS] Acadêmico: aviso, painel do aluno, chamada, frequência e Outbox\n");

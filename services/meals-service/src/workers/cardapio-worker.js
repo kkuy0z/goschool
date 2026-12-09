@@ -41,13 +41,21 @@ async function processImport(message){
   const conn=await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [existing] = await conn.execute("SELECT escola_id,status FROM cardapio_importacoes WHERE id=? FOR UPDATE", [importacaoId]);
+    const [existing] = await conn.execute("SELECT escola_id,status,criado_por FROM cardapio_importacoes WHERE id=? FOR UPDATE", [importacaoId]);
     if (!existing.length) throw new Error("Importação não encontrada.");
     escolaId = Number(existing[0].escola_id);
     if (!Number.isSafeInteger(escolaId) || escolaId <= 0 ||
         (message.escolaId != null && Number(message.escolaId) !== escolaId)) {
       throw new Error("Contexto escolar da importação inválido.");
     }
+    if (Number(existing[0].criado_por) !== Number(usuarioId)) {
+      throw new Error("O usuário do evento não corresponde ao criador da importação.");
+    }
+    const [memberships] = await conn.execute(
+      "SELECT 1 FROM escola_usuarios WHERE escola_id=? AND usuario_id=? AND papel='admin_escolar' AND status='ativo' LIMIT 1",
+      [escolaId,usuarioId],
+    );
+    if (!memberships.length) throw new Error("O criador não possui acesso administrativo ativo nesta escola.");
     if (existing[0].status === "concluida") {
       await conn.commit();
       return;

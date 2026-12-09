@@ -41,6 +41,8 @@ const REQUIRED_BASE_TABLES = [
   "escolas",
   "escola_usuarios",
   "escola_usuario_turmas",
+  "escola_espacos",
+  "grade_horarios",
 ];
 
 const REQUIRED_LEGACY_TABLES = [
@@ -222,6 +224,27 @@ async function main() {
       if (Number(orphanMemberships.total) > 0) {
         blockers.push("Existem " + orphanMemberships.total + " vínculos escola/usuário/turma inconsistentes.");
       }
+    }
+
+    const requiredGradeConstraints = [
+      "fk_grade_escola_turma",
+      "fk_grade_escola_professor",
+      "fk_grade_escola_espaco",
+      "fk_grade_escola_criador",
+    ];
+    const [gradeConstraints] = await connection.execute(
+      "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='grade_horarios'",
+    );
+    const gradeConstraintNames = new Set(gradeConstraints.map((row) => row.CONSTRAINT_NAME));
+    for (const constraint of requiredGradeConstraints) {
+      if (!gradeConstraintNames.has(constraint)) blockers.push("Constraint multi-escolas ausente: " + constraint + ".");
+    }
+
+    const [[invalidGradeRows]] = await connection.query(
+      "SELECT COUNT(*) AS total FROM grade_horarios g LEFT JOIN turmas t ON t.escola_id=g.escola_id AND t.id=g.turma_id LEFT JOIN escola_usuarios p ON p.escola_id=g.escola_id AND p.usuario_id=g.professor_id LEFT JOIN escola_espacos e ON e.escola_id=g.escola_id AND e.id=g.espaco_id LEFT JOIN escola_usuarios c ON c.escola_id=g.escola_id AND c.usuario_id=g.criado_por WHERE t.id IS NULL OR p.usuario_id IS NULL OR (g.espaco_id IS NOT NULL AND e.id IS NULL) OR (g.criado_por IS NOT NULL AND c.usuario_id IS NULL)",
+    );
+    if (Number(invalidGradeRows.total) > 0) {
+      blockers.push("A grade horária possui " + invalidGradeRows.total + " referência(s) cruzando escolas ou sem vínculo escolar.");
     }
 
     const [duplicateStudents] = await connection.query(

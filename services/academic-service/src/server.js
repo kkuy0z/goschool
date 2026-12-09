@@ -1411,7 +1411,7 @@ app.post(
           await enqueueOutboxEvent(conn, {
             chaveEvento: "push:" + eventKey,
             tipoEvento: "notificacao.push.solicitada",
-            payload: { usuarioId: alunoId, titulo, mensagem, tag: eventKey, url: "/aluno.html" },
+            payload: { escolaId:Number(req.school.id),usuarioId: alunoId, titulo, mensagem, tag: eventKey, url: "/aluno.html" },
           });
         }
       } else {

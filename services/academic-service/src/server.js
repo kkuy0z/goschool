@@ -1117,19 +1117,22 @@ function normalizeAcademicPeriod(value, config) {
     period.localeCompare(input,"pt-BR",{sensitivity:"base"})===0
   ) || null;
 }
-async function loadAcademicConfig(conn, turmaId = null, anoLetivo = null) {
-  const [globalRows] = await conn.execute("SELECT configuracao FROM academico_config WHERE id=1 LIMIT 1");
-  let raw = globalRows[0]?.configuracao || {};
+async function loadAcademicConfig(conn, escolaId, turmaId = null, anoLetivo = null) {
+  const [schoolRows] = await conn.execute(
+    "SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",
+    [escolaId],
+  );
+  let raw = schoolRows[0]?.configuracao || {};
   if (turmaId && anoLetivo) {
     const [classRows] = await conn.execute(
-      "SELECT configuracao FROM academico_config_turmas WHERE turma_id=? AND ano_letivo=? LIMIT 1",
-      [turmaId, anoLetivo],
+      "SELECT configuracao FROM academico_config_turmas WHERE escola_id=? AND turma_id=? AND ano_letivo=? LIMIT 1",
+      [escolaId,turmaId,anoLetivo],
     );
     if (classRows[0]?.configuracao) raw = classRows[0].configuracao;
   }
   return parseAcademicConfig(raw);
 }
-async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, config, professorId = null) {
+async function recomputeStudentSubject(conn, escolaId, alunoId, disciplina, anoLetivo, config, professorId = null) {
   const periods = academicPeriods(config);
   const periodResults = [];
   for (let index = 0; index < periods.length; index++) {
@@ -1137,21 +1140,21 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
     const [gradeRows] = await conn.execute(
       `SELECT COALESCE(SUM((nota/nota_maxima)*10*peso)/NULLIF(SUM(peso),0),0) AS media, COUNT(*) AS total
        FROM academico_avaliacoes
-       WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
-      [alunoId, disciplina, periodo, anoLetivo],
+       WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
+      [escolaId,alunoId, disciplina, periodo, anoLetivo],
     );
     const [attendanceRows] = await conn.execute(
       `SELECT COUNT(*) AS total, COALESCE(SUM(presente=1),0) AS presencas
        FROM academico_frequencia
-       WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
-      [alunoId, disciplina, periodo, anoLetivo],
+       WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=?`,
+      [escolaId,alunoId, disciplina, periodo, anoLetivo],
     );
     const [recoveryRows] = await conn.execute(
       `SELECT nota,nota_maxima FROM academico_recuperacoes
-       WHERE aluno_id=? AND disciplina=? AND tipo='paralela'
+       WHERE escola_id=? AND aluno_id=? AND disciplina=? AND tipo='paralela'
          AND periodo_letivo=? AND ano_letivo=?
        ORDER BY criado_em DESC,id DESC LIMIT 1`,
-      [alunoId, disciplina, periodo, anoLetivo],
+      [escolaId,alunoId, disciplina, periodo, anoLetivo],
     );
     const totalAvaliacoes = Number(gradeRows[0]?.total || 0);
     const original = totalAvaliacoes ? Number(Number(gradeRows[0].media).toFixed(2)) : null;
@@ -1170,22 +1173,22 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
       let actorId = professorId;
       if (!actorId) {
         const [actorRows] = await conn.execute(
-          "SELECT professor_id FROM academico_avaliacoes WHERE aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
-          [alunoId, disciplina, periodo, anoLetivo],
+          "SELECT professor_id FROM academico_avaliacoes WHERE escola_id=? AND aluno_id=? AND disciplina=? AND periodo_letivo=? AND ano_letivo=? ORDER BY id DESC LIMIT 1",
+          [escolaId,alunoId, disciplina, periodo, anoLetivo],
         );
         actorId = Number(actorRows[0]?.professor_id || 0);
       }
       if (!actorId) throw new Error("Não foi possível identificar o professor responsável pela avaliação.");
       await conn.execute(
         `INSERT INTO desempenho_academico
-          (aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,ano_letivo)
-         VALUES(?,?,?,?,?,?,?,?,?)
+          (escola_id,aluno_id,professor_id,disciplina,nota,media_minima,frequencia_percentual,risco_recuperacao,periodo_letivo,ano_letivo)
+         VALUES(?,?,?,?,?,?,?,?,?,?)
          ON DUPLICATE KEY UPDATE
           professor_id=IF(VALUES(professor_id)>0,VALUES(professor_id),professor_id),
           nota=VALUES(nota),media_minima=VALUES(media_minima),
           frequencia_percentual=VALUES(frequencia_percentual),
           risco_recuperacao=VALUES(risco_recuperacao)`,
-        [alunoId, actorId, disciplina, original, config.mediaMinima, frequencia ?? 100,
+        [escolaId,alunoId, actorId, disciplina, original, config.mediaMinima, frequencia ?? 100,
           original < config.mediaMinima || (frequencia !== null && frequencia < config.frequenciaMinima),
           periodo, anoLetivo],
       );
@@ -1203,14 +1206,14 @@ async function recomputeStudentSubject(conn, alunoId, disciplina, anoLetivo, con
     `SELECT COUNT(*) AS total,COALESCE(SUM(presente=1),0) AS presencas
      FROM academico_frequencia
      WHERE aluno_id=? AND disciplina=? AND ano_letivo=?`,
-    [alunoId, disciplina, anoLetivo],
+    [escolaId,alunoId, disciplina, anoLetivo],
   );
   const annualClasses = Number(annualAttendance[0]?.total || 0);
   const annualPresence = Number(annualAttendance[0]?.presencas || 0);
   const frequenciaAnual = annualClasses ? Number((annualPresence * 100 / annualClasses).toFixed(2)) : null;
   const [finalRows] = await conn.execute(
     `SELECT nota,nota_maxima FROM academico_recuperacoes
-     WHERE aluno_id=? AND disciplina=? AND tipo='final' AND ano_letivo=?
+     WHERE escola_id=? AND aluno_id=? AND disciplina=? AND tipo='final' AND ano_letivo=?
      ORDER BY criado_em DESC,id DESC LIMIT 1`,
     [alunoId, disciplina, anoLetivo],
   );

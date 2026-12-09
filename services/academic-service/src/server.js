@@ -643,10 +643,11 @@ async function requireAcademicAdmin(req, res, next) {
 app.get(
   "/api/academico/configuracao",
   requireAcademicAdmin,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const [r] = await pool.execute(
-        "SELECT configuracao,atualizado_em FROM academico_config WHERE id=1",
+        "SELECT configuracao,atualizado_em FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",
+        [req.school.id],
       );
       const raw = r[0]?.configuracao;
       res.json({
@@ -750,8 +751,8 @@ app.put(
     };
     try {
       await pool.execute(
-        "INSERT INTO academico_config(id,configuracao,atualizado_por) VALUES(1,?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
-        [JSON.stringify(configuracao), req.academicAdmin.id],
+        "INSERT INTO escola_configuracoes(escola_id,modulo,configuracao,atualizado_por) VALUES(?,'academico',?,?) ON DUPLICATE KEY UPDATE configuracao=VALUES(configuracao),atualizado_por=VALUES(atualizado_por)",
+        [req.school.id,JSON.stringify(configuracao), req.academicAdmin.id],
       );
       res.json({ sucesso: true, configuracao });
     } catch (e) {
@@ -762,13 +763,13 @@ app.put(
     }
   },
 );
-app.get("/api/academico/opcoes-registro", requireAcademicAdmin, async (_req, res) => {
+app.get("/api/academico/opcoes-registro", requireAcademicAdmin, async (req, res) => {
   try {
     const results = await Promise.all([
-      pool.execute("SELECT u.id,u.nome,t.nome AS turma,t.ano_letivo FROM usuarios u LEFT JOIN turmas t ON t.id=u.turma_id WHERE u.tipo='aluno' AND u.ativo=1 ORDER BY t.nome,u.nome"),
-      pool.execute("SELECT disciplina FROM academico_avaliacoes WHERE disciplina IS NOT NULL AND TRIM(disciplina)<>'' UNION SELECT disciplina FROM academico_registros WHERE disciplina IS NOT NULL AND TRIM(disciplina)<>'' ORDER BY disciplina"),
-      pool.execute("SELECT DISTINCT categoria FROM academico_registros WHERE categoria IS NOT NULL AND TRIM(categoria)<>'' ORDER BY categoria"),
-      pool.execute("SELECT configuracao FROM academico_config WHERE id=1"),
+      pool.execute("SELECT u.id,u.nome,t.nome AS turma,t.ano_letivo FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id JOIN turmas t ON t.id=eut.turma_id AND t.escola_id=eut.escola_id WHERE eut.escola_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY t.nome,u.nome",[req.school.id]),
+      pool.execute("SELECT disciplina FROM academico_avaliacoes WHERE escola_id=? AND disciplina IS NOT NULL AND TRIM(disciplina)<>'' UNION SELECT disciplina FROM academico_registros WHERE escola_id=? AND disciplina IS NOT NULL AND TRIM(disciplina)<>'' ORDER BY disciplina",[req.school.id,req.school.id]),
+      pool.execute("SELECT DISTINCT categoria FROM academico_registros WHERE escola_id=? AND categoria IS NOT NULL AND TRIM(categoria)<>'' ORDER BY categoria",[req.school.id]),
+      pool.execute("SELECT configuracao FROM escola_configuracoes WHERE escola_id=? AND modulo='academico' LIMIT 1",[req.school.id]),
     ]);
     const students = results[0][0], disciplines = results[1][0], categories = results[2][0], configRows = results[3][0];
     const raw = configRows[0] && configRows[0].configuracao;

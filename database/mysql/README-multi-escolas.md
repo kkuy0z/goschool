@@ -1,0 +1,39 @@
+# Fundação multi-escolas do GoSchool
+
+## Ordem das migrações
+
+Execute as migrações manualmente, nesta ordem, em um banco de testes isolado:
+
+1. `database/mysql/migration-multi-escolas-v1.sql`
+2. `database/mysql/migration-multi-escolas-v2.sql`
+3. `database/mysql/migration-multi-escolas-v3.sql`
+
+A v1 cria o escopo institucional e as chaves compostas iniciais. A v2 garante a associação escola/usuário/turma em instalações nas quais a coluna legada `usuarios.turma_id` já foi removida. A v3 adiciona `academico_registros.aluno_id`, faz backfill somente quando o nome identifica um único aluno na escola e cria a FK composta para o vínculo escolar.
+
+As migrações alteram estruturas e dados e não devem ser executadas diretamente em produção sem backup, validação do estado atual e janela de manutenção. Não presuma que a configuração local do aplicativo aponta para o banco de testes.
+
+## Validação antes da liberação
+
+Na raiz do projeto, execute:
+
+```bash
+npm run check:syntax
+npm run check:pwa
+npm run test:db-bootstrap
+npm run test:authorization
+npm run test:e2e
+npm run check:multi-school
+```
+
+O bootstrap de testes exige um banco de teste cujo nome termine em `_test`. Os testes E2E criam duas escolas e verificam o isolamento de turmas, cardápio, recursos de reserva e estoque.
+
+## Liberação operacional
+
+Mantenha `GOSCHOOL_MULTI_TENANT_MODULES_READY` diferente de `true` até que:
+
+- todas as migrações tenham sido aplicadas e verificadas;
+- os testes de banco, autorização e E2E estejam aprovados;
+- os serviços HTTP e workers estejam usando o contexto da escola ativa;
+- a revisão das consultas e dos eventos assíncronos esteja concluída.
+
+A variável de liberação não substitui as verificações de autorização e isolamento implementadas nos serviços. Ela é uma trava adicional de rollout.

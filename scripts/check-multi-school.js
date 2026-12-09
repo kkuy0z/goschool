@@ -194,6 +194,7 @@ assert.match(mealsWorker, /WHERE id=\? AND escola_id=\?/);
 
 assert.match(authFrontend, /ensureActiveSchool/);
 assert.match(authFrontend, /escolher-escola\.html/);
+assert.match(authFrontend, /includes\("\/escolher-escola"\)/);
 assert.match(schoolSelector, /\/api\/escolas\/minhas/);
 assert.match(schoolSelector, /\/api\/escolas\/ativa/);
 assert.match(schoolSelector, /disponivel_operacional/);

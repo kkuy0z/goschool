@@ -377,6 +377,8 @@ app.get("/api/me", async (req, res) => {
             admin_escolar: "adm",
             professor: "professor",
             aluno: "aluno",
+            responsavel: "responsavel",
+            servidor: "servidor",
           }[membership.papel];
           if (schoolRole) {
             sessionUser = {

@@ -336,9 +336,10 @@ async function testAuthAndUsers() {
     "SELECT consentimento_hash,responsavel_nome,responsavel_vinculo FROM usuarios WHERE id=? LIMIT 1",
     [student.id],
   );
+  await db.execute("UPDATE usuarios SET email='ci-e2e-student@aluno.mg.gov.br' WHERE id=?",[student.id]);
   const crossSchoolConsentEdit = await api("POST","/api/admin/usuarios",teacher,{
     nome:"CI Aluno",
-    email:"ci-e2e-student@goschool.test",
+    email:"ci-e2e-student@aluno.mg.gov.br",
     tipo:"aluno",
     turma_id:turma2Id,
     consentimento:true,
@@ -352,6 +353,7 @@ async function testAuthAndUsers() {
     [student.id],
   );
   assert.deepEqual(studentConsentAfterRows[0],studentConsentBeforeRows[0]);
+  await db.execute("UPDATE usuarios SET email='ci-e2e-student@goschool.test' WHERE id=?",[student.id]);
   const school1Classes = await api("GET","/api/admin/turmas",admin);
   const school2Classes = await api("GET","/api/admin/turmas",teacher,undefined,escola2Id);
   expectStatus(school1Classes,200,"Multi-escolas: listar turmas da primeira escola");

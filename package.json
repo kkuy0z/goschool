@@ -37,7 +37,7 @@
     "check:multi-school:preflight": "node scripts/check-multi-school-preflight.js --read-only"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.1.0"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

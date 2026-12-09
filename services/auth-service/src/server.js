@@ -226,9 +226,10 @@ app.post("/auth/google/callback", async (req, res) => {
     // Enquanto os módulos legados ainda não estiverem isolados por escola,
     // somente contas vinculadas à instituição legada podem iniciar sessão.
     // Se a migração ainda não foi aplicada no ambiente, mantém o fluxo legado.
+    let defaultSchoolId = null;
     try {
       const [memberships] = await pool.execute(
-        "SELECT e.slug FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+        "SELECT e.id,e.slug FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
         "WHERE eu.usuario_id=? AND eu.status='ativo' AND e.status='ativa'",
         [user.id],
       );
@@ -240,6 +241,7 @@ app.post("/auth/google/callback", async (req, res) => {
           erro: "Sua conta ainda não possui vínculo ativo em uma instituição liberada no GoSchool.",
         });
       }
+      if (allowedMemberships.length === 1) defaultSchoolId = Number(allowedMemberships[0].id);
     } catch (membershipError) {
       if (membershipError.code !== "ER_NO_SUCH_TABLE") throw membershipError;
     }
@@ -278,6 +280,14 @@ app.post("/auth/google/callback", async (req, res) => {
       );
     }
     issueSession(res, user);
+    if (defaultSchoolId) {
+      const schoolContext = jwt.sign(
+        { sub: String(user.id), escolaId: defaultSchoolId },
+        JWT_SECRET,
+        { expiresIn: "8h", issuer: "goschool-school-context" },
+      );
+      res.cookie("goschool_active_school", schoolContext, secureCookie());
+    }
 
     return res.json({
       sucesso: true,

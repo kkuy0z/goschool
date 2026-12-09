@@ -21,6 +21,7 @@ const operations = read("services/operations-service/src/server.js");
 const operationsWorker = read("services/operations-service/src/worker.js");
 const meals = read("services/meals-service/src/server.js");
 const mealsWorker = read("services/meals-service/src/workers/cardapio-worker.js");
+const authService = read("services/auth-service/src/server.js");
 const authFrontend = read("public/assets/js/auth.js");
 const schoolSelector = read("public/assets/js/school-selector.js");
 const schoolPickerPage = read("public/perfis/compartilhado/escolher-escola.html");
@@ -149,6 +150,14 @@ assert.match(schoolSelector, /\/api\/escolas\/minhas/);
 assert.match(schoolSelector, /\/api\/escolas\/ativa/);
 assert.match(schoolSelector, /disponivel_operacional/);
 assert.match(schoolPickerPage, /school-selector\.js/);
+
+assert.match(authService, /JOIN escola_usuarios eu ON eu\.usuario_id=u\.id/);
+assert.match(authService, /admin_escolar: "adm"/);
+assert.match(authFrontend, /if \(!\(await ensureActiveSchool\(\)\)\) return false/);
+assert.match(schoolSelector, /admin_escolar: "\/adm\.html"/);
+assert.match(schoolSelector, /professor: "\/professor\.html"/);
+assert.match(schoolSelector, /aluno: "\/aluno\.html"/);
+
 
 
 

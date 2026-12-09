@@ -223,6 +223,27 @@ app.post("/auth/google/callback", async (req, res) => {
       });
     }
 
+    // Enquanto os módulos legados ainda não estiverem isolados por escola,
+    // somente contas vinculadas à instituição legada podem iniciar sessão.
+    // Se a migração ainda não foi aplicada no ambiente, mantém o fluxo legado.
+    try {
+      const [memberships] = await pool.execute(
+        "SELECT e.slug FROM escola_usuarios eu JOIN escolas e ON e.id=eu.escola_id " +
+        "WHERE eu.usuario_id=? AND eu.status='ativo' AND e.status='ativa'",
+        [user.id],
+      );
+      const allowedMemberships = process.env.GOSCHOOL_MULTI_TENANT_MODULES_READY === "true"
+        ? memberships
+        : memberships.filter((membership) => membership.slug === "escola-estadual-newton-amaral");
+      if (!allowedMemberships.length) {
+        return res.status(403).json({
+          erro: "Sua conta ainda não possui vínculo ativo em uma instituição liberada no GoSchool.",
+        });
+      }
+    } catch (membershipError) {
+      if (membershipError.code !== "ER_NO_SUCH_TABLE") throw membershipError;
+    }
+
     if (
       user.tipo === "aluno" &&
       (

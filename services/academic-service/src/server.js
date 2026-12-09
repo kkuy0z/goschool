@@ -173,8 +173,9 @@ app.post("/api/ded/extensao/capturas",dedExtensionTokenLimiter,requireDedExtensi
     }
     sanitizedRecords.push(Object.fromEntries(headers.map(h=>[h,row[h]??""])));
   }
+  const sourceUrl=new URL(body.origem);
   const capture={
-    schema:body.schema,origem:body.origem,extraido_em:typeof body.extraido_em==="string"?body.extraido_em.slice(0,80):"",
+    schema:body.schema,origem:sourceUrl.origin+sourceUrl.pathname,extraido_em:typeof body.extraido_em==="string"?body.extraido_em.slice(0,80):"",
     titulo_pagina:typeof body.titulo_pagina==="string"?body.titulo_pagina.slice(0,240):"",
     sistema_origem:typeof body.sistema_origem==="string"?body.sistema_origem.slice(0,20):"DED",
     cabecalhos:headers,registros:sanitizedRecords,

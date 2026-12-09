@@ -1247,11 +1247,12 @@ app.get("/api/academico/turmas", requireAcademicStaff, async (req, res) => {
     const [rows] =
       req.sessionUser.tipo === "professor"
         ? await pool.execute(
-            "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id WHERE t.ativa=1 AND tp.professor_id=? ORDER BY t.ano_letivo DESC,t.nome",
-            [req.sessionUser.id],
+            "SELECT t.id,t.nome,t.ano_letivo,t.turno FROM turmas t JOIN academico_turma_professores tp ON tp.turma_id=t.id AND tp.escola_id=t.escola_id WHERE t.escola_id=? AND t.ativa=1 AND tp.escola_id=? AND tp.professor_id=? ORDER BY t.ano_letivo DESC,t.nome",
+            [req.school.id,req.school.id,req.sessionUser.id],
           )
         : await pool.execute(
-            "SELECT id,nome,ano_letivo,turno FROM turmas WHERE ativa=1 ORDER BY ano_letivo DESC,nome",
+            "SELECT id,nome,ano_letivo,turno FROM turmas WHERE escola_id=? AND ativa=1 ORDER BY ano_letivo DESC,nome",
+            [req.school.id],
           );
     return res.json({ sucesso: true, turmas: rows });
   } catch (e) {
@@ -1272,8 +1273,8 @@ app.get(
       return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
     try {
       const [turmas] = await pool.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
-        [turmaId],
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",
+        [turmaId,req.school.id],
       );
       if (!turmas.length)
         return res
@@ -1281,8 +1282,8 @@ app.get(
           .json({ sucesso: false, erro: "Turma não encontrada ou inativa." });
       if (req.sessionUser.tipo === "professor") {
         const [vinculo] = await pool.execute(
-          "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-          [turmaId, req.sessionUser.id],
+          "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+          [req.school.id,turmaId, req.sessionUser.id],
         );
         if (!vinculo.length)
           return res.status(403).json({
@@ -1291,8 +1292,8 @@ app.get(
           });
       }
       const [rows] = await pool.execute(
-        "SELECT id,nome FROM usuarios WHERE turma_id=? AND tipo='aluno' AND ativo=1 ORDER BY nome",
-        [turmaId],
+        "SELECT u.id,u.nome FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id JOIN usuarios u ON u.id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.status='ativo' AND eu.papel='aluno' AND u.ativo=1 ORDER BY u.nome",
+        [req.school.id,turmaId],
       );
       return res.json({
         sucesso: true,
@@ -1307,10 +1308,11 @@ app.get(
   },
 );
 
-app.get("/api/admin/academico/professores", requireAdmin, async (_req, res) => {
+app.get("/api/admin/academico/professores", requireAdmin, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      "SELECT id,nome,email FROM usuarios WHERE tipo='professor' AND ativo=1 ORDER BY nome",
+      "SELECT u.id,u.nome,u.email FROM escola_usuarios eu JOIN usuarios u ON u.id=eu.usuario_id WHERE eu.escola_id=? AND eu.papel='professor' AND eu.status='ativo' AND u.ativo=1 ORDER BY u.nome",
+      [req.school.id],
     );
     return res.json({
       sucesso: true,
@@ -1337,8 +1339,8 @@ app.get(
       return res.status(400).json({ sucesso: false, erro: "Turma inválida." });
     try {
       const [rows] = await pool.execute(
-        "SELECT u.id,u.nome,u.email FROM academico_turma_professores tp JOIN usuarios u ON u.id=tp.professor_id WHERE tp.turma_id=? ORDER BY u.nome",
-        [turmaId],
+        "SELECT u.id,u.nome,u.email FROM academico_turma_professores tp JOIN usuarios u ON u.id=tp.professor_id WHERE tp.escola_id=? AND tp.turma_id=? ORDER BY u.nome",
+        [req.school.id,turmaId],
       );
       return res.json({
         sucesso: true,
@@ -1381,8 +1383,8 @@ app.put(
     try {
       await conn.beginTransaction();
       const [turmas] = await conn.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 FOR UPDATE",
-        [turmaId],
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 FOR UPDATE",
+        [turmaId,req.school.id],
       );
       if (!turmas.length) {
         await conn.rollback();
@@ -1392,10 +1394,10 @@ app.put(
       }
       if (ids.length) {
         const [teachers] = await conn.execute(
-          "SELECT id FROM usuarios WHERE tipo='professor' AND ativo=1 AND id IN (" +
+          "SELECT u.id FROM usuarios u JOIN escola_usuarios eu ON eu.usuario_id=u.id AND eu.escola_id=? AND eu.papel='professor' AND eu.status='ativo' WHERE u.tipo='professor' AND u.ativo=1 AND u.id IN (" +
             ids.map(() => "?").join(",") +
             ")",
-          ids,
+          [req.school.id,...ids],
         );
         if (teachers.length !== ids.length) {
           await conn.rollback();
@@ -1406,13 +1408,13 @@ app.put(
         }
       }
       await conn.execute(
-        "DELETE FROM academico_turma_professores WHERE turma_id=?",
-        [turmaId],
+        "DELETE FROM academico_turma_professores WHERE escola_id=? AND turma_id=?",
+        [req.school.id,turmaId],
       );
       for (const professorId of ids) {
         await conn.execute(
-          "INSERT INTO academico_turma_professores(turma_id,professor_id) VALUES(?,?)",
-          [turmaId, professorId],
+          "INSERT INTO academico_turma_professores(escola_id,turma_id,professor_id) VALUES(?,?,?)",
+          [req.school.id,turmaId, professorId],
         );
       }
       await conn.commit();
@@ -1821,8 +1823,8 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
     await conn.beginTransaction();
     if (turmaId) {
       const [activeClass] = await conn.execute(
-        "SELECT id FROM turmas WHERE id=? AND ativa=1 LIMIT 1",
-        [turmaId],
+        "SELECT id FROM turmas WHERE id=? AND escola_id=? AND ativa=1 LIMIT 1",
+        [turmaId,req.school.id],
       );
       if (!activeClass.length) {
         await conn.rollback();
@@ -1832,8 +1834,8 @@ app.post("/api/academico/avisos", requireAcademicTeacher, handleNoticeAttachment
       }
       if (req.sessionUser.tipo === "professor") {
         const [vinculo] = await conn.execute(
-          "SELECT 1 FROM academico_turma_professores WHERE turma_id=? AND professor_id=? LIMIT 1",
-          [turmaId, req.sessionUser.id],
+          "SELECT 1 FROM academico_turma_professores WHERE escola_id=? AND turma_id=? AND professor_id=? LIMIT 1",
+          [req.school.id,turmaId, req.sessionUser.id],
         );
         if (!vinculo.length) {
           await conn.rollback();

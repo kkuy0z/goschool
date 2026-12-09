@@ -284,6 +284,9 @@ ALTER TABLE academico_turma_professores MODIFY escola_id BIGINT UNSIGNED NOT NUL
 ALTER TABLE desempenho_academico ADD COLUMN escola_id BIGINT UNSIGNED NULL;
 UPDATE desempenho_academico SET escola_id = @escola_legada_id WHERE escola_id IS NULL;
 ALTER TABLE desempenho_academico MODIFY escola_id BIGINT UNSIGNED NOT NULL DEFAULT 1, ADD KEY idx_da_escola_aluno_ano (escola_id, aluno_id, ano_letivo), ADD CONSTRAINT fk_da_escola FOREIGN KEY (escola_id) REFERENCES escolas(id) ON DELETE RESTRICT;
+-- Preserve the child-side index required by the existing FK to usuarios while
+-- replacing the old global uniqueness rule with school-scoped uniqueness.
+ALTER TABLE desempenho_academico ADD KEY idx_da_aluno (aluno_id);
 ALTER TABLE desempenho_academico DROP INDEX uq_da_aluno_disciplina_periodo_ano, ADD UNIQUE KEY uq_da_escola_aluno_disciplina_periodo_ano (escola_id, aluno_id, disciplina, periodo_letivo, ano_letivo);
 
 ALTER TABLE academico_config_turmas ADD COLUMN escola_id BIGINT UNSIGNED NULL;

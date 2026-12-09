@@ -304,6 +304,10 @@ async function seedFixture() {
     "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(?,?,'admin_escolar','ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel='admin_escolar',status='ativo'",
     [escola2Id,admin.id],
   );
+  await db.execute(
+    "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(?,?,'admin_escolar','ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel='admin_escolar',status='ativo'",
+    [escola2Id,teacher.id],
+  );
 }
 
 async function testAuthAndUsers() {
@@ -320,7 +324,8 @@ async function testAuthAndUsers() {
   turmaId = Number(createClass.data.id);
   assert.ok(turmaId > 0);
 
-  const school2Class = await api("POST","/api/admin/turmas",admin,{
+  // A mesma identidade global é professora na escola 1 e administradora na escola 2.
+  const school2Class = await api("POST","/api/admin/turmas",teacher,{
     nome:"CI E2E Outra Escola",
     ano_letivo:new Date().getFullYear(),
     turno:"integral",
@@ -328,14 +333,14 @@ async function testAuthAndUsers() {
   expectStatus(school2Class,201,"Multi-escolas: criar turma na segunda escola");
   turma2Id=Number(school2Class.data.id);
   const school1Classes = await api("GET","/api/admin/turmas",admin);
-  const school2Classes = await api("GET","/api/admin/turmas",admin,undefined,escola2Id);
+  const school2Classes = await api("GET","/api/admin/turmas",teacher,undefined,escola2Id);
   expectStatus(school1Classes,200,"Multi-escolas: listar turmas da primeira escola");
   expectStatus(school2Classes,200,"Multi-escolas: listar turmas da segunda escola");
   assert.ok(school1Classes.data.turmas.some(item=>Number(item.id)===turmaId));
   assert.ok(!school1Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
   assert.ok(school2Classes.data.turmas.some(item=>Number(item.id)===turma2Id));
   assert.ok(!school2Classes.data.turmas.some(item=>Number(item.id)===turmaId));
-  const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,admin,undefined,escola2Id);
+  const crossSchoolClass = await api("GET",`/api/academico/turmas/${turmaId}/alunos`,teacher,undefined,escola2Id);
   expectStatus(crossSchoolClass,404,"Multi-escolas: bloquear acesso à turma de outra escola");
 
   const testEmail = "ci-e2e-created-" + Date.now() + "@aluno.mg.gov.br";
@@ -421,7 +426,7 @@ async function testMeals() {
   expectStatus(meal, 201, "Cardápio: cadastrar refeição");
   const detail = await api("GET", "/api/cardapio/" + meal.data.id, student);
   expectStatus(detail, 200, "Cardápio: consultar refeição");
-  const crossSchoolMeal = await api("GET","/api/cardapio/"+meal.data.id,admin,undefined,escola2Id);
+  const crossSchoolMeal = await api("GET","/api/cardapio/"+meal.data.id,teacher,undefined,escola2Id);
   expectStatus(crossSchoolMeal,404,"Multi-escolas: bloquear refeição de outra escola");
   const updated = await api("PUT", "/api/cardapio/" + meal.data.id, admin, {
     nome: "Refeição CI E2E atualizada",
@@ -448,7 +453,7 @@ async function testReservations() {
   const resources = await api("GET", "/api/reservas/recursos", teacher);
   expectStatus(resources, 200, "Reservas: listar recursos");
   assert.ok(resources.data.recursos.length > 0, "Catálogo de recursos deve estar preenchido");
-  const otherSchoolResources = await api("GET","/api/reservas/recursos",admin,undefined,escola2Id);
+  const otherSchoolResources = await api("GET","/api/reservas/recursos",teacher,undefined,escola2Id);
   expectStatus(otherSchoolResources,200,"Multi-escolas: listar recursos da segunda escola");
   assert.ok(otherSchoolResources.data.recursos.length>0,"A segunda escola deve possuir seu próprio catálogo de recursos.");
   const firstSchoolResourceIds = resources.data.recursos.map(item=>Number(item.id));
@@ -711,7 +716,7 @@ async function testOperations() {
     estoque_minimo: 1,
   });
   expectStatus(item, 201, "Estoque: criar item");
-  const otherSchoolStock = await api("GET","/api/admin/estoque",admin,undefined,escola2Id);
+  const otherSchoolStock = await api("GET","/api/admin/estoque",teacher,undefined,escola2Id);
   expectStatus(otherSchoolStock,200,"Multi-escolas: consultar estoque da segunda escola");
   assert.ok(!otherSchoolStock.data.itens.some(row=>Number(row.id)===Number(item.data.id)),
     "O estoque da primeira escola não pode aparecer na segunda.");

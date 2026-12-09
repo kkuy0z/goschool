@@ -64,6 +64,10 @@ assert.match(users, /GOSCHOOL_MULTI_TENANT_MODULES_READY/);
 assert.match(auth, /goschool-school-context/);
 assert.match(auth, /escola-estadual-newton-amaral/);
 assert.match(auth, /GOSCHOOL_MULTI_TENANT_MODULES_READY/);
+assert.doesNotMatch(auth, /SELECT id, nome, email, tipo, ativo, turma_id/i,
+  "A sessão global não pode consultar usuarios.turma_id.");
+assert.match(users, /SELECT turma_id FROM escola_usuario_turmas WHERE escola_id=\? AND usuario_id=\?/,
+  "A turma do usuário deve ser resolvida dentro da escola ativa.");
 assert.match(gateway, /pathname\.startsWith\("\/api\/escolas\/"\)/);
 assert.match(gateway, /pathname\.startsWith\("\/api\/admin\/escolas\/"\)/);
 

@@ -214,9 +214,9 @@ app.get("/api/admin/usuarios", requireAdmin, async (req, res) => {
   try {
     const [rows] = await pool.execute(
       `SELECT
-         id,
-         nome,
-         email,
+         u.id,
+         u.nome,
+         u.email,
          eu.papel AS role,
          eu.status AS vinculo_status,
          u.ativo,

@@ -29,6 +29,7 @@ const Auth = (function () {
   let currentUser = null;
   let authPromise = null;
   let csrfToken = null;
+  let currentSchool = null;
 
   // Utility: Get cookie by name
   function getCookie(name) {
@@ -206,6 +207,25 @@ const Auth = (function () {
     }
   }
 
+  async function ensureActiveSchool() {
+    try {
+      const response = await fetch(`${API_BASE}/api/escolas/ativa`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        currentSchool = data.escola || null;
+        return Boolean(currentSchool);
+      }
+      const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/perfis/compartilhado/escolher-escola.html?return=${returnUrl}`;
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   // Initialize auth on page load
   async function init(options = {}) {
     const {
@@ -223,8 +243,9 @@ const Auth = (function () {
       if (!authenticated) return false;
     }
 
-    // Update UI with user info if available
     if (currentUser) {
+      const schoolReady = await ensureActiveSchool();
+      if (!schoolReady) return false;
       updateUserUI();
     }
 
@@ -314,6 +335,8 @@ const Auth = (function () {
   // Public API
   return {
     getCurrentUser,
+    getActiveSchool: () => currentSchool,
+    ensureActiveSchool,
     verifySession,
     requireAuth,
     logout,

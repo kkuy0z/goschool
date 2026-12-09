@@ -19,7 +19,7 @@ Na raiz do projeto, execute:
 ```bash
 npm run check:syntax
 npm run check:pwa
-npm run test:db-bootstrap
+npm run test:db:bootstrap
 npm run test:authorization
 npm run test:e2e
 npm run check:multi-school

@@ -156,83 +156,49 @@ app.patch("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
 app.delete("/api/admin/turmas/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) {
-    return res.status(400).json({
-      sucesso: false,
-      erro: "Identificador de turma inválido.",
-    });
+    return res.status(400).json({ sucesso:false, erro:"Identificador de turma inválido." });
   }
-
-  let connection;
+  const conn = await pool.getConnection();
   try {
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
-
-    const [turmas] = await connection.execute(
-      "SELECT id, nome FROM turmas WHERE id = ? FOR UPDATE",
-      [id],
+    await conn.beginTransaction();
+    const [classes] = await conn.execute(
+      "SELECT id,nome FROM turmas WHERE id=? AND escola_id=? FOR UPDATE",
+      [id,req.school.id],
     );
-    if (!turmas.length) {
-      await connection.rollback();
-      return res.status(404).json({
-        sucesso: false,
-        erro: "Turma não encontrada.",
-      });
+    if (!classes.length) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso:false, erro:"Turma não encontrada nesta escola." });
     }
-
-    const [alunos] = await connection.execute(
-      "SELECT COUNT(*) AS total FROM usuarios WHERE turma_id = ? AND tipo = 'aluno'",
-      [id],
+    const [students] = await conn.execute(
+      "SELECT COUNT(*) total FROM escola_usuario_turmas eut JOIN escola_usuarios eu ON eu.escola_id=eut.escola_id AND eu.usuario_id=eut.usuario_id WHERE eut.escola_id=? AND eut.turma_id=? AND eu.papel='aluno' AND eu.status='ativo'",
+      [req.school.id,id],
     );
-    const totalAlunos = Number(alunos[0]?.total || 0);
+    const totalAlunos = Number(students[0]?.total || 0);
 
-    // Preserva as contas e o histórico acadêmico dos alunos; apenas remove
-    // o vínculo com a turma que está sendo excluída.
-    await connection.execute(
-      "UPDATE usuarios SET turma_id = NULL WHERE turma_id = ?",
-      [id],
-    );
-
-    // Os vínculos docentes e avisos associados são tratados pelas FKs
-    // configuradas com ON DELETE CASCADE.
-    const [result] = await connection.execute(
-      "DELETE FROM turmas WHERE id = ?",
-      [id],
-    );
-    if (!result.affectedRows) {
-      await connection.rollback();
-      return res.status(404).json({
-        sucesso: false,
-        erro: "Turma não encontrada.",
-      });
+    await conn.execute("DELETE FROM escola_usuario_turmas WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
+    await conn.execute("DELETE FROM academico_turma_professores WHERE escola_id=? AND turma_id=?", [req.school.id,id]);
+    const [deleted] = await conn.execute("DELETE FROM turmas WHERE id=? AND escola_id=?", [id,req.school.id]);
+    if (!deleted.affectedRows) {
+      await conn.rollback();
+      return res.status(404).json({ sucesso:false, erro:"Turma não encontrada nesta escola." });
     }
-
-    await connection.commit();
+    await conn.commit();
     return res.json({
-      sucesso: true,
-      alunos_desvinculados: totalAlunos,
-      mensagem: totalAlunos
-        ? `Turma excluída. ${totalAlunos} aluno(s) permaneceram cadastrados e ficaram sem turma vinculada.`
+      sucesso:true,
+      alunos_desvinculados:totalAlunos,
+      mensagem:totalAlunos
+        ? `Turma excluída. ${totalAlunos} aluno(s) permaneceram cadastrados e foram desvinculados desta turma.`
         : "Turma excluída com sucesso.",
     });
   } catch (error) {
-    if (connection) {
-      try {
-        await connection.rollback();
-      } catch {}
-    }
+    await conn.rollback();
     if (error.code === "ER_ROW_IS_REFERENCED_2" || error.code === "ER_NO_REFERENCED_ROW_2") {
-      return res.status(409).json({
-        sucesso: false,
-        erro: "Não foi possível excluir esta turma porque existem outros registros vinculados a ela.",
-      });
+      return res.status(409).json({ sucesso:false, erro:"Não foi possível excluir esta turma porque existem registros vinculados que precisam ser preservados." });
     }
-    console.error("[admin/turmas] delete:", error.message);
-    return res.status(500).json({
-      sucesso: false,
-      erro: "Não foi possível excluir a turma.",
-    });
+    console.error("[admin/turmas] delete:",error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível excluir a turma." });
   } finally {
-    connection?.release();
+    conn.release();
   }
 });
 

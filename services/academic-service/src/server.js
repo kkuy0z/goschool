@@ -47,7 +47,7 @@ const heavyWriteLimiter=rateLimit({windowMs:60*1000,max:15,standardHeaders:true,
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());
 app.use("/api/",generalLimiter);
 app.use("/api/ded/importacoes",heavyWriteLimiter);
-app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const extensionBearer=req.path==="/api/ded/extensao/capturas"&&/^Bearer\\s+\\S+$/i.test(req.get("Authorization")||"");if(req.path==="/api/ded/extensao/trocar"||extensionBearer)return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
+app.use((req,res,next)=>{if(["GET","HEAD","OPTIONS"].includes(req.method))return next();const extensionBearer=req.path==="/api/ded/extensao/capturas"&&/^Bearer\s+\S+$/i.test(req.get("Authorization")||"");if(req.path==="/api/ded/extensao/trocar"||extensionBearer)return next();const c=req.cookies.goschool_csrf,h=req.get("X-CSRF-Token");if(!c||!h||c.length!==h.length||!crypto.timingSafeEqual(Buffer.from(c),Buffer.from(h)))return res.status(403).json({sucesso:false,erro:"Falha na validação de segurança (CSRF). Recarregue a página e tente novamente."});return next();});
 app.get("/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",service:"academic-service"});}catch{res.status(503).json({status:"degraded",service:"academic-service"});}});
 
 // Mantém o indicador de refeições do painel alinhado ao calendário de São Paulo.

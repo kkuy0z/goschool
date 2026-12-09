@@ -149,6 +149,14 @@ tbody tr:hover{background:var(--rv-soft)}
 </head>
 <body class="admin-sidebar-enabled"><main class="wrap">
 <header><a href="/professor.html">← Painel do professor</a><h1>Adicionar notas do DED</h1><p class="muted">Escolha o arquivo salvo no DED, confira as informações e confirme para adicionar as notas.</p></header>
+<section class="panel" id="dedExtensionPanel">
+ <h2>Extensão GoSchool para DED</h2>
+ <p class="muted">Conecte a extensão uma vez. As capturas recebidas ficam pendentes e só entram no histórico acadêmico depois da sua revisão e confirmação nesta página.</p>
+ <p><button type="button" id="dedPairButton">Gerar código de conexão</button> <button type="button" id="dedRefreshCaptures" class="btn-secondary">Atualizar capturas</button></p>
+ <p id="dedPairStatus" class="status" role="status"></p>
+ <div id="dedPairCodeWrap" hidden><strong>Código temporário (válido por 5 minutos e usado uma única vez):</strong><p><code id="dedPairCode" style="display:inline-block;overflow-wrap:anywhere"></code></p><button type="button" id="dedCopyPairCode" class="btn-secondary">Copiar código</button><p class="muted">Abra a extensão GoSchool no navegador, informe o endereço do GoSchool e cole este código. Não compartilhe o código.</p></div>
+ <h3>Capturas aguardando revisão</h3><div id="dedCapturesList" class="muted" aria-live="polite">Carregando…</div>
+</section>
 <section class="ded-flow" aria-label="Etapas da importação">
   <div class="ded-flow-step is-current"><span>01</span><div><strong>Configurar</strong><small>Turma e período</small></div></div>
   <div class="ded-flow-line"></div>
@@ -199,7 +207,48 @@ tbody tr:hover{background:var(--rv-soft)}
  $("tipoPeriodo").addEventListener("change",()=>{const tipo=$("tipoPeriodo").value;const total=tipo==="trimestre"?3:4;const atual=Number($("bimestre").value.match(/^([1-4])/ )?.[1]||1);$("bimestre").replaceChildren(...Array.from({length:total},(_,i)=>new Option((i+1)+"º "+tipo,(i+1)+"º "+tipo)));$("bimestre").value=Math.min(atual,total)+"º "+tipo;});
 
  const auth=await Auth.init({requireAuth:true,allowedRoles:["professor"]});if(!auth)return;
- await carregarTurmas();
+ $("dedPairButton").addEventListener("click",gerarCodigoExtensao);
+ $("dedCopyPairCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("dedPairCode").textContent);$("dedPairStatus").textContent="Código copiado.";}catch{$("dedPairStatus").textContent="Não foi possível copiar automaticamente. Selecione e copie o código.";}});
+ $("dedRefreshCaptures").addEventListener("click",carregarCapturasExtensao);
+ await Promise.all([carregarTurmas(),carregarCapturasExtensao()]);
+ async function gerarCodigoExtensao(){
+  $("dedPairButton").disabled=true;$("dedPairStatus").textContent="Gerando código temporário…";
+  try{
+   const response=await Auth.apiCall("/api/ded/extensao/parear",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+   const data=await response.json();if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível gerar o código.");
+   $("dedPairCode").textContent=data.codigo;$("dedPairCodeWrap").hidden=false;$("dedPairStatus").textContent="Código gerado. Ele expira em 5 minutos e só pode ser usado uma vez.";
+  }catch(error){$("dedPairStatus").textContent=error.message;}
+  finally{$("dedPairButton").disabled=false;}
+ }
+ async function carregarCapturasExtensao(){
+  const box=$("dedCapturesList");box.textContent="Carregando capturas…";
+  try{
+   const response=await Auth.apiCall("/api/ded/extensao/capturas");const data=await response.json();
+   if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível consultar as capturas.");
+   box.replaceChildren();
+   if(!data.capturas.length){box.textContent="Nenhuma captura pendente.";return;}
+   data.capturas.forEach(item=>{
+    const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--rv-border)";
+    const info=document.createElement("span");info.textContent="#"+item.id+" · "+item.total_registros+" linhas · "+item.status+" · "+new Date(item.criado_em).toLocaleString("pt-BR");
+    const open=document.createElement("button");open.type="button";open.textContent="Revisar captura";open.addEventListener("click",()=>abrirCapturaExtensao(item.id));
+    row.append(info,open);box.append(row);
+   });
+  }catch(error){box.textContent=error.message;}
+ }
+ async function abrirCapturaExtensao(id){
+  try{
+   const response=await Auth.apiCall("/api/ded/extensao/capturas/"+encodeURIComponent(id));const data=await response.json();
+   if(!response.ok||!data.sucesso)throw Error(data.erro||"Não foi possível abrir a captura.");
+   payload=data.captura.dados;
+   $("resumo").textContent=payload.registros.length+" registros · "+payload.cabecalhos.length+" colunas · captura #"+id+" · origem: "+(payload.titulo_pagina||"DED");
+   const head=document.createElement("tr");payload.cabecalhos.forEach(h=>textCell(head,h,"th"));$("previewHead").replaceChildren(head);$("previewBody").replaceChildren();
+   payload.registros.slice(0,25).forEach(record=>{const tr=document.createElement("tr");payload.cabecalhos.forEach(h=>textCell(tr,record[h]));$("previewBody").append(tr)});
+   if(payload.registros.length>25){const tr=document.createElement("tr");textCell(tr,"Prévia das primeiras 25 linhas; a importação considerará todas as "+payload.registros.length+" linhas.");tr.firstChild.colSpan=Math.max(1,payload.cabecalhos.length);$("previewBody").append(tr);}
+   $("importar").disabled=false;$("dedPairStatus").textContent="Captura #"+id+" carregada para revisão. Nenhum dado acadêmico foi gravado.";
+   document.querySelector(".panel h2")?.scrollIntoView({behavior:"smooth",block:"start"});
+   await verificarCorrespondencias();
+  }catch(error){$("dedPairStatus").textContent=error.message;}
+ }
  $("turma").addEventListener("change",verificarCorrespondencias);
  async function carregarTurmas(){
   const select=$("turma");select.replaceChildren(new Option("Carregando turmas…",""));select.disabled=true;

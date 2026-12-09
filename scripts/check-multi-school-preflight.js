@@ -43,6 +43,18 @@ const REQUIRED_BASE_TABLES = [
   "escola_usuario_turmas",
 ];
 
+const LEGACY_UNIQUE_INDEXES = [
+  ["turmas", "uq_turma_nome_ano_turno"],
+  ["academico_frequencia", "uq_af_aluno_disciplina_data"],
+  ["academico_notificacoes", "uq_acad_notif_aluno_evento"],
+  ["desempenho_academico", "uq_da_aluno_disciplina_periodo_ano"],
+  ["ingredientes", "uq_ingredientes_nome"],
+  ["restricoes_alimentares", "uq_restricoes_nome"],
+  ["recursos_reserva", "uq_recursos_reserva_nome"],
+  ["estoque_itens", "uq_estoque_nome"],
+  ["notificacoes", "uq_notificacoes_usuario_evento"],
+];
+
 function report(level, message) {
   const prefix = level === "BLOCKER" ? "[BLOCKER]" : level === "WARN" ? "[WARN]" : "[PASS]";
   process.stdout.write(prefix + " " + message + "\n");
@@ -73,17 +85,54 @@ async function main() {
     );
     const tables = new Set(tableRows.map((row) => row.TABLE_NAME));
 
-    for (const table of [...REQUIRED_BASE_TABLES, ...REQUIRED_SCHOOL_TABLES]) {
-      if (!tables.has(table)) {
-        blockers.push("Tabela obrigatória ausente: " + table);
+    for (const table of REQUIRED_SCHOOL_TABLES) {
+      if (!tables.has(table)) blockers.push("Tabela legada obrigatória ausente: " + table);
+    }
+
+    const migratedColumnCount = REQUIRED_SCHOOL_TABLES.filter((table) => schoolColumns.has(table)).length;
+    const hasSchoolFoundation = tables.has("escolas") || migratedColumnCount > 0;
+
+    if (!hasSchoolFoundation) {
+      for (const [table, indexName] of LEGACY_UNIQUE_INDEXES) {
+        const [indexes] = await connection.execute(
+          "SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?",
+          [table, indexName],
+        );
+        if (!indexes.length) blockers.push("Pré-requisito legado ausente: índice " + table + "." + indexName + ".");
       }
+
+      const [primaryColumns] = await connection.execute(
+        "SELECT COLUMN_NAME,SEQ_IN_INDEX FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='usuario_restricoes' AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX",
+      );
+      const primaryKey = primaryColumns.map((row) => row.COLUMN_NAME).join(",");
+      if (primaryKey !== "usuario_id,restricao_id") {
+        blockers.push("A PK legada de usuario_restricoes não corresponde ao esperado (usuario_id,restricao_id). Encontrado: " + (primaryKey || "ausente") + ".");
+      }
+
+      for (const message of blockers) report("BLOCKER", message);
+      if (blockers.length) {
+        report("BLOCKER", "Pré-verificação do esquema legado reprovada. Não aplique as migrações sem reconciliar o estado do banco.");
+        process.exitCode = 1;
+      } else {
+        report("PASS", "Esquema legado detectado; tabelas e índices que a migração substitui estão presentes.");
+        report("WARN", "Nenhuma migração foi executada. Faça backup restaurável e teste a sequência completa em uma cópia antes da produção.");
+      }
+      await connection.rollback();
+      return;
+    }
+
+    for (const table of REQUIRED_BASE_TABLES) {
+      if (!tables.has(table)) blockers.push("Tabela da fundação multi-escolas ausente: " + table);
+    }
+    if (migratedColumnCount !== REQUIRED_SCHOOL_TABLES.length) {
+      blockers.push("Migração parcial detectada: " + migratedColumnCount + "/" + REQUIRED_SCHOOL_TABLES.length + " tabelas possuem escola_id.");
     }
 
     if (blockers.length) {
       for (const message of blockers) report("BLOCKER", message);
-      report("WARN", "As verificações dependentes das tabelas ausentes foram interrompidas.");
-      await connection.rollback();
+      report("WARN", "As verificações dependentes do esquema completo foram interrompidas.");
       process.exitCode = 1;
+      await connection.rollback();
       return;
     }
 

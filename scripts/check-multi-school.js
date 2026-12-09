@@ -71,6 +71,10 @@ assert.match(e2e, /GOSCHOOL_MULTI_TENANT_MODULES_READY: "true"/);
 assert.match(e2e, /INSERT INTO escolas\(nome,slug,status,origem,aprovado_em\)/);
 assert.match(e2e, /school2Classes/);
 assert.match(e2e, /bloquear acesso à turma de outra escola/);
+assert.match(e2e, /bloquear refeição de outra escola/);
+assert.match(e2e, /listar recursos da segunda escola/);
+assert.match(e2e, /consultar estoque da segunda escola/);
+
 
 assert.match(migrationV3, /academico_registros ADD COLUMN aluno_id/);
 assert.match(migrationV3, /REFERENCES escola_usuarios\(escola_id,usuario_id\)/);

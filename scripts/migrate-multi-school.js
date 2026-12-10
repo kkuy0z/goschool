@@ -10,6 +10,7 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 const args = new Set(process.argv.slice(2));
 const APPLY = args.has("--apply");
 const STATUS = args.has("--status");
+const CHECK = args.has("--check");
 const ALLOW_PRODUCTION = args.has("--allow-production");
 const MIGRATIONS = [
   "migration-multi-escolas-v1.sql",
@@ -115,8 +116,9 @@ async function ensureFreshTarget(connection) {
 }
 
 async function main() {
-  if (APPLY === STATUS || (!APPLY && !STATUS)) {
-    throw new Error("Use exatamente uma opção: --status ou --apply.");
+  const selectedModes = [APPLY, STATUS, CHECK].filter(Boolean).length;
+  if (selectedModes !== 1) {
+    throw new Error("Use exatamente uma opção: --status, --check ou --apply.");
   }
 
   const config = mysqlConfig();
@@ -149,6 +151,15 @@ async function main() {
         "SELECT versao, arquivo, status, iniciado_em, concluido_em, backup_id FROM " + LEDGER + " ORDER BY versao",
       );
       console.table(rows);
+      return;
+    }
+
+    if (CHECK) {
+      if (await tableExists(connection, LEDGER)) {
+        throw new Error("O histórico de migrações já existe. Use --status para inspecioná-lo; não execute a pré-validação de banco legado.");
+      }
+      await ensureFreshTarget(connection);
+      console.log("Pré-validação concluída. Nenhuma tabela ou dado foi alterado.");
       return;
     }
 

@@ -724,7 +724,7 @@ function normalizeInepSchool(record) {
     uf,
     rede: pickSchoolValue(record, ["TP_DEPENDENCIA","tp_dependencia","rede","dependencia_administrativa"]),
     situacao: pickSchoolValue(record, ["TP_SITUACAO_FUNCIONAMENTO","tp_situacao_funcionamento","situacao_funcionamento","situacao"]),
-    fonte: "INEP — dados abertos (consulta auxiliar)",
+    fonte: "Espelho comunitário de dados abertos do INEP (consulta auxiliar)",
   };
 }
 
@@ -785,7 +785,7 @@ app.get("/api/escolas/catalogo", schoolCatalogLimiter, async (req, res) => {
       sucesso:true,
       escolas:matches,
       total_encontrado:matches.length,
-      fonte:"INEP — dados abertos; consulta auxiliar sujeita à atualização da base de origem.",
+      fonte:"Espelho comunitário de dados abertos do INEP; consulta auxiliar sujeita à atualização da base de origem.",
       catalogo_oficial_url:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas/",
     });
   } catch (error) {

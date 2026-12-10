@@ -1227,7 +1227,7 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/analisar", requirePlatf
   try {
     await conn.beginTransaction();
     const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
-    if (!rows.length || !["pendente","em_analise"].includes(rows[0].status)) {
+    if (!rows.length || !["pendente","em_analise","correcao_solicitada"].includes(rows[0].status)) {
       await conn.rollback();
       return res.status(409).json({ sucesso:false, erro:"A solicitação não está disponível para análise." });
     }

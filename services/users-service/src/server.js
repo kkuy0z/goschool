@@ -1167,17 +1167,102 @@ app.post("/api/admin/escolas/grade", requireSchoolAdmin, async (req, res) => {
 
 
 
-app.get("/api/admin/plataforma/escolas/solicitacoes", requirePlatformAdmin, async (_req, res) => {
+app.get("/api/admin/plataforma/escolas/dashboard", requirePlatformAdmin, async (_req, res) => {
   try {
+    const [rows] = await pool.execute("SELECT status,COUNT(*) AS total FROM solicitacoes_escolas GROUP BY status");
+    const indicadores = Object.fromEntries(validSchoolRequestStatuses.map((status) => [status, 0]));
+    for (const row of rows) indicadores[row.status] = Number(row.total);
+    const [schools] = await pool.execute("SELECT COUNT(*) AS total FROM escolas");
+    return res.json({ sucesso:true, indicadores, escolas_cadastradas:Number(schools[0]?.total || 0) });
+  } catch (error) {
+    console.error("[plataforma] dashboard:", error.message);
+    return res.status(503).json({ sucesso:false, erro:"Não foi possível carregar os indicadores da plataforma." });
+  }
+});
+
+app.get("/api/admin/plataforma/escolas/solicitacoes", requirePlatformAdmin, async (req, res) => {
+  const status = String(req.query.status || "pendente");
+  if (status !== "todas" && !validSchoolRequestStatuses.includes(status)) {
+    return res.status(400).json({ sucesso:false, erro:"Filtro de situação inválido." });
+  }
+  try {
+    const where = status === "todas" ? "" : "WHERE s.status=?";
+    const params = status === "todas" ? [] : [status];
     const [rows] = await pool.execute(
-      "SELECT id,nome_escola,codigo_inep,municipio,uf,nome_solicitante,email_solicitante,telefone,justificativa,status,criado_em " +
-      "FROM solicitacoes_escolas WHERE status='pendente' ORDER BY criado_em ASC",
+      "SELECT s.id,s.nome_escola,s.codigo_inep,s.municipio,s.uf,s.nome_solicitante,s.email_solicitante,s.telefone,s.justificativa,s.status,s.criado_em,s.analisado_em,s.motivo_decisao,s.escola_id,u.nome AS analisado_por_nome " +
+      "FROM solicitacoes_escolas s LEFT JOIN usuarios u ON u.id=s.analisado_por " + where + " ORDER BY s.criado_em DESC LIMIT 250",
+      params,
     );
-    return res.json({ sucesso: true, solicitacoes: rows });
+    return res.json({ sucesso:true, solicitacoes:rows, filtro:status });
   } catch (error) {
     console.error("[plataforma] listar solicitações:", error.message);
-    return res.status(503).json({ sucesso: false, erro: "Não foi possível consultar as solicitações." });
+    return res.status(503).json({ sucesso:false, erro:"Não foi possível consultar as solicitações." });
   }
+});
+
+app.get("/api/admin/plataforma/escolas/solicitacoes/:id/historico", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) return res.status(400).json({ sucesso:false, erro:"Solicitação inválida." });
+  try {
+    const [rows] = await pool.execute(
+      "SELECT h.id,h.acao,h.status_anterior,h.status_novo,h.observacao,h.criado_em,u.nome AS responsavel " +
+      "FROM solicitacoes_escolas_historico h LEFT JOIN usuarios u ON u.id=h.usuario_id WHERE h.solicitacao_id=? ORDER BY h.criado_em ASC,h.id ASC",
+      [requestId],
+    );
+    return res.json({ sucesso:true, historico:rows });
+  } catch (error) {
+    console.error("[plataforma] histórico:", error.message);
+    return res.status(503).json({ sucesso:false, erro:"Não foi possível consultar o histórico da solicitação." });
+  }
+});
+
+app.post("/api/admin/plataforma/escolas/solicitacoes/:id/analisar", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) return res.status(400).json({ sucesso:false, erro:"Solicitação inválida." });
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
+    if (!rows.length || !["pendente","em_analise"].includes(rows[0].status)) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso:false, erro:"A solicitação não está disponível para análise." });
+    }
+    const previous = rows[0].status;
+    await conn.execute("UPDATE solicitacoes_escolas SET status='em_analise',analisado_por=?,analisado_em=NOW(),motivo_decisao=NULL WHERE id=?", [req.auth.sub,requestId]);
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"analise_iniciada",previous,"em_analise",null);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Solicitação marcada como em análise." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[plataforma] iniciar análise:", error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível iniciar a análise." });
+  } finally { conn.release(); }
+});
+
+app.post("/api/admin/plataforma/escolas/solicitacoes/:id/solicitar-correcao", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  const motivo = String(req.body?.motivo || "").trim();
+  if (!Number.isSafeInteger(requestId) || requestId <= 0 || motivo.length < 5 || motivo.length > 1000) {
+    return res.status(400).json({ sucesso:false, erro:"Informe uma solicitação e descreva a correção necessária (5 a 1.000 caracteres)." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
+    if (!rows.length || !["pendente","em_analise","correcao_solicitada"].includes(rows[0].status)) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso:false, erro:"A solicitação não pode receber pedido de correção nesta situação." });
+    }
+    const previous = rows[0].status;
+    await conn.execute("UPDATE solicitacoes_escolas SET status='correcao_solicitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=?", [req.auth.sub,motivo,requestId]);
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"correcao_solicitada",previous,"correcao_solicitada",motivo);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Pedido de correção registrado. O responsável deverá ser contatado pelo e-mail informado." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[plataforma] solicitar correção:", error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível registrar o pedido de correção." });
+  } finally { conn.release(); }
 });
 
 app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatformAdmin, async (req, res) => {

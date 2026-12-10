@@ -9,7 +9,7 @@ const migration = fs.readFileSync(
   "utf8",
 );
 
-assert.match(migration, /matr[ií]cula\[\^0-9\]\*\[0-9\]\{5,\}/i);
+assert.match(migration, /matr\[ií\]cula\[\^0-9\]\*\[0-9\]\{5,\}/i);
 assert.match(migration, /SUBSTRING_INDEX\(LOWER\(TRIM\(u\.email\)\), '@', 1\)/);
 assert.match(migration, /LIKE '%@aluno\.mg\.gov\.br'/);
 assert.match(migration, /HAVING COUNT\(DISTINCT u\.id\)=1/);

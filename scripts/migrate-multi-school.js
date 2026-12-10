@@ -153,6 +153,10 @@ async function main() {
         "A migração v" + unfinished.versao + " ficou iniciada sem conclusão. Não tente novamente automaticamente; restaure o backup e reinicie em uma cópia limpa.",
       );
     }
+    const completedVersions = history.map((row) => Number(row.versao)).sort((a, b) => a - b);
+    if (completedVersions.some((version, index) => version !== index + 1)) {
+      throw new Error("O histórico contém versões fora de sequência. Corrija a proveniência antes de continuar.");
+    }
 
     for (let index = 0; index < MIGRATIONS.length; index += 1) {
       const version = index + 1;

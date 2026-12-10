@@ -23,12 +23,25 @@
       </div>
       <button class="refresh-button" id="refresh-button" type="button">↻ Atualizar lista</button>
     </section>
-    <section class="summary-grid" aria-label="Resumo">
-      <article class="summary-card"><span class="summary-label">Aguardando análise</span><strong id="pending-count">—</strong><small>Solicitações pendentes</small></article>
-      <article class="summary-card"><span class="summary-label">Área administrativa</span><strong>Global</strong><small>Escopo da plataforma</small></article>
+    <section class="summary-grid" aria-label="Indicadores da plataforma">
+      <article class="summary-card"><span class="summary-label">Pendentes</span><strong id="pending-count">—</strong><small>Aguardando início da análise</small></article>
+      <article class="summary-card"><span class="summary-label">Em análise</span><strong id="review-count">—</strong><small>Solicitações em conferência</small></article>
+      <article class="summary-card"><span class="summary-label">Correções solicitadas</span><strong id="correction-count">—</strong><small>Aguardando retorno do responsável</small></article>
+      <article class="summary-card"><span class="summary-label">Escolas cadastradas</span><strong id="schools-count">—</strong><small>Instituições na plataforma</small></article>
     </section>
     <section class="requests-section">
-      <div class="section-heading"><div><h2>Fila de análise</h2><p>Os pedidos são exibidos por ordem de recebimento.</p></div><span class="live-indicator"><i></i> Dados atualizados sob demanda</span></div>
+      <div class="section-heading"><div><h2>Fila de análise</h2><p>Consulte os pedidos, confira o código INEP e registre cada decisão.</p></div><span class="live-indicator"><i></i> Dados atualizados sob demanda</span></div>
+      <div class="request-toolbar">
+        <label for="status-filter">Situação da solicitação</label>
+        <select id="status-filter">
+          <option value="pendente">Pendentes</option>
+          <option value="em_analise">Em análise</option>
+          <option value="correcao_solicitada">Correção solicitada</option>
+          <option value="aprovada">Aprovadas</option>
+          <option value="rejeitada">Rejeitadas</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
       <div id="page-status" class="page-status" role="status" aria-live="polite">Verificando acesso...</div>
       <div id="requests-list" class="requests-list" aria-live="polite"></div>
     </section>
@@ -46,6 +59,13 @@
       <button id="copy-invite" class="primary-button" type="button">Copiar convite</button>
     </div>
     <button class="secondary-button" id="close-result" type="button">Fechar</button>
+  </dialog>
+  <dialog id="history-dialog" class="result-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="dialog-x" aria-label="Fechar">×</button></form>
+    <p class="eyebrow">AUDITORIA</p>
+    <h2>Histórico da solicitação</h2>
+    <div id="history-content" class="history-content"></div>
+    <button class="secondary-button" id="close-history" type="button">Fechar</button>
   </dialog>
 </body>
 </html>

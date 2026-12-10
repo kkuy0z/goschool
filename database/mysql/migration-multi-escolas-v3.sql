@@ -58,11 +58,11 @@ JOIN (
   HAVING COUNT(DISTINCT u.id)=1
 ) alunos_matricula
   ON alunos_matricula.escola_id=ar.escola_id
- AND alunos_matricula.matricula=
+ AND alunos_matricula.matricula COLLATE utf8mb4_unicode_ci =
      REGEXP_SUBSTR(
        REGEXP_SUBSTR(ar.observacao, 'matr[ií]cula[^0-9]*[0-9]{5,}', 1, 1, 'i'),
        '[0-9]{5,}'
-     )
+     ) COLLATE utf8mb4_unicode_ci
 SET ar.aluno_id=alunos_matricula.aluno_id
 WHERE ar.aluno_id IS NULL
   AND REGEXP_SUBSTR(

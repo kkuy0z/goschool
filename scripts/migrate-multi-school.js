@@ -99,10 +99,10 @@ async function main() {
   }
 
   const config = mysqlConfig();
+  const safeDatabaseNames = new Set(["goschool_migration_test", "goschool_test", "goschool_dev"]);
   const productionLike =
     process.env.NODE_ENV === "production" ||
-    /(^|[_-])(prod|production)([_-]|$)/i.test(config.database) ||
-    config.database.toLowerCase() === "goschool";
+    !safeDatabaseNames.has(config.database.toLowerCase());
 
   if (APPLY && productionLike) {
     if (!ALLOW_PRODUCTION) {

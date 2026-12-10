@@ -23,13 +23,28 @@ if (!/_test$/i.test(DATABASE)) {
 const services = [
   { name: "gateway", directory: "gateway", port: 3000, env: "GATEWAY_PORT" },
   { name: "auth-service", directory: "auth-service", port: 4001, env: "AUTH_PORT" },
-  { name: "notifications-service", directory: "notifications-service", port: 4002, env: "NOTIFICATIONS_PORT" },
+  {
+    name: "notifications-service",
+    directory: "notifications-service",
+    port: 4002,
+    env: "NOTIFICATIONS_PORT",
+  },
   { name: "users-service", directory: "users-service", port: 4003, env: "USERS_PORT" },
-  { name: "reservations-service", directory: "reservations-service", port: 4004, env: "RESERVATIONS_PORT" },
+  {
+    name: "reservations-service",
+    directory: "reservations-service",
+    port: 4004,
+    env: "RESERVATIONS_PORT",
+  },
   { name: "settings-service", directory: "settings-service", port: 4005, env: "SETTINGS_PORT" },
   { name: "meals-service", directory: "meals-service", port: 4006, env: "MEALS_PORT" },
   { name: "academic-service", directory: "academic-service", port: 4007, env: "ACADEMIC_PORT" },
-  { name: "operations-service", directory: "operations-service", port: 4008, env: "OPERATIONS_PORT" },
+  {
+    name: "operations-service",
+    directory: "operations-service",
+    port: 4008,
+    env: "OPERATIONS_PORT",
+  },
   { name: "privacy-service", directory: "privacy-service", port: 4009, env: "PRIVACY_PORT" },
 ];
 
@@ -182,9 +197,18 @@ async function seedUsers() {
     const papel = role === "adm" ? "admin_escolar" : role;
     await db.execute(
       "INSERT INTO escola_usuarios(escola_id,usuario_id,papel,status,origem,validado_em,aprovado_em) VALUES(1,?,?,'ativo','aprovacao_manual',NOW(),NOW()) ON DUPLICATE KEY UPDATE papel=VALUES(papel),status='ativo'",
-      [users[role],papel],
+      [users[role], papel],
     );
   }
+  await db.execute(
+    `INSERT INTO licencas_escola
+    (escola_id, status, inicio_em, fim_em)
+   VALUES (1, 'avaliacao', CURDATE(), NULL)
+   ON DUPLICATE KEY UPDATE
+    status = 'avaliacao',
+    inicio_em = CURDATE(),
+    fim_em = NULL`,
+  );
   return users;
 }
 
@@ -225,11 +249,7 @@ async function testAuthorization(users) {
       "Professor deve passar pela autorização do DED antes da consulta do arquivo inexistente",
     );
     const adminResponse = await request(base, tokenFor(users.adm));
-    assert.equal(
-      adminResponse.status,
-      403,
-      "Administrador não deve acessar importações do DED",
-    );
+    assert.equal(adminResponse.status, 403, "Administrador não deve acessar importações do DED");
   }
   process.stdout.write("[PASS] DED: acesso exclusivo de professor no serviço e Gateway\\n");
 
@@ -243,7 +263,11 @@ async function testAuthorization(users) {
 
     if (route.service !== "reservations-service") {
       const teacher = await request(direct, teacherToken);
-      assert.equal(teacher.status, 403, `${route.service} deve negar professor em rota exclusiva da Coordenação`);
+      assert.equal(
+        teacher.status,
+        403,
+        `${route.service} deve negar professor em rota exclusiva da Coordenação`,
+      );
     }
 
     const throughGateway = `http://${HOST}:3000${route.path}`;

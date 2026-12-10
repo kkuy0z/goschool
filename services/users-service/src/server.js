@@ -693,6 +693,66 @@ async function requirePlatformAdmin(req, res, next) {
   });
 }
 
+
+const schoolCatalogLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false });
+const INEP_SCHOOLS_API_URL = process.env.INEP_SCHOOLS_API_URL || "https://api.dadosabertosinep.org/v1/ideb/escolas.json?uf=MG";
+let inepSchoolsCache = { expiresAt: 0, rows: [] };
+
+function normalizeSearchText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function pickSchoolValue(record, keys) {
+  for (const key of keys) {
+    if (record?.[key] !== undefined && record[key] !== null && String(record[key]).trim() !== "") {
+      return String(record[key]).trim();
+    }
+  }
+  return "";
+}
+
+function normalizeInepSchool(record) {
+  const codigo = pickSchoolValue(record, ["CO_ENTIDADE","co_entidade","CO_ESCOLA","co_escola","codigo_inep","codigo_escola","codigo","id"]).replace(/\D/g, "");
+  const nome = pickSchoolValue(record, ["NO_ENTIDADE","no_entidade","NO_ESCOLA","no_escola","nome_escola","nome","escola"]);
+  const municipio = pickSchoolValue(record, ["NO_MUNICIPIO","no_municipio","municipio","nome_municipio"]);
+  const uf = pickSchoolValue(record, ["SG_UF","sg_uf","UF","uf","sigla_uf"]).toUpperCase() || "MG";
+  if (!codigo || codigo.length !== 8 || !nome || uf !== "MG") return null;
+  return {
+    codigo_inep: codigo,
+    nome,
+    municipio,
+    uf,
+    rede: pickSchoolValue(record, ["TP_DEPENDENCIA","tp_dependencia","rede","dependencia_administrativa"]),
+    situacao: pickSchoolValue(record, ["TP_SITUACAO_FUNCIONAMENTO","tp_situacao_funcionamento","situacao_funcionamento","situacao"]),
+    fonte: "INEP — dados abertos (consulta auxiliar)",
+  };
+}
+
+async function getInepSchools() {
+  if (inepSchoolsCache.expiresAt > Date.now() && inepSchoolsCache.rows.length) return inepSchoolsCache.rows;
+  const response = await fetch(INEP_SCHOOLS_API_URL, {
+    headers: { Accept: "application/json", "User-Agent": "GoSchool/1.0 (consulta de catálogo escolar)" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("INEP_CATALOG_UNAVAILABLE");
+  const payload = await response.json();
+  const candidates = Array.isArray(payload) ? payload :
+    payload?.escolas || payload?.data || payload?.results || payload?.items || payload?.records || [];
+  if (!Array.isArray(candidates) || !candidates.length) throw new Error("INEP_CATALOG_EMPTY");
+  const rows = candidates.map(normalizeInepSchool).filter(Boolean);
+  if (!rows.length) throw new Error("INEP_CATALOG_SCHEMA_UNSUPPORTED");
+  inepSchoolsCache = { expiresAt: Date.now() + 30 * 60 * 1000, rows };
+  return rows;
+}
+
+const validSchoolRequestStatuses = ["pendente", "em_analise", "correcao_solicitada", "aprovada", "rejeitada"];
+async function recordSchoolRequestHistory(conn, requestId, userId, action, previousStatus, nextStatus, note = null) {
+  await conn.execute(
+    "INSERT INTO solicitacoes_escolas_historico(solicitacao_id,usuario_id,acao,status_anterior,status_novo,observacao) VALUES(?,?,?,?,?,?)",
+    [requestId, userId || null, action, previousStatus || null, nextStatus || null, note],
+  );
+}
+
 app.get("/api/escolas/csrf", (_req, res) => {
   const token = crypto.randomBytes(32).toString("hex");
   res.cookie("goschool_csrf", token, {
@@ -703,6 +763,40 @@ app.get("/api/escolas/csrf", (_req, res) => {
     maxAge: 8 * 60 * 60 * 1000,
   });
   return res.json({ sucesso: true, csrfToken: token });
+});
+
+
+app.get("/api/escolas/catalogo", schoolCatalogLimiter, async (req, res) => {
+  const query = String(req.query.q || "").trim();
+  const municipio = String(req.query.municipio || "").trim();
+  if (query.length < 3) return res.status(400).json({ sucesso:false, erro:"Digite ao menos 3 caracteres do nome ou código INEP." });
+  try {
+    const schools = await getInepSchools();
+    const q = normalizeSearchText(query);
+    const city = normalizeSearchText(municipio);
+    const matches = schools.filter((school) => {
+      const digits = query.replace(/\D/g, "");
+      const codeMatch = digits.length > 0 && school.codigo_inep.includes(digits);
+      const nameMatch = normalizeSearchText(school.nome).includes(q);
+      const cityMatch = !city || normalizeSearchText(school.municipio).includes(city);
+      return (codeMatch || nameMatch) && cityMatch;
+    }).slice(0, 20);
+    return res.json({
+      sucesso:true,
+      escolas:matches,
+      total_encontrado:matches.length,
+      fonte:"INEP — dados abertos; consulta auxiliar sujeita à atualização da base de origem.",
+      catalogo_oficial_url:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas/",
+    });
+  } catch (error) {
+    console.error("[escolas] catálogo INEP:", error.message);
+    return res.status(503).json({
+      sucesso:false,
+      codigo:"CATALOGO_INEP_INDISPONIVEL",
+      erro:"A consulta ao catálogo público do INEP está indisponível. Você ainda pode preencher os dados manualmente; a administração fará a conferência.",
+      catalogo_oficial_url:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas/",
+    });
+  }
 });
 
 app.post("/api/escolas/solicitacoes", schoolRequestLimiter, async (req, res) => {

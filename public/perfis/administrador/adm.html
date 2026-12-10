@@ -48,6 +48,11 @@
           <span>Dashboard</span>
         </a>
 
+        <a href="/plataforma.html" class="menu-item" id="nav-plataforma" style="display:none">
+          <span aria-hidden="true">⌂</span>
+          <span>Solicitações de escolas</span>
+        </a>
+
         <a href="/usuarios.html" class="menu-item" id="nav-usuarios">
           <span aria-hidden="true">♙</span>
           <span>Usuários</span>
@@ -1048,5 +1053,16 @@
 
 
   <script src="/admin-nav-groups.js?v=1" defer></script>
+
+<script>
+  fetch("/api/admin/plataforma/escolas/dashboard", { credentials: "include", cache: "no-store" })
+    .then((response) => {
+      if (response.ok) {
+        const link = document.getElementById("nav-plataforma");
+        if (link) link.style.display = "flex";
+      }
+    })
+    .catch(() => {});
+</script>
 </body>
 </html>

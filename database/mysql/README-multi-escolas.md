@@ -9,10 +9,11 @@ Execute as migrações manualmente, nesta ordem, em um banco de testes isolado:
 3. `database/mysql/migration-multi-escolas-v3.sql`
 4. `database/mysql/migration-multi-escolas-v4.sql`
 5. `database/mysql/migration-multi-escolas-v5.sql`
+6. `database/mysql/migration-multi-escolas-v6.sql`
 
 A v1 cria o escopo institucional e as chaves compostas iniciais. A v2 garante a associação escola/usuário/turma em instalações nas quais a coluna legada `usuarios.turma_id` já foi removida. A v3 adiciona `academico_registros.aluno_id`, faz backfill somente quando o nome identifica um único aluno na escola e cria a FK composta para o vínculo escolar. A v4 substitui as FKs globais da grade horária por FKs compostas que impedem associar turma, professor, espaço ou criador de outra escola. A v5 fecha as relações entre escola, alunos/professores, turmas, reservas, recursos, refeições, ingredientes, restrições, estoque e notificações usando chaves estrangeiras compostas.
 
-A v5 mantém as regras de exclusão restritiva para referências compostas. Isso evita que uma exclusão defina `escola_id` como NULL e preserve registros órfãos. Constraints incompatíveis ou dados legados inconsistentes interrompem a migração; não remova linhas para forçar a aplicação.
+A v5 mantém as regras de exclusão restritiva para referências compostas. Isso evita que uma exclusão defina `escola_id` como NULL e preserve registros órfãos. A v6 adiciona os estados `em_analise` e `correcao_solicitada` ao fluxo de solicitações e cria a trilha de auditoria, preservando o estado atual dos pedidos existentes. Constraints incompatíveis ou dados legados inconsistentes interrompem a migração; não remova linhas para forçar a aplicação.
 
 As migrações alteram estruturas e dados e não devem ser executadas diretamente em produção sem backup, validação do estado atual e janela de manutenção. Não presuma que a configuração local do aplicativo aponta para o banco de testes.
 

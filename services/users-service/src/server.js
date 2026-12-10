@@ -716,9 +716,9 @@ app.post("/api/escolas/solicitacoes", schoolRequestLimiter, async (req, res) => 
   const justificativa = String(req.body?.justificativa || "").trim() || null;
   if (nomeEscola.length < 3 || nomeEscola.length > 180 ||
       municipio.length < 2 || municipio.length > 120 ||
-      !/^[A-Z]{2}$/.test(uf) ||
+      uf !== "MG" ||
       nomeSolicitante.length < 2 || nomeSolicitante.length > 160 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      !/^[^\s@]+@(?:aluno|educacao)\.mg\.gov\.br$/.test(email) || email.length > 254 ||
       (codigoInep && !/^\d{8}$/.test(codigoInep)) ||
       (telefone && telefone.length > 30) ||
       (justificativa && justificativa.length > 1000)) {

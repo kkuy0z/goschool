@@ -33,7 +33,7 @@
       <img class="login-logo" src="/logo-simplificada.png?v=3" alt="GoSchool" width="140">
       <p class="login-eyebrow">GOSCHOOL · NOVA INSTITUIÇÃO</p>
       <h1 id="request-title">Solicitar cadastro da escola</h1>
-      <p class="intro">Envie os dados institucionais para análise. A escola só será ativada após aprovação da administração da plataforma.</p>
+      <p class="intro">Envie os dados de uma escola de Minas Gerais. Use um e-mail institucional @aluno.mg.gov.br ou @educacao.mg.gov.br. A ativação depende de aprovação da administração da plataforma.</p>
       <form id="school-request-form">
         <div class="school-request-grid">
           <div class="school-request-field full">
@@ -50,10 +50,7 @@
           </div>
           <div class="school-request-field">
             <label for="uf">UF</label>
-            <select id="uf" name="uf" required>
-              <option value="">Selecione</option>
-              <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option>
-            </select>
+            <select id="uf" name="uf" required><option value="MG" selected>MG — Minas Gerais</option></select>
           </div>
           <div class="school-request-field">
             <label for="nome_solicitante">Nome do responsável pelo pedido</label>
@@ -61,7 +58,7 @@
           </div>
           <div class="school-request-field">
             <label for="email_solicitante">E-mail institucional</label>
-            <input id="email_solicitante" name="email_solicitante" type="email" maxlength="254" required autocomplete="email">
+            <input id="email_solicitante" name="email_solicitante" type="email" maxlength="254" pattern="[^\s@]+@(aluno|educacao)\.mg\.gov\.br" title="Use um e-mail institucional @aluno.mg.gov.br ou @educacao.mg.gov.br." required autocomplete="email">
           </div>
           <div class="school-request-field">
             <label for="telefone">Telefone (opcional)</label>

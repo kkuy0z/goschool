@@ -14,7 +14,7 @@ assert.match(migration, /SUBSTRING_INDEX\(LOWER\(TRIM\(u\.email\)\), '@', 1\)/);
 assert.match(migration, /LIKE '%@aluno\.mg\.gov\.br'/);
 assert.match(migration, /HAVING COUNT\(DISTINCT u\.id\)=1/);
 assert.match(migration, /alunos_matricula[\s\S]+alunos_matricula\.matricula/);
-assert.match(migration, /alunos_unicos[\s\S]+HAVING COUNT\(DISTINCT u\.id\)=1/);
+assert.match(migration, /HAVING COUNT\(DISTINCT u\.id\)=1[\s\S]+\) alunos_unicos/);
 assert.match(migration, /COLLATE utf8mb4_unicode_ci/);
 assert.match(migration, /WHERE ar\.aluno_id IS NULL[\s\S]+REGEXP_SUBSTR/);
 assert.match(migration, /FOREIGN KEY \(escola_id,aluno_id\) REFERENCES escola_usuarios\(escola_id,usuario_id\)/);

@@ -18,7 +18,7 @@ Executar os scripts existentes, sem concatená-los nem alterar sua ordem:
 4. `database/mysql/migration-multi-escolas-v4.sql`
 5. `database/mysql/migration-multi-escolas-v5.sql`
 
-Cada script deve ser executado integralmente em uma sessão MySQL dedicada. Não executar em paralelo. Os scripts contêm DDL e operações que podem provocar commit implícito; portanto, não presumir que um `ROLLBACK` restaure o schema.
+Use o executor versionado `npm run migrate:multi-school -- --apply`. Ele mantém uma única conexão MySQL para preservar variáveis de sessão, executa v1–v5 em ordem e registra cada etapa em `goschool_schema_migrations`. Não execute em paralelo. Os scripts contêm DDL e operações que provocam commit implícito; portanto, não presumir que um `ROLLBACK` restaure o schema. Se uma versão ficar com status `executando`, interrompa e restaure o backup antes de qualquer nova tentativa.
 
 ## Sequência operacional
 
@@ -30,21 +30,25 @@ Cada script deve ser executado integralmente em uma sessão MySQL dedicada. Não
 - Exportar também uma cópia lógica das tabelas críticas: `usuarios`, `turmas`, `escola_usuarios`, `escola_usuario_turmas`, tabelas acadêmicas, reservas, estoque, cardápio, `operacoes_importacoes` e `privacidade_solicitacoes`.
 - Não apagar nem renomear tabelas legadas nesta implantação.
 
-### 2. Ensaiar em cópia de produção
+### 2. Ensaiar em cópia limpa de produção
+
+O executor só inicia sem histórico quando não encontra tabelas multiescolas preexistentes. Isso impede reaplicar v1 sobre um banco que já recebeu as migrações manualmente, mas não tem ledger. O banco `goschool_migration_test` atual já recebeu as migrações manualmente; não execute o runner nele. Use uma nova restauração isolada com outro nome permitido de homologação, ou faça o ensaio manual mantendo a sequência e registrando cada arquivo.
 
 - Restaurar o backup em uma instância MySQL isolada.
-- Aplicar v1, v2, v3, v4 e v5, nesta ordem.
+- Instalar dependências (`npm ci`) e configurar a conexão MySQL no `.env` da raiz.
+- Conferir o destino com `npm run migrate:multi-school -- --status`.
+- Aplicar v1, v2, v3, v4 e v5, nesta ordem, com `npm run migrate:multi-school -- --apply`.
 - Conferir que a escola legada foi associada aos registros existentes e que os vínculos de usuários/turmas continuam íntegros.
 - Executar os testes automatizados e os testes de autorização/isolamento entre escolas.
 - Interromper a implantação se qualquer migração falhar; corrigir o script e repetir o ensaio desde uma cópia limpa.
 
 ### 3. Aplicar no banco de produção
 
-Somente após aprovação explícita da janela:
+Somente após aprovação explícita da janela. Para bancos fora da lista de homologação, o executor também exige `--allow-production` e a variável `GOSCHOOL_MIGRATION_BACKUP_ID` com o identificador do backup restaurável:
 
 - Colocar a aplicação em manutenção ou bloquear operações de escrita.
 - Confirmar novamente o backup e o commit de destino.
-- Aplicar as cinco migrações sequencialmente, registrando saída e horário de cada uma.
+- Executar `npm run migrate:multi-school -- --allow-production --apply` com `GOSCHOOL_MIGRATION_BACKUP_ID` definido no ambiente. O executor grava o backup ID no ledger.
 - Se qualquer etapa falhar, parar imediatamente. Não avançar para o próximo script nem improvisar correções diretamente em produção.
 - Liberar a aplicação somente após o schema e os dados estarem consistentes.
 

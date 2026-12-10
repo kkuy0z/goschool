@@ -109,7 +109,9 @@ const usersProxy = createProxyMiddleware({
       pathname === "/api/escolas" ||
       pathname.startsWith("/api/escolas/") ||
       pathname === "/api/admin/escolas" ||
-      pathname.startsWith("/api/admin/escolas/");
+      pathname.startsWith("/api/admin/escolas/") ||
+      pathname === "/api/admin/plataforma" ||
+      pathname.startsWith("/api/admin/plataforma/");
   },
   on: {
     error: (_error, _req, res) => {

@@ -122,7 +122,9 @@
       }
       actions.append(actionButton("Solicitar correção", "secondary-button", (button) => requestCorrection(request.id, button)));
       actions.append(actionButton("Rejeitar", "danger-button", (button) => rejectRequest(request.id, button)));
-      actions.append(actionButton("Aprovar escola", "primary-button", (button) => approveRequest(request.id, button)));
+      if (["pendente", "em_analise"].includes(request.status)) {
+        actions.append(actionButton("Aprovar escola", "primary-button", (button) => approveRequest(request.id, button)));
+      }
     }
     card.append(actions);
     return card;

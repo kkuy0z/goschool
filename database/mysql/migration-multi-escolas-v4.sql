@@ -6,8 +6,8 @@ SET @schema_name = DATABASE();
 
 SET @has_index = (
   SELECT COUNT(*) FROM information_schema.STATISTICS
-  WHERE TABLE_SCHEMA=@schema_name AND TABLE_NAME='escola_espacos'
-    AND INDEX_NAME='uq_escola_espacos_escola_id'
+  WHERE BINARY TABLE_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'escola_espacos'
+    AND BINARY INDEX_NAME=BINARY 'uq_escola_espacos_escola_id'
 );
 SET @ddl = IF(
   @has_index=0,
@@ -20,8 +20,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_index = (
   SELECT COUNT(*) FROM information_schema.STATISTICS
-  WHERE TABLE_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND INDEX_NAME='idx_grade_escola_criador'
+  WHERE BINARY TABLE_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY INDEX_NAME=BINARY 'idx_grade_escola_criador'
 );
 SET @ddl = IF(
   @has_index=0,
@@ -35,8 +35,8 @@ DEALLOCATE PREPARE goschool_stmt;
 -- Remove as FKs globais criadas pela versão inicial.
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_turma'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_turma'
 );
 SET @ddl = IF(@has_fk>0,'ALTER TABLE grade_horarios DROP FOREIGN KEY fk_grade_turma','SELECT 1');
 PREPARE goschool_stmt FROM @ddl;
@@ -45,8 +45,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_professor'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_professor'
 );
 SET @ddl = IF(@has_fk>0,'ALTER TABLE grade_horarios DROP FOREIGN KEY fk_grade_professor','SELECT 1');
 PREPARE goschool_stmt FROM @ddl;
@@ -55,8 +55,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_espaco'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_espaco'
 );
 SET @ddl = IF(@has_fk>0,'ALTER TABLE grade_horarios DROP FOREIGN KEY fk_grade_espaco','SELECT 1');
 PREPARE goschool_stmt FROM @ddl;
@@ -65,8 +65,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_criador'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_criador'
 );
 SET @ddl = IF(@has_fk>0,'ALTER TABLE grade_horarios DROP FOREIGN KEY fk_grade_criador','SELECT 1');
 PREPARE goschool_stmt FROM @ddl;
@@ -76,8 +76,8 @@ DEALLOCATE PREPARE goschool_stmt;
 -- A escola e a entidade relacionada passam a compor a própria FK.
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_escola_turma'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_escola_turma'
 );
 SET @ddl = IF(
   @has_fk=0,
@@ -90,8 +90,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_escola_professor'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_escola_professor'
 );
 SET @ddl = IF(
   @has_fk=0,
@@ -104,8 +104,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_escola_espaco'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_escola_espaco'
 );
 SET @ddl = IF(
   @has_fk=0,
@@ -118,8 +118,8 @@ DEALLOCATE PREPARE goschool_stmt;
 
 SET @has_fk = (
   SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-  WHERE CONSTRAINT_SCHEMA=@schema_name AND TABLE_NAME='grade_horarios'
-    AND CONSTRAINT_NAME='fk_grade_escola_criador'
+  WHERE BINARY CONSTRAINT_SCHEMA=BINARY @schema_name AND BINARY TABLE_NAME=BINARY 'grade_horarios'
+    AND BINARY CONSTRAINT_NAME=BINARY 'fk_grade_escola_criador'
 );
 SET @ddl = IF(
   @has_fk=0,

@@ -101,6 +101,11 @@ function serviceEnvironment(service) {
     NODE_ENV: "test",
   };
 
+  // Libera os módulos multiescola apenas nos processos isolados deste teste (_test).
+  if (service.name === "academic-service") {
+    env.GOSCHOOL_MULTI_TENANT_MODULES_READY = "true";
+  }
+
   if (service.name === "gateway") {
     for (const item of services.filter((entry) => entry.name !== "gateway")) {
       const key = item.name

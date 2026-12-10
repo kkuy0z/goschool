@@ -828,6 +828,10 @@ app.post("/api/escolas/solicitacoes", schoolRequestLimiter, async (req, res) => 
       "INSERT INTO solicitacoes_escolas(nome_escola,codigo_inep,municipio,uf,nome_solicitante,email_solicitante,telefone,justificativa) VALUES(?,?,?,?,?,?,?,?)",
       [nomeEscola,codigoInep,municipio,uf,nomeSolicitante,email,telefone,justificativa],
     );
+    await pool.execute(
+      "INSERT INTO solicitacoes_escolas_historico(solicitacao_id,usuario_id,acao,status_anterior,status_novo,observacao) VALUES(?,NULL,'solicitacao_recebida',NULL,'pendente','Solicitação recebida pelo formulário público.')",
+      [created.insertId],
+    );
     return res.status(201).json({
       sucesso: true,
       solicitacao_id: Number(created.insertId),

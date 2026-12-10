@@ -50,6 +50,12 @@ function mysqlConfig() {
     multipleStatements: true,
     connectTimeout: 15000,
     charset: "utf8mb4",
+    ssl: process.env.MYSQL_SSL === "true"
+      ? {
+          ca: process.env.MYSQL_SSL_CA || undefined,
+          rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
+        }
+      : undefined,
   };
 
   if (!config.host || !config.user || !config.password || !config.database) {

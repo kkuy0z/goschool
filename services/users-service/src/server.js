@@ -1274,7 +1274,7 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatfo
   try {
     await conn.beginTransaction();
     const [requests] = await conn.execute(
-      "SELECT * FROM solicitacoes_escolas WHERE id=? AND status='pendente' FOR UPDATE",
+      "SELECT * FROM solicitacoes_escolas WHERE id=? AND status IN ('pendente','em_analise') FOR UPDATE",
       [requestId],
     );
     const request = requests[0];
@@ -1329,9 +1329,10 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatfo
       );
     }
     await conn.execute(
-      "UPDATE solicitacoes_escolas SET status='aprovada',analisado_por=?,analisado_em=NOW(),escola_id=? WHERE id=?",
+      "UPDATE solicitacoes_escolas SET status='aprovada',analisado_por=?,analisado_em=NOW(),escola_id=?,motivo_decisao=NULL WHERE id=?",
       [req.auth.sub,schoolId,requestId],
     );
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"escola_aprovada",request.status,"aprovada","Escola aprovada e instituição criada.");
     await conn.execute(
       "INSERT INTO escola_auditoria(escola_id,usuario_id,acao,entidade,entidade_id) VALUES(?,?,?,?,?)",
       [schoolId,req.auth.sub,"escola.aprovada","escolas",String(schoolId)],
@@ -1359,19 +1360,26 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/rejeitar", requirePlatf
   const requestId = Number(req.params.id);
   const motivo = String(req.body?.motivo || "").trim();
   if (!Number.isSafeInteger(requestId) || requestId <= 0 || motivo.length < 5 || motivo.length > 1000) {
-    return res.status(400).json({ sucesso: false, erro: "Informe uma solicitação e um motivo de rejeição válido." });
+    return res.status(400).json({ sucesso:false, erro:"Informe uma solicitação e um motivo de rejeição válido." });
   }
+  const conn = await pool.getConnection();
   try {
-    const [result] = await pool.execute(
-      "UPDATE solicitacoes_escolas SET status='rejeitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=? AND status='pendente'",
-      [req.auth.sub,motivo,requestId],
-    );
-    if (!result.affectedRows) return res.status(404).json({ sucesso: false, erro: "Solicitação não encontrada ou já analisada." });
-    return res.json({ sucesso: true, mensagem: "Solicitação rejeitada." });
+    await conn.beginTransaction();
+    const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
+    if (!rows.length || !["pendente","em_analise","correcao_solicitada"].includes(rows[0].status)) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso:false, erro:"Solicitação não encontrada ou já encerrada." });
+    }
+    const previous = rows[0].status;
+    await conn.execute("UPDATE solicitacoes_escolas SET status='rejeitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=?", [req.auth.sub,motivo,requestId]);
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"escola_rejeitada",previous,"rejeitada",motivo);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Solicitação rejeitada e decisão registrada no histórico." });
   } catch (error) {
+    await conn.rollback();
     console.error("[plataforma] rejeitar escola:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível rejeitar a solicitação." });
-  }
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível rejeitar a escola." });
+  } finally { conn.release(); }
 });
 
 if (require.main === module) {

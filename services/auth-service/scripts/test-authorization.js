@@ -45,6 +45,7 @@ const sessionRoutes = [
 
 const protectedRoutes = [
   { service: "users-service", port: 4003, path: "/api/admin/turmas" },
+  { service: "users-service", port: 4003, path: "/api/admin/plataforma/escolas/dashboard" },
   { service: "reservations-service", port: 4004, path: "/api/reservas" },
   { service: "academic-service", port: 4007, path: "/api/admin/academico/professores" },
   { service: "operations-service", port: 4008, path: "/api/admin/estoque" },

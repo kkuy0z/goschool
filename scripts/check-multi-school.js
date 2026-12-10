@@ -110,7 +110,7 @@ assert.match(e2e, /consultar estoque da segunda escola/);
 
 assert.match(migrationV3, /academico_registros ADD COLUMN aluno_id/);
 assert.match(migrationV3, /REFERENCES escola_usuarios\(escola_id,usuario_id\)/);
-assert.match(migrationV3, /HAVING COUNT\(\*\)=1/);
+assert.match(migrationV3, /HAVING COUNT\(DISTINCT u\.id\)=1/);
 assert.match(migrationV1, /information_schema\.COLUMNS[\s\S]+COLUMN_NAME=\x27turma_id\x27/);
 
 assert.match(migrationV2, /information_schema\.columns[\s\S]+column_name = 'turma_id'/);

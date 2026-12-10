@@ -86,6 +86,10 @@ function serviceEnvironment(service) {
     NODE_ENV: "test",
   };
 
+  // Libera os módulos multiescola somente nos processos isolados deste teste (_test).
+  // A variável é herdada pelo Gateway e pelos microsserviços iniciados abaixo.
+  env.GOSCHOOL_MULTI_TENANT_MODULES_READY = "true";
+
   if (service.name === "gateway") {
     for (const item of services.filter((entry) => entry.name !== "gateway")) {
       const key = item.name
@@ -185,6 +189,22 @@ async function seedUsers() {
       [users[role],papel],
     );
   }
+
+  // A autorização escolar exige uma licença válida mesmo em um banco recém-criado.
+  // Esta seed atua somente no banco *_test e não altera dados de produção.
+  await db.execute(
+    `INSERT INTO licencas_escola
+      (escola_id, plano, status, inicio_em, fim_em, limite_usuarios, recursos)
+     SELECT 1, 'avaliacao', 'avaliacao', CURDATE(), NULL, 100, JSON_OBJECT()
+     WHERE NOT EXISTS (
+       SELECT 1
+       FROM licencas_escola
+       WHERE escola_id = 1
+         AND status IN ('avaliacao', 'ativa')
+         AND (fim_em IS NULL OR fim_em >= CURDATE())
+     )`,
+  );
+
   return users;
 }
 

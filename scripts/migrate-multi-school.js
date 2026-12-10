@@ -131,9 +131,10 @@ async function main() {
       return;
     }
 
-    await ensureFreshTarget(connection);
+    const ledgerAlreadyExists = await tableExists(connection, LEDGER);
+    if (!ledgerAlreadyExists) await ensureFreshTarget(connection);
     await connection.query(
-      "CREATE TABLE " + LEDGER + " (" +
+      "CREATE TABLE IF NOT EXISTS " + LEDGER + " (" +
       "versao INT NOT NULL PRIMARY KEY," +
       "arquivo VARCHAR(160) NOT NULL," +
       "status ENUM('executando','concluida') NOT NULL," +

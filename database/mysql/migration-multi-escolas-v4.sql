@@ -2,7 +2,9 @@
 -- Impede que a grade horária referencie turma, professor ou espaço de outra escola.
 -- Migração idempotente para instalações em que v1-v3 já foram aplicadas.
 
-SET @schema_name = DATABASE();
+-- INFORMATION_SCHEMA usa utf8mb3_tolower_ci no MySQL 8.0.46.
+-- Normalize a variável para evitar conflito com a collation padrão do schema.
+SET @schema_name = CONVERT(DATABASE() USING utf8mb3) COLLATE utf8mb3_tolower_ci;
 
 SET @has_index = (
   SELECT COUNT(*) FROM information_schema.STATISTICS

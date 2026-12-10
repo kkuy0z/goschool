@@ -78,12 +78,27 @@ async function ensureFreshTarget(connection) {
   );
   const existing = new Set(tables.map((row) => row.TABLE_NAME));
   const required = new Set(["usuarios", "turmas"]);
-  for (const file of MIGRATIONS) {
-    const sql = fs.readFileSync(path.resolve(__dirname, "../database/mysql", file), "utf8");
+  const createdByMigrations = new Set();
+
+  // Tables created by this migration set are not prerequisites in the legacy DB,
+  // even when a later migration alters them.
+  const migrationSql = MIGRATIONS.map((file) =>
+    fs.readFileSync(path.resolve(__dirname, "../database/mysql", file), "utf8"),
+  );
+
+  for (const sql of migrationSql) {
+    for (const match of sql.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)`?/gi)) {
+      createdByMigrations.add(match[1]);
+    }
     for (const match of sql.matchAll(/ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)`?/gi)) {
       required.add(match[1]);
     }
   }
+
+  for (const tableName of createdByMigrations) {
+    required.delete(tableName);
+  }
+
   const missing = [...required].filter((name) => !existing.has(name));
   if (missing.length) {
     throw new Error("Banco incompatível; tabelas-base ausentes: " + missing.join(", "));

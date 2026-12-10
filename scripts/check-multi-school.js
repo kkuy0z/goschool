@@ -24,6 +24,7 @@ const eventsOutbox = read("services/events-service/src/outbox.js");
 const migrationV3 = read("database/mysql/migration-multi-escolas-v3.sql");
 const migrationV4 = read("database/mysql/migration-multi-escolas-v4.sql");
 const migrationV5 = read("database/mysql/migration-multi-escolas-v5.sql");
+const migrationV6 = read("database/mysql/migration-multi-escolas-v6.sql");
 const migrationV1 = read("database/mysql/migration-multi-escolas-v1.sql");
 const users = read("services/users-service/src/server.js");
 const auth = read("services/auth-service/src/server.js");
@@ -146,10 +147,19 @@ for (const route of [
   "/api/admin/escolas/convites",
   "/api/admin/escolas/grade",
   "/api/admin/plataforma/escolas/solicitacoes",
+  "/api/admin/plataforma/escolas/dashboard",
+  "/api/admin/plataforma/escolas/solicitacoes/:id/analisar",
+  "/api/admin/plataforma/escolas/solicitacoes/:id/solicitar-correcao",
 ]) {
   assert.ok(users.includes(route), "Rota institucional ausente: " + route);
 }
 
+assert.match(migrationV6, /correcao_solicitada/);
+assert.match(migrationV6, /solicitacoes_escolas_historico/);
+assert.match(users, /INEP_SCHOOLS_API_URL/);
+assert.match(users, /requirePlatformAdmin/);
+assert.match(gateway, /pathname === "\/api\/admin\/plataforma"/);
+assert.match(users, /recordSchoolRequestHistory/);
 assert.match(users, /goschool_active_school/);
 assert.match(users, /INSERT INTO turmas \(escola_id,/);
 assert.match(users, /INSERT INTO recursos_reserva\(escola_id,/);

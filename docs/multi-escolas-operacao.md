@@ -11,6 +11,7 @@ A branch `feat/multi-school-foundation` contém a fundação institucional inici
 - Estrutura de solicitações, aprovação da plataforma, vínculos, convites de uso único, configurações por módulo, turnos, espaços, grade e licenças.
 - Coluna `escola_id` com FK nas tabelas institucionais inventariadas.
 - Rotas iniciais de solicitação, seleção de escola, convites, turnos, espaços, grade e aprovação da plataforma.
+- Painel da administração geral para analisar solicitações, solicitar correções, aprovar/rejeitar e consultar histórico (migração v6).
 - Gateway encaminhando as rotas institucionais ao serviço de usuários.
 
 **Importante:** esta é a fundação e o primeiro conjunto de APIs. A migração de dados, por si só, não torna os módulos legados multi-tenant. As consultas de acadêmico, cardápio, reservas, estoque, desperdício, notificações e privacidade ainda precisam ser atualizadas para filtrar pelo contexto institucional. O código bloqueia a seleção operacional de qualquer escola diferente da Newton Amaral enquanto `GOSCHOOL_MULTI_TENANT_MODULES_READY` não estiver definido como `true`. Não habilite essa variável até concluir a integração dos módulos e os testes de isolamento. Não fazer deploy em produção nesta etapa.
@@ -62,6 +63,11 @@ ORDER BY TABLE_NAME;
 | GET | `/api/admin/plataforma/escolas/solicitacoes` | Listar solicitações (admin geral) |
 | POST | `/api/admin/plataforma/escolas/solicitacoes/:id/aprovar` | Aprovar e criar instituição/licença |
 | POST | `/api/admin/plataforma/escolas/solicitacoes/:id/rejeitar` | Rejeitar solicitação |
+| GET | `/api/escolas/catalogo?q=...` | Buscar escolas em MG na base auxiliar INEP |
+| GET | `/api/admin/plataforma/escolas/dashboard` | Indicadores da administração geral |
+| GET | `/api/admin/plataforma/escolas/solicitacoes/:id/historico` | Histórico de auditoria |
+| POST | `/api/admin/plataforma/escolas/solicitacoes/:id/analisar` | Iniciar análise |
+| POST | `/api/admin/plataforma/escolas/solicitacoes/:id/solicitar-correcao` | Registrar pedido de correção |
 
 O cookie `goschool_active_school` é assinado pelo servidor e não é aceito como prova isolada: a API revalida o vínculo, o status da escola e a licença no banco. A variável `GOSCHOOL_MULTI_TENANT_MODULES_READY=true` é uma chave de liberação operacional e deve permanecer desativada até que todos os serviços estejam escopados.
 
@@ -93,3 +99,6 @@ Substitua o texto pelo e-mail autorizado. Não use uma conta de estudante. Faça
 ## Observação sobre DED+
 
 A importação existente permanece. A sincronização de escrita para o DED+ não deve ser habilitada sem documentação e autorização oficial do mecanismo de integração.
+
+
+A gestão da fila e os limites da consulta ao catálogo estão descritos em `docs/gestao-solicitacoes-escolas.md`. A v6 é necessária para o fluxo de análise e histórico. O espelho comunitário INEP é auxiliar e não substitui a conferência no Catálogo oficial; pedidos de correção ainda exigem contato manual com o solicitante.

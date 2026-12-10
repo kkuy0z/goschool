@@ -693,6 +693,66 @@ async function requirePlatformAdmin(req, res, next) {
   });
 }
 
+
+const schoolCatalogLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false });
+const INEP_SCHOOLS_API_URL = process.env.INEP_SCHOOLS_API_URL || "https://api.dadosabertosinep.org/v1/ideb/escolas.json?uf=MG";
+let inepSchoolsCache = { expiresAt: 0, rows: [] };
+
+function normalizeSearchText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function pickSchoolValue(record, keys) {
+  for (const key of keys) {
+    if (record?.[key] !== undefined && record[key] !== null && String(record[key]).trim() !== "") {
+      return String(record[key]).trim();
+    }
+  }
+  return "";
+}
+
+function normalizeInepSchool(record) {
+  const codigo = pickSchoolValue(record, ["CO_ENTIDADE","co_entidade","CO_ESCOLA","co_escola","codigo_inep","codigo_escola","codigo","id"]).replace(/\D/g, "");
+  const nome = pickSchoolValue(record, ["NO_ENTIDADE","no_entidade","NO_ESCOLA","no_escola","nome_escola","nome","escola"]);
+  const municipio = pickSchoolValue(record, ["NO_MUNICIPIO","no_municipio","municipio","nome_municipio"]);
+  const uf = pickSchoolValue(record, ["SG_UF","sg_uf","UF","uf","sigla_uf"]).toUpperCase() || "MG";
+  if (!codigo || codigo.length !== 8 || !nome || uf !== "MG") return null;
+  return {
+    codigo_inep: codigo,
+    nome,
+    municipio,
+    uf,
+    rede: pickSchoolValue(record, ["TP_DEPENDENCIA","tp_dependencia","rede","dependencia_administrativa"]),
+    situacao: pickSchoolValue(record, ["TP_SITUACAO_FUNCIONAMENTO","tp_situacao_funcionamento","situacao_funcionamento","situacao"]),
+    fonte: "Espelho comunitário de dados abertos do INEP (consulta auxiliar)",
+  };
+}
+
+async function getInepSchools() {
+  if (inepSchoolsCache.expiresAt > Date.now() && inepSchoolsCache.rows.length) return inepSchoolsCache.rows;
+  const response = await fetch(INEP_SCHOOLS_API_URL, {
+    headers: { Accept: "application/json", "User-Agent": "GoSchool/1.0 (consulta de catálogo escolar)" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("INEP_CATALOG_UNAVAILABLE");
+  const payload = await response.json();
+  const candidates = Array.isArray(payload) ? payload :
+    payload?.escolas || payload?.data || payload?.results || payload?.items || payload?.records || [];
+  if (!Array.isArray(candidates) || !candidates.length) throw new Error("INEP_CATALOG_EMPTY");
+  const rows = candidates.map(normalizeInepSchool).filter(Boolean);
+  if (!rows.length) throw new Error("INEP_CATALOG_SCHEMA_UNSUPPORTED");
+  inepSchoolsCache = { expiresAt: Date.now() + 30 * 60 * 1000, rows };
+  return rows;
+}
+
+const validSchoolRequestStatuses = ["pendente", "em_analise", "correcao_solicitada", "aprovada", "rejeitada"];
+async function recordSchoolRequestHistory(conn, requestId, userId, action, previousStatus, nextStatus, note = null) {
+  await conn.execute(
+    "INSERT INTO solicitacoes_escolas_historico(solicitacao_id,usuario_id,acao,status_anterior,status_novo,observacao) VALUES(?,?,?,?,?,?)",
+    [requestId, userId || null, action, previousStatus || null, nextStatus || null, note],
+  );
+}
+
 app.get("/api/escolas/csrf", (_req, res) => {
   const token = crypto.randomBytes(32).toString("hex");
   res.cookie("goschool_csrf", token, {
@@ -703,6 +763,40 @@ app.get("/api/escolas/csrf", (_req, res) => {
     maxAge: 8 * 60 * 60 * 1000,
   });
   return res.json({ sucesso: true, csrfToken: token });
+});
+
+
+app.get("/api/escolas/catalogo", schoolCatalogLimiter, async (req, res) => {
+  const query = String(req.query.q || "").trim();
+  const municipio = String(req.query.municipio || "").trim();
+  if (query.length < 3) return res.status(400).json({ sucesso:false, erro:"Digite ao menos 3 caracteres do nome ou código INEP." });
+  try {
+    const schools = await getInepSchools();
+    const q = normalizeSearchText(query);
+    const city = normalizeSearchText(municipio);
+    const matches = schools.filter((school) => {
+      const digits = query.replace(/\D/g, "");
+      const codeMatch = digits.length > 0 && school.codigo_inep.includes(digits);
+      const nameMatch = normalizeSearchText(school.nome).includes(q);
+      const cityMatch = !city || normalizeSearchText(school.municipio).includes(city);
+      return (codeMatch || nameMatch) && cityMatch;
+    }).slice(0, 20);
+    return res.json({
+      sucesso:true,
+      escolas:matches,
+      total_encontrado:matches.length,
+      fonte:"Espelho comunitário de dados abertos do INEP; consulta auxiliar sujeita à atualização da base de origem.",
+      catalogo_oficial_url:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas/",
+    });
+  } catch (error) {
+    console.error("[escolas] catálogo INEP:", error.message);
+    return res.status(503).json({
+      sucesso:false,
+      codigo:"CATALOGO_INEP_INDISPONIVEL",
+      erro:"A consulta ao catálogo público do INEP está indisponível. Você ainda pode preencher os dados manualmente; a administração fará a conferência.",
+      catalogo_oficial_url:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas/",
+    });
+  }
 });
 
 app.post("/api/escolas/solicitacoes", schoolRequestLimiter, async (req, res) => {
@@ -733,6 +827,10 @@ app.post("/api/escolas/solicitacoes", schoolRequestLimiter, async (req, res) => 
     const [created] = await pool.execute(
       "INSERT INTO solicitacoes_escolas(nome_escola,codigo_inep,municipio,uf,nome_solicitante,email_solicitante,telefone,justificativa) VALUES(?,?,?,?,?,?,?,?)",
       [nomeEscola,codigoInep,municipio,uf,nomeSolicitante,email,telefone,justificativa],
+    );
+    await pool.execute(
+      "INSERT INTO solicitacoes_escolas_historico(solicitacao_id,usuario_id,acao,status_anterior,status_novo,observacao) VALUES(?,NULL,'solicitacao_recebida',NULL,'pendente','Solicitação recebida pelo formulário público.')",
+      [created.insertId],
     );
     return res.status(201).json({
       sucesso: true,
@@ -1073,17 +1171,102 @@ app.post("/api/admin/escolas/grade", requireSchoolAdmin, async (req, res) => {
 
 
 
-app.get("/api/admin/plataforma/escolas/solicitacoes", requirePlatformAdmin, async (_req, res) => {
+app.get("/api/admin/plataforma/escolas/dashboard", requirePlatformAdmin, async (_req, res) => {
   try {
+    const [rows] = await pool.execute("SELECT status,COUNT(*) AS total FROM solicitacoes_escolas GROUP BY status");
+    const indicadores = Object.fromEntries(validSchoolRequestStatuses.map((status) => [status, 0]));
+    for (const row of rows) indicadores[row.status] = Number(row.total);
+    const [schools] = await pool.execute("SELECT COUNT(*) AS total FROM escolas");
+    return res.json({ sucesso:true, indicadores, escolas_cadastradas:Number(schools[0]?.total || 0) });
+  } catch (error) {
+    console.error("[plataforma] dashboard:", error.message);
+    return res.status(503).json({ sucesso:false, erro:"Não foi possível carregar os indicadores da plataforma." });
+  }
+});
+
+app.get("/api/admin/plataforma/escolas/solicitacoes", requirePlatformAdmin, async (req, res) => {
+  const status = String(req.query.status || "pendente");
+  if (status !== "todas" && !validSchoolRequestStatuses.includes(status)) {
+    return res.status(400).json({ sucesso:false, erro:"Filtro de situação inválido." });
+  }
+  try {
+    const where = status === "todas" ? "" : "WHERE s.status=?";
+    const params = status === "todas" ? [] : [status];
     const [rows] = await pool.execute(
-      "SELECT id,nome_escola,codigo_inep,municipio,uf,nome_solicitante,email_solicitante,telefone,justificativa,status,criado_em " +
-      "FROM solicitacoes_escolas WHERE status='pendente' ORDER BY criado_em ASC",
+      "SELECT s.id,s.nome_escola,s.codigo_inep,s.municipio,s.uf,s.nome_solicitante,s.email_solicitante,s.telefone,s.justificativa,s.status,s.criado_em,s.analisado_em,s.motivo_decisao,s.escola_id,u.nome AS analisado_por_nome " +
+      "FROM solicitacoes_escolas s LEFT JOIN usuarios u ON u.id=s.analisado_por " + where + " ORDER BY s.criado_em DESC LIMIT 250",
+      params,
     );
-    return res.json({ sucesso: true, solicitacoes: rows });
+    return res.json({ sucesso:true, solicitacoes:rows, filtro:status });
   } catch (error) {
     console.error("[plataforma] listar solicitações:", error.message);
-    return res.status(503).json({ sucesso: false, erro: "Não foi possível consultar as solicitações." });
+    return res.status(503).json({ sucesso:false, erro:"Não foi possível consultar as solicitações." });
   }
+});
+
+app.get("/api/admin/plataforma/escolas/solicitacoes/:id/historico", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) return res.status(400).json({ sucesso:false, erro:"Solicitação inválida." });
+  try {
+    const [rows] = await pool.execute(
+      "SELECT h.id,h.acao,h.status_anterior,h.status_novo,h.observacao,h.criado_em,u.nome AS responsavel " +
+      "FROM solicitacoes_escolas_historico h LEFT JOIN usuarios u ON u.id=h.usuario_id WHERE h.solicitacao_id=? ORDER BY h.criado_em ASC,h.id ASC",
+      [requestId],
+    );
+    return res.json({ sucesso:true, historico:rows });
+  } catch (error) {
+    console.error("[plataforma] histórico:", error.message);
+    return res.status(503).json({ sucesso:false, erro:"Não foi possível consultar o histórico da solicitação." });
+  }
+});
+
+app.post("/api/admin/plataforma/escolas/solicitacoes/:id/analisar", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) return res.status(400).json({ sucesso:false, erro:"Solicitação inválida." });
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
+    if (!rows.length || !["pendente","em_analise","correcao_solicitada"].includes(rows[0].status)) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso:false, erro:"A solicitação não está disponível para análise." });
+    }
+    const previous = rows[0].status;
+    await conn.execute("UPDATE solicitacoes_escolas SET status='em_analise',analisado_por=?,analisado_em=NOW(),motivo_decisao=NULL WHERE id=?", [req.auth.sub,requestId]);
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"analise_iniciada",previous,"em_analise",null);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Solicitação marcada como em análise." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[plataforma] iniciar análise:", error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível iniciar a análise." });
+  } finally { conn.release(); }
+});
+
+app.post("/api/admin/plataforma/escolas/solicitacoes/:id/solicitar-correcao", requirePlatformAdmin, async (req, res) => {
+  const requestId = Number(req.params.id);
+  const motivo = String(req.body?.motivo || "").trim();
+  if (!Number.isSafeInteger(requestId) || requestId <= 0 || motivo.length < 5 || motivo.length > 1000) {
+    return res.status(400).json({ sucesso:false, erro:"Informe uma solicitação e descreva a correção necessária (5 a 1.000 caracteres)." });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
+    if (!rows.length || !["pendente","em_analise","correcao_solicitada"].includes(rows[0].status)) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso:false, erro:"A solicitação não pode receber pedido de correção nesta situação." });
+    }
+    const previous = rows[0].status;
+    await conn.execute("UPDATE solicitacoes_escolas SET status='correcao_solicitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=?", [req.auth.sub,motivo,requestId]);
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"correcao_solicitada",previous,"correcao_solicitada",motivo);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Pedido de correção registrado. O responsável deverá ser contatado pelo e-mail informado." });
+  } catch (error) {
+    await conn.rollback();
+    console.error("[plataforma] solicitar correção:", error.message);
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível registrar o pedido de correção." });
+  } finally { conn.release(); }
 });
 
 app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatformAdmin, async (req, res) => {
@@ -1095,7 +1278,7 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatfo
   try {
     await conn.beginTransaction();
     const [requests] = await conn.execute(
-      "SELECT * FROM solicitacoes_escolas WHERE id=? AND status='pendente' FOR UPDATE",
+      "SELECT * FROM solicitacoes_escolas WHERE id=? AND status IN ('pendente','em_analise') FOR UPDATE",
       [requestId],
     );
     const request = requests[0];
@@ -1150,9 +1333,10 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/aprovar", requirePlatfo
       );
     }
     await conn.execute(
-      "UPDATE solicitacoes_escolas SET status='aprovada',analisado_por=?,analisado_em=NOW(),escola_id=? WHERE id=?",
+      "UPDATE solicitacoes_escolas SET status='aprovada',analisado_por=?,analisado_em=NOW(),escola_id=?,motivo_decisao=NULL WHERE id=?",
       [req.auth.sub,schoolId,requestId],
     );
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"escola_aprovada",request.status,"aprovada","Escola aprovada e instituição criada.");
     await conn.execute(
       "INSERT INTO escola_auditoria(escola_id,usuario_id,acao,entidade,entidade_id) VALUES(?,?,?,?,?)",
       [schoolId,req.auth.sub,"escola.aprovada","escolas",String(schoolId)],
@@ -1180,19 +1364,26 @@ app.post("/api/admin/plataforma/escolas/solicitacoes/:id/rejeitar", requirePlatf
   const requestId = Number(req.params.id);
   const motivo = String(req.body?.motivo || "").trim();
   if (!Number.isSafeInteger(requestId) || requestId <= 0 || motivo.length < 5 || motivo.length > 1000) {
-    return res.status(400).json({ sucesso: false, erro: "Informe uma solicitação e um motivo de rejeição válido." });
+    return res.status(400).json({ sucesso:false, erro:"Informe uma solicitação e um motivo de rejeição válido." });
   }
+  const conn = await pool.getConnection();
   try {
-    const [result] = await pool.execute(
-      "UPDATE solicitacoes_escolas SET status='rejeitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=? AND status='pendente'",
-      [req.auth.sub,motivo,requestId],
-    );
-    if (!result.affectedRows) return res.status(404).json({ sucesso: false, erro: "Solicitação não encontrada ou já analisada." });
-    return res.json({ sucesso: true, mensagem: "Solicitação rejeitada." });
+    await conn.beginTransaction();
+    const [rows] = await conn.execute("SELECT status FROM solicitacoes_escolas WHERE id=? FOR UPDATE", [requestId]);
+    if (!rows.length || !["pendente","em_analise","correcao_solicitada"].includes(rows[0].status)) {
+      await conn.rollback();
+      return res.status(409).json({ sucesso:false, erro:"Solicitação não encontrada ou já encerrada." });
+    }
+    const previous = rows[0].status;
+    await conn.execute("UPDATE solicitacoes_escolas SET status='rejeitada',analisado_por=?,analisado_em=NOW(),motivo_decisao=? WHERE id=?", [req.auth.sub,motivo,requestId]);
+    await recordSchoolRequestHistory(conn,requestId,req.auth.sub,"escola_rejeitada",previous,"rejeitada",motivo);
+    await conn.commit();
+    return res.json({ sucesso:true, mensagem:"Solicitação rejeitada e decisão registrada no histórico." });
   } catch (error) {
+    await conn.rollback();
     console.error("[plataforma] rejeitar escola:", error.message);
-    return res.status(500).json({ sucesso: false, erro: "Não foi possível rejeitar a solicitação." });
-  }
+    return res.status(500).json({ sucesso:false, erro:"Não foi possível rejeitar a escola." });
+  } finally { conn.release(); }
 });
 
 if (require.main === module) {

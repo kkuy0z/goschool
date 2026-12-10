@@ -18,6 +18,7 @@
     .school-request-field label{font-size:.88rem;font-weight:700;color:#29465e}
     .school-request-field input,.school-request-field select,.school-request-field textarea{width:100%;box-sizing:border-box;min-height:44px;padding:11px 12px;border:1px solid #cbdbe8;border-radius:10px;background:#fff;color:#183653;font:inherit}
     .school-request-field textarea{min-height:88px;resize:vertical}
+    .school-catalog-results{display:grid;gap:8px;margin-top:8px}.school-catalog-result{width:100%;padding:11px 12px;border:1px solid #d7e5ef;border-radius:10px;background:#f8fbfe;text-align:left;color:#183653;cursor:pointer}.school-catalog-result:hover{border-color:#078ac4;background:#eff9ff}.school-catalog-result strong{display:block}.school-catalog-result small{display:block;margin-top:3px;color:#657d92}.school-catalog-help{font-size:.78rem;color:#657d92;line-height:1.5}
     .school-request-submit{width:100%;min-height:48px;margin-top:20px;border:0;border-radius:11px;background:#078ac4;color:#fff;font:inherit;font-weight:750;cursor:pointer}
     .school-request-submit:disabled{opacity:.6;cursor:wait}
     .school-request-status{min-height:24px;margin:14px 0 0;color:#236b46;line-height:1.5}
@@ -36,6 +37,12 @@
       <p class="intro">Envie os dados de uma escola de Minas Gerais. Use um e-mail institucional @aluno.mg.gov.br ou @educacao.mg.gov.br. A ativação depende de aprovação da administração da plataforma.</p>
       <form id="school-request-form">
         <div class="school-request-grid">
+          <div class="school-request-field full">
+            <label for="school-search">Buscar escola no catálogo público</label>
+            <input id="school-search" type="search" minlength="3" autocomplete="off" placeholder="Digite o nome da escola ou o código INEP">
+            <div id="school-catalog-results" class="school-catalog-results" role="listbox" aria-label="Escolas encontradas"></div>
+            <small class="school-catalog-help" id="school-catalog-help">A busca consulta uma base auxiliar de dados abertos do INEP. Se a escola não aparecer, preencha os dados manualmente e a administração fará a conferência. <a href="https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas/" target="_blank" rel="noopener noreferrer">Abrir catálogo oficial do INEP</a>.</small>
+          </div>
           <div class="school-request-field full">
             <label for="nome_escola">Nome oficial da escola</label>
             <input id="nome_escola" name="nome_escola" maxlength="180" required autocomplete="organization">
@@ -82,6 +89,60 @@
       const status = document.getElementById("request-status");
       const submit = document.getElementById("submit-request");
       let csrfToken = "";
+      const schoolSearch = document.getElementById("school-search");
+      const schoolResults = document.getElementById("school-catalog-results");
+      const schoolCatalogHelp = document.getElementById("school-catalog-help");
+      let schoolSearchTimer = null;
+      function showSchoolResults(rows) {
+        schoolResults.replaceChildren();
+        if (!rows.length) {
+          const empty = document.createElement("p");
+          empty.className = "school-catalog-help";
+          empty.textContent = "Nenhuma escola encontrada nesta consulta. Você pode preencher os dados manualmente.";
+          schoolResults.append(empty);
+          return;
+        }
+        rows.forEach((school) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "school-catalog-result";
+          button.setAttribute("role", "option");
+          const name = document.createElement("strong");
+          name.textContent = school.nome;
+          const meta = document.createElement("small");
+          meta.textContent = [school.municipio, "MG", "INEP " + school.codigo_inep].filter(Boolean).join(" · ");
+          button.append(name, meta);
+          button.addEventListener("click", () => {
+            document.getElementById("nome_escola").value = school.nome;
+            document.getElementById("codigo_inep").value = school.codigo_inep;
+            document.getElementById("municipio").value = school.municipio || "";
+            document.getElementById("uf").value = "MG";
+            schoolSearch.value = school.nome;
+            schoolResults.replaceChildren();
+            schoolCatalogHelp.textContent = "Escola selecionada na base pública de dados abertos do INEP. A aprovação ainda depende da análise administrativa.";
+          });
+          schoolResults.append(button);
+        });
+      }
+      async function searchSchools() {
+        const query = schoolSearch.value.trim();
+        schoolResults.replaceChildren();
+        if (query.length < 3) return;
+        schoolCatalogHelp.textContent = "Consultando o catálogo de escolas…";
+        try {
+          const response = await fetch("/api/escolas/catalogo?q=" + encodeURIComponent(query), { credentials: "same-origin", cache: "no-store" });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.sucesso) throw new Error(data.erro || "Catálogo indisponível.");
+          showSchoolResults(data.escolas || []);
+          schoolCatalogHelp.textContent = data.fonte || "Resultados de dados abertos do INEP. Confirme as informações antes de enviar.";
+        } catch (error) {
+          schoolCatalogHelp.textContent = error.message + " Você ainda pode preencher os dados manualmente.";
+        }
+      }
+      schoolSearch.addEventListener("input", () => {
+        clearTimeout(schoolSearchTimer);
+        schoolSearchTimer = setTimeout(searchSchools, 350);
+      });
       function message(text, error) {
         status.textContent = text;
         status.classList.toggle("error", Boolean(error));

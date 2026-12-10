@@ -109,7 +109,9 @@ const usersProxy = createProxyMiddleware({
       pathname === "/api/escolas" ||
       pathname.startsWith("/api/escolas/") ||
       pathname === "/api/admin/escolas" ||
-      pathname.startsWith("/api/admin/escolas/");
+      pathname.startsWith("/api/admin/escolas/") ||
+      pathname === "/api/admin/plataforma" ||
+      pathname.startsWith("/api/admin/plataforma/");
   },
   on: {
     error: (_error, _req, res) => {
@@ -269,6 +271,7 @@ const pageAliases = new Map([
   ["/Admin", "/perfis/administrador/adm.html"],
   ["/adm.html", "/perfis/administrador/adm.html"],
   ["/plataforma.html", "/perfis/administrador/plataforma.html"],
+  ["/admin/plataforma/escolas", "/perfis/administrador/plataforma.html"],
   ["/escola.html", "/perfis/administrador/escola.html"],
   ["/escola-configuracoes.html", "/perfis/administrador/escola-configuracoes.html"],
   ["/academico-admin.html", "/perfis/administrador/academico-admin.html"],
